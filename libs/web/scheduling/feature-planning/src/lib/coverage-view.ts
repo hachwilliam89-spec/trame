@@ -21,6 +21,8 @@ export interface CoverageRow {
   assignedNamesLabel: string;
   /** `2 affectés sur 3 · 1 manquant`. */
   countLabel: string;
+  /** `2 / 3 · 1 manquant` : la colonne de la vue Par poste. */
+  ratioLabel: string;
 }
 
 export interface DayCoverage {
@@ -61,14 +63,23 @@ export function coverageRows(facts: PlanningFacts): CoverageRow[] {
       assignedNames,
       assignedNamesLabel: assignedNames.join(', '),
       countLabel: countLabel(assigned, required, missing),
+      ratioLabel: ratioLabel(assigned, required, missing),
     };
   });
 }
 
 function countLabel(assigned: number, required: number, missing: number): string {
   const assignedLabel = `${assigned} affecté${assigned > 1 ? 's' : ''} sur ${required}`;
-  if (missing === 0) return assignedLabel;
-  return `${assignedLabel} · ${missing} manquant${missing > 1 ? 's' : ''}`;
+  return withMissing(assignedLabel, missing);
+}
+
+function ratioLabel(assigned: number, required: number, missing: number): string {
+  return withMissing(`${assigned} / ${required}`, missing);
+}
+
+function withMissing(label: string, missing: number): string {
+  if (missing === 0) return label;
+  return `${label} · ${missing} manquant${missing > 1 ? 's' : ''}`;
 }
 
 export function coverageSummary(rows: CoverageRow[]): CoverageSummary {

@@ -87,6 +87,12 @@ export function localTimeLabel(instant: string, timeZone: string): string {
   return minute === '00' ? `${hour} h` : `${hour} h ${minute}`;
 }
 
+/** Forme compacte de la grille : `06` pour une heure pleine, `13:20` sinon. */
+export function compactTimeLabel(instant: string, timeZone: string): string {
+  const { hour, minute } = localClock(instant, timeZone);
+  return minute === '00' ? hour : `${hour}:${minute}`;
+}
+
 /** Jour civil ISO d'un instant dans le fuseau du site : `2026-11-26`. */
 export function localDateOf(instant: string, timeZone: string): string {
   const parts = new Intl.DateTimeFormat('en-CA', {

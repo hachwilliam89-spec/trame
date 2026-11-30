@@ -1,6 +1,6 @@
 import type { ScheduleGenerationV1 } from '@trame/shared/contracts/scheduling';
 import type { PlanningCatalog } from '@trame/web/scheduling/data-access';
-import { isoWeekNumber, weekRangeLabel, type WeekDay } from './calendar';
+import { isoWeekNumber, weekRangeLabel } from './calendar';
 import {
   coverageByDay,
   coverageRows,
@@ -8,28 +8,29 @@ import {
   type CoverageSummary,
   type DayCoverage,
 } from './coverage-view';
+import { displayedDays, type DisplayedDay } from './day-headers';
 import { planningFacts, type ShiftKind } from './planning-facts';
 import { checkedRules, type CheckedRuleView } from './rules-view';
+import { teamGroups, type TeamGroup } from './team-groups';
 import { teamRows, type TeamRow } from './team-view';
 import { weekSummary, type WeekSummary } from './week-summary';
 
-/** Jour affiché dans la grille. */
-export interface DisplayedDay extends WeekDay {
-  /** `Lundi 23 nov.` : le libellé du choix de la vue. */
-  optionLabel: string;
-}
+export type { DisplayedDay } from './day-headers';
 
 /** Tout ce que l'écran affiche, prêt à lire : les gabarits ne calculent rien. */
 export interface PlanningView {
   siteName: string;
   weekNumber: number;
   rangeLabel: string;
-  /** Jours qui ont au moins un besoin : les colonnes de la grille. */
+  /** Les sept jours, colonnes de la grille, avec la couverture de chaque créneau en tête. */
   days: DisplayedDay[];
   /** Jours sans besoin, en minuscules : `dimanche`. */
   daysWithoutNeeds: string[];
   shiftKinds: ShiftKind[];
+  /** Toute l'équipe, dans l'ordre des groupes. */
   team: TeamRow[];
+  /** Par poste occupé le plus souvent ; « Sans affectation » en dernier. */
+  groups: TeamGroup[];
   coverage: CoverageSummary;
   summary: WeekSummary;
   coverageByDay: DayCoverage[];
@@ -58,22 +59,19 @@ export function planningView(
   catalog: PlanningCatalog,
 ): PlanningView {
   const facts = planningFacts(generation, catalog);
-  const datesWithNeeds = new Set(facts.shifts.map((planned) => planned.day.date));
-  const days = facts.days
-    .filter((day) => datesWithNeeds.has(day.date))
-    .map((day) => ({ ...day, optionLabel: `${day.name} ${day.dayOfMonth} ${day.shortMonth}` }));
   const rows = coverageRows(facts);
   const coverage = coverageSummary(rows);
+  const days = displayedDays(facts, rows);
+  const team = teamRows(generation.problem.employees, facts, days);
   return {
     siteName: catalog.site.name,
     weekNumber: isoWeekNumber(generation.weekStartsOn),
     rangeLabel: weekRangeLabel(generation.weekStartsOn),
     days,
-    daysWithoutNeeds: facts.days
-      .filter((day) => !datesWithNeeds.has(day.date))
-      .map((day) => day.name.toLowerCase()),
+    daysWithoutNeeds: days.filter((day) => !day.hasNeeds).map((day) => day.name.toLowerCase()),
     shiftKinds: facts.shiftKinds,
-    team: teamRows(generation.problem.employees, facts, days),
+    team,
+    groups: teamGroups(team, facts),
     coverage,
     summary: weekSummary(generation, rows, coverage),
     coverageByDay: coverageByDay(rows, facts),

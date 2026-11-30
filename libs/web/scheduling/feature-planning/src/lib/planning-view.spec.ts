@@ -142,6 +142,7 @@ const catalog = {
     },
     { id: RECEIVING, siteId: SITE, name: 'Réceptionnaire', skillIds: [], createdAt: CREATED_AT },
   ],
+  skills: [],
   shiftTemplates: [
     { id: AFTERNOON, label: 'Après-midi' },
     { id: MORNING, label: 'Matin' },
@@ -162,14 +163,36 @@ describe('modèle d’affichage du planning', () => {
     expect(view.siteName).toBe('Entrepôt de démonstration');
     expect(view.weekNumber).toBe(48);
     expect(view.rangeLabel).toBe('23–29 novembre 2026');
-    expect(view.days.map((day) => day.name)).toEqual(['Lundi', 'Mardi', 'Samedi']);
+    expect(view.days.map((day) => [day.name, day.hasNeeds])).toEqual([
+      ['Lundi', true],
+      ['Mardi', true],
+      ['Mercredi', false],
+      ['Jeudi', false],
+      ['Vendredi', false],
+      ['Samedi', true],
+      ['Dimanche', false],
+    ]);
     expect(view.daysWithoutNeeds).toEqual(['mercredi', 'jeudi', 'vendredi', 'dimanche']);
   });
 
   it('regroupe les horaires des créneaux dans la légende, lus dans l’instantané calculé', () => {
     expect(view.shiftKinds).toEqual([
-      { shiftTemplateId: MORNING, label: 'Matin', hours: '06 h–13 h 20', tone: 1 },
-      { shiftTemplateId: AFTERNOON, label: 'Après-midi', hours: '13 h 30–20 h 50', tone: 2 },
+      {
+        shiftTemplateId: MORNING,
+        label: 'Matin',
+        code: 'M',
+        hours: '06 h–13 h 20',
+        compactHours: '06–13:20',
+        tone: 1,
+      },
+      {
+        shiftTemplateId: AFTERNOON,
+        label: 'Après-midi',
+        code: 'AM',
+        hours: '13 h 30–20 h 50',
+        compactHours: '13:30–20:50',
+        tone: 2,
+      },
     ]);
   });
 
@@ -185,9 +208,13 @@ describe('modèle d’affichage du planning', () => {
 
   it('BDD : lit les absences dans l’instantané, journée entière ou plage horaire, à côté des affectations', () => {
     expect(view.team.map((row) => [row.name, row.absences, row.absenceLabel])).toEqual([
-      ['Camille Laurent', [[], [], []], undefined],
-      ['Lucas Girard', [[], ['Absence'], []], '7 h d’absence · minimum restant 21 h'],
-      ['Nadia Guérin', [[], ['Absence 06 h–10 h'], []], undefined],
+      ['Camille Laurent', [[], [], [], [], [], [], []], undefined],
+      [
+        'Lucas Girard',
+        [[], ['Absence'], [], [], [], [], []],
+        '7 h d’absence · minimum restant 21 h',
+      ],
+      ['Nadia Guérin', [[], ['Absence 06 h–10 h'], [], [], [], [], []], undefined],
     ]);
     expect(view.team[2]?.cells[1]?.map((cell) => cell.shiftLabel)).toEqual(['Après-midi']);
     expect(view.team[1]?.week.map((day) => day.absences)).toEqual([
@@ -215,7 +242,7 @@ describe('modèle d’affichage du planning', () => {
     });
   });
 
-  it('montre le poste du jour dans la case seulement pour qui alterne entre deux postes', () => {
+  it('étiquette le poste du jour quand il diffère du groupe du salarié', () => {
     const [camille, , nadia] = view.team;
     const camilleMonday = camille?.cells[0]?.[0];
     const nadiaMonday = nadia?.cells[0]?.[0];
@@ -224,14 +251,17 @@ describe('modèle d’affichage du planning', () => {
       shiftLabel: 'Matin',
       tone: 1,
       positionName: 'Cariste',
-      showsPosition: false,
+      roleTag: undefined,
     });
     expect(camille?.cells[1]).toEqual([]);
-    expect(nadiaMonday).toMatchObject({ positionName: 'Réceptionnaire', showsPosition: true });
+    // Nadia tient une fois chaque poste : l'ordre du site la range en préparation.
+    expect(nadia?.groupPositionName).toBe('Préparateur de commandes');
+    expect(nadiaMonday).toMatchObject({ positionName: 'Réceptionnaire', roleTag: 'RÉC' });
     expect(nadia?.cells[1]?.[0]).toMatchObject({
       shiftLabel: 'Après-midi',
       tone: 2,
       positionName: 'Préparateur de commandes',
+      roleTag: undefined,
     });
     expect(nadiaMonday?.detail).toBe(
       'Nadia Guérin · Réceptionnaire · Lundi 23 · 06 h–13 h 20 · 7 h de travail effectif',

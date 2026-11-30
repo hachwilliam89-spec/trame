@@ -1,5 +1,10 @@
 import { signal } from '@angular/core';
-import type { PositionV1, ShiftTemplateV1, SiteV1 } from '@trame/shared/contracts/organization';
+import type {
+  PositionV1,
+  ShiftTemplateV1,
+  SiteV1,
+  SkillV1,
+} from '@trame/shared/contracts/organization';
 import type {
   ScheduleGenerationProgressV1,
   ScheduleGenerationV1,
@@ -23,6 +28,8 @@ export type PlanningRequest =
 export interface PlanningCatalog {
   site: SiteV1;
   positions: PositionV1[];
+  /** Les libellés des habilitations ; leurs échéances viennent de l'instantané du calcul. */
+  skills: SkillV1[];
   shiftTemplates: ShiftTemplateV1[];
   employees: EmployeeV1[];
 }
@@ -187,13 +194,14 @@ export class PlanningState {
   }
 
   private async readCatalog(siteId: string, signal: AbortSignal): Promise<PlanningCatalog> {
-    const [site, positions, shiftTemplates, employees] = await Promise.all([
+    const [site, positions, skills, shiftTemplates, employees] = await Promise.all([
       this.api.site(siteId, signal),
       this.api.positions(siteId, signal),
+      this.api.skills(signal),
       this.api.shiftTemplates(siteId, signal),
       this.api.employees(siteId, signal),
     ]);
-    return { site, positions, shiftTemplates, employees };
+    return { site, positions, skills, shiftTemplates, employees };
   }
 
   /** La même clé tant que la réponse au lancement de cette semaine n'est pas arrivée. */

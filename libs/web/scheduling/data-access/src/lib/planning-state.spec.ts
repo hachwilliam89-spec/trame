@@ -7,6 +7,7 @@ import { PlanningHttpError, type PlanningGateway } from './planning-api';
 import { PlanningState } from './planning-state';
 
 const SITE = '0190f0a0-0000-7000-8000-0000000000d1';
+const SKILL = '0190f0a0-0000-7000-8000-0000000000c3';
 const MONDAY = '2026-11-23';
 const manager: WebIdentity = { subject: 'manager-A', organizationId: 'org-A', roles: ['manager'] };
 
@@ -51,6 +52,7 @@ function fakeGateway() {
   return {
     site: vi.fn(async () => ({ id: SITE, name: 'Entrepôt de démonstration' })),
     positions: vi.fn(async () => []),
+    skills: vi.fn(async () => [{ id: SKILL, name: 'CACES R489 catégorie 3' }]),
     shiftTemplates: vi.fn(async () => []),
     employees: vi.fn(async () => []),
     week: vi.fn(async () => ({ latestAttempt: null, latestSchedule: null })),
@@ -81,6 +83,7 @@ describe('État du planning d’une semaine', () => {
 
     expect(state.phase()).toBe('ready');
     expect(state.catalog()?.site.name).toBe('Entrepôt de démonstration');
+    expect(state.catalog()?.skills.map((skill) => skill.name)).toEqual(['CACES R489 catégorie 3']);
     expect(state.latestAttempt()).toBe(failed);
     expect(state.latestSchedule()).toBe(shown);
     expect(gateway.week).toHaveBeenCalledWith(SITE, MONDAY, expect.any(AbortSignal));

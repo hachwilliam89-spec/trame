@@ -3,9 +3,11 @@ import {
   shiftTemplatePageV1,
   sitePageV1,
   siteV1,
+  skillPageV1,
   type PositionV1,
   type ShiftTemplateV1,
   type SiteV1,
+  type SkillV1,
 } from '@trame/shared/contracts/organization';
 import {
   scheduleGenerationV1,
@@ -33,6 +35,8 @@ export interface PlanningGateway {
   listSites(signal: AbortSignal): Promise<SiteV1[]>;
   site(siteId: string, signal: AbortSignal): Promise<SiteV1>;
   positions(siteId: string, signal: AbortSignal): Promise<PositionV1[]>;
+  /** Compétences de l'organisation : les libellés des habilitations (US-071). */
+  skills(signal: AbortSignal): Promise<SkillV1[]>;
   shiftTemplates(siteId: string, signal: AbortSignal): Promise<ShiftTemplateV1[]>;
   employees(siteId: string, signal: AbortSignal): Promise<EmployeeV1[]>;
   week(
@@ -77,6 +81,10 @@ export class PlanningApi implements PlanningGateway {
   positions(siteId: string, signal: AbortSignal): Promise<PositionV1[]> {
     const path = `/sites/${encodeURIComponent(siteId)}/positions`;
     return this.allPages(path, new URLSearchParams(), positionPageV1, signal);
+  }
+
+  skills(signal: AbortSignal): Promise<SkillV1[]> {
+    return this.allPages('/skills', new URLSearchParams(), skillPageV1, signal);
   }
 
   shiftTemplates(siteId: string, signal: AbortSignal): Promise<ShiftTemplateV1[]> {

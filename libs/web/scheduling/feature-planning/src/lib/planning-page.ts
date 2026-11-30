@@ -15,15 +15,14 @@ import { attemptMessage } from './planning-status';
 import { planningView } from './planning-view';
 import { PlanningWeekPicker } from './planning-week-picker';
 import { TeamGrid } from './team-grid';
-import { WeekCoverage } from './week-coverage';
 
 /**
  * Page Planning : `/planning?site=<uuid>&semaine=<lundi>`. Le dernier essai porte le message ;
- * le dernier planning exploitable porte la couverture et la grille (maquette validée).
+ * le dernier planning exploitable porte les chiffres et la grille (maquette validée).
  */
 @Component({
   selector: 'tr-planning-page',
-  imports: [PlanningWeekPicker, RouterLink, TeamGrid, WeekCoverage],
+  imports: [PlanningWeekPicker, RouterLink, TeamGrid],
   templateUrl: './planning-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -63,7 +62,6 @@ export class PlanningPage {
       this.planning.latestSchedule() !== null,
     ),
   );
-  protected readonly selection = signal('week');
   protected readonly rulesOpen = signal(false);
 
   constructor() {
@@ -84,9 +82,5 @@ export class PlanningPage {
   protected reload(): void {
     const address = this.address();
     if (address !== undefined) void this.planning.open(address.siteId, address.weekStartsOn);
-  }
-
-  protected showDay(date: string): void {
-    this.selection.set(date);
   }
 }

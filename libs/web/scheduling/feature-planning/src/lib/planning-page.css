@@ -130,43 +130,7 @@ tr-planning-page .attempt.tone-error {
   color: var(--error);
 }
 
-/* Couverture */
-tr-planning-page .coverage {
-  padding: 16px 0 18px;
-  border-bottom: 1px solid var(--line);
-}
-tr-planning-page .gaps {
-  display: grid;
-  gap: 5px;
-  margin-top: 10px;
-}
-tr-planning-page details {
-  margin-top: 0;
-  color: var(--ink);
-  font-size: 14px;
-}
-tr-planning-page .gap-button {
-  padding: 10px 12px;
-  background: var(--warning-soft);
-  border: 1px solid transparent;
-  color: var(--warning);
-}
-tr-planning-page .gap-button:hover {
-  border-color: currentColor;
-}
-tr-planning-page .gap-count {
-  margin-inline-start: 8px;
-  white-space: nowrap;
-}
-tr-planning-page .gap-detail {
-  display: grid;
-  gap: 4px;
-  padding: 12px;
-  border-inline-start: 2px solid var(--warning);
-}
-tr-planning-page .coverage-detail {
-  margin-top: 7px;
-}
+/* Vue Par poste */
 tr-planning-page .coverage-table {
   margin-top: 6px;
 }
@@ -221,21 +185,6 @@ tr-planning-page .tone-3 {
   background: var(--soft);
   color: var(--ink);
 }
-tr-planning-page .day-control {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px 10px;
-  margin: 4px 0 9px;
-  font-size: 13px;
-}
-tr-planning-page .day-control select {
-  max-width: 100%;
-  min-height: 33px;
-  padding: 3px 6px;
-  background: var(--surface);
-  border: 1px solid var(--line-strong);
-}
 tr-planning-page .assignment-detail:not(:empty) {
   margin-bottom: 8px;
   padding: 9px 12px;
@@ -273,6 +222,21 @@ tr-planning-page .week-grid tbody th {
 tr-planning-page .week-grid tbody th small {
   display: block;
   font-weight: 400;
+}
+/* Une ligne : le texte entier reste dans le titre et dans la fiche du salarié (US-071). */
+tr-planning-page .week-grid .qualifications {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+tr-planning-page .qualification + .qualification::before {
+  content: ' · ';
+}
+tr-planning-page .qualification.expiring {
+  color: var(--warning);
+}
+tr-planning-page .qualification.expired {
+  color: var(--error);
 }
 tr-planning-page .employee-link {
   font-weight: inherit;
@@ -315,10 +279,14 @@ tr-planning-page .week-grid .shift:hover {
 tr-planning-page .week-grid .shift[aria-pressed='true'] {
   box-shadow: inset 0 0 0 2px currentColor;
 }
-tr-planning-page .shift-position {
-  display: block;
-  font-weight: 400;
-  font-size: 11px;
+tr-planning-page .role-tag {
+  margin-inline-start: 4px;
+  padding: 0 3px;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
 }
 tr-planning-page .rest {
   display: block;
@@ -394,13 +362,10 @@ tr-planning-page .day-abbr {
   tr-planning-page .week-grid :is(th, td).weekly-hours {
     width: 72px;
   }
-  tr-planning-page .gap-count {
-    display: block;
-    margin-inline-start: 13px;
-  }
 }
 @media (pointer: coarse) {
-  tr-planning-page :is(.quiet-button, .gap-button, .day-control select, .week-grid .shift) {
+  tr-planning-page
+    :is(.quiet-button, .view-switch button, .day-switch button, .search input, .week-grid .shift) {
     min-height: 44px;
   }
 }
@@ -537,4 +502,169 @@ tr-planning-page .weekly-hours .planned-word {
 tr-planning-page .weekly-hours .absence-hours {
   color: var(--muted);
   font-size: 11px;
+}
+
+/* US-071, tranche 2 : vues, recherche, en-têtes de jour, groupes, bande d'heures */
+tr-planning-page .grid-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 8px 0 10px;
+}
+tr-planning-page :is(.view-switch, .day-switch) {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+}
+tr-planning-page .day-switch {
+  margin-bottom: 10px;
+}
+tr-planning-page :is(.view-switch, .day-switch) button {
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+tr-planning-page :is(.view-switch, .day-switch) button[aria-pressed='true'] {
+  background: var(--soft);
+  font-weight: 650;
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+tr-planning-page :is(.view-switch, .day-switch, .search) :focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+tr-planning-page .search {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface);
+}
+tr-planning-page .search input {
+  min-height: 34px;
+  min-width: 190px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+}
+tr-planning-page .search kbd {
+  padding: 0 5px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  color: var(--muted);
+  font-size: 11px;
+}
+tr-planning-page .week-grid .day-head {
+  vertical-align: top;
+}
+tr-planning-page .day-name {
+  display: block;
+}
+tr-planning-page .day-slots {
+  display: grid;
+  gap: 3px;
+  margin: 5px 0 0;
+  padding: 0;
+  list-style: none;
+  font-weight: 500;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+tr-planning-page .day-slots li {
+  display: grid;
+  gap: 2px;
+}
+tr-planning-page .day-slots li.short {
+  color: var(--warning);
+  font-weight: 650;
+}
+tr-planning-page .meter {
+  display: block;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--line);
+  overflow: hidden;
+}
+tr-planning-page .meter > span {
+  display: block;
+  height: 100%;
+  background: var(--brand-warp);
+}
+tr-planning-page .short .meter > span {
+  background: var(--warning);
+}
+tr-planning-page .no-needs-label {
+  display: block;
+  margin-top: 5px;
+  font-weight: 400;
+}
+tr-planning-page .week-grid td.closed {
+  background: var(--soft);
+}
+tr-planning-page .week-grid .group-row th {
+  padding: 8px 6px 4px;
+  background: transparent;
+  border-inline: 0;
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+}
+tr-planning-page .group-row .count {
+  margin-inline-start: 6px;
+  color: var(--muted);
+  font-weight: 400;
+}
+tr-planning-page .weekly-hours .hours-band {
+  position: relative;
+  display: block;
+  height: 6px;
+  margin-top: 6px;
+  border-radius: 3px;
+  background: var(--line);
+}
+tr-planning-page .hours-band .band {
+  position: absolute;
+  inset-block: 0;
+  border-radius: 3px;
+  background: var(--brand-warp);
+  opacity: 0.45;
+}
+tr-planning-page .hours-band .marker {
+  position: absolute;
+  inset-block: -3px;
+  width: 2px;
+  margin-inline-start: -1px;
+  background: var(--ink);
+}
+tr-planning-page .employee-qualifications {
+  margin: 0 0 8px;
+  padding-inline-start: 18px;
+  font-size: 13px;
+}
+tr-planning-page .no-match {
+  margin: 10px 0;
+}
+@media (max-width: 560px) {
+  tr-planning-page .search input {
+    min-width: 0;
+    width: 100%;
+  }
+  tr-planning-page .search {
+    flex: 1 1 100%;
+  }
 }

@@ -1,5 +1,6 @@
 import {
   attemptTimeLabel,
+  compactTimeLabel,
   durationLabel,
   isoWeekNumber,
   localDateOf,
@@ -64,5 +65,11 @@ describe('calendrier du planning', () => {
     expect(attemptTimeLabel('2026-11-24T19:05:22.665Z', 'Europe/Paris')).toBe(
       'mardi 24 novembre à 20 h 05',
     );
+  });
+
+  it('abrège une heure pleine, et garde les minutes d’une heure qui n’est pas ronde', () => {
+    expect(compactTimeLabel('2026-11-23T06:00:00+01:00', 'Europe/Paris')).toBe('06');
+    expect(compactTimeLabel('2026-11-23T13:20:00+01:00', 'Europe/Paris')).toBe('13:20');
+    expect(compactTimeLabel('2026-11-23T12:20:00Z', 'Europe/Paris')).toBe('13:20');
   });
 });

@@ -8,16 +8,20 @@ import {
   computed,
   inject,
   input,
-  model,
   signal,
   viewChild,
 } from '@angular/core';
+import { foundLabel, matchesEmployee } from './employee-search';
 import type { DisplayedDay, PlanningView } from './planning-view';
+import type { TeamGroup } from './team-groups';
 import type { TeamCell, TeamRow } from './team-view';
+import { WeekCoverage } from './week-coverage';
 
 /** Sous 560 px, la vue Jour remplace la semaine complète (maquette validée). */
 const NARROW_SCREEN = '(max-width: 560px)';
-const WEEK = 'week';
+
+/** Semaine : les sept jours ; Jour : un seul ; Par poste : la couverture de chaque besoin. */
+export type GridMode = 'week' | 'day' | 'position';
 
 interface SelectedCell {
   employeeId: string;
@@ -26,42 +30,68 @@ interface SelectedCell {
 }
 
 /**
- * Grille de l'équipe : vues Semaine, Jour et Employé. La vue choisie est partagée avec la
- * couverture, qui peut ouvrir l'équipe d'un jour manquant.
+ * Grille de l'équipe : vues Semaine, Jour et Par poste, recherche d'un salarié et fiche de la
+ * semaine. La recherche ne filtre que les lignes : la couverture reste celle du site entier.
  */
 @Component({
   selector: 'tr-team-grid',
   templateUrl: './team-grid.html',
+  imports: [WeekCoverage],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  // Échap referme la semaine d'un salarié, où que soit le focus dans la grille.
-  host: { '(keydown.escape)': 'closeEmployee()' },
+  host: {
+    // Échap referme la fiche d'un salarié, où que soit le focus dans la grille.
+    '(keydown.escape)': 'closeEmployee()',
+    '(document:keydown)': 'focusSearchOnSlash($event)',
+  },
 })
 export class TeamGrid {
   readonly view = input.required<PlanningView>();
-  /** `week`, ou la date ISO du jour affiché. */
-  readonly selection = model<string>(WEEK);
 
   private readonly injector = inject(Injector);
   private readonly narrow = signal(false);
   private readonly selectedCell = signal<SelectedCell | undefined>(undefined);
+  private readonly chosenDay = signal<string | undefined>(undefined);
   private readonly closeButton = viewChild<ElementRef<HTMLButtonElement>>('closeButton');
+  private readonly searchField = viewChild<ElementRef<HTMLInputElement>>('searchField');
   private employeeTrigger?: HTMLElement;
 
+  protected readonly mode = signal<GridMode>('week');
+  protected readonly query = signal('');
   protected readonly openEmployeeId = signal<string | undefined>(undefined);
   protected readonly canShowWeek = computed(() => !this.narrow());
-  /** La vue réellement affichée : un jour sur écran étroit, et toujours un jour qui existe. */
-  protected readonly shownSelection = computed(() => {
-    const days = this.view().days;
-    const selection = this.selection();
-    if (days.some((day) => day.date === selection)) return selection;
-    return this.narrow() ? (days[0]?.date ?? WEEK) : WEEK;
+  /** Sur écran étroit, la semaine s'affiche jour par jour. */
+  protected readonly shownMode = computed<GridMode>(() => {
+    const mode = this.mode();
+    return mode === 'week' && this.narrow() ? 'day' : mode;
+  });
+  protected readonly dayChoices = computed(() => this.view().days.filter((day) => day.hasNeeds));
+  protected readonly shownDay = computed(() => {
+    const choices = this.dayChoices();
+    const chosen = choices.find((day) => day.date === this.chosenDay());
+    return chosen ?? choices[0];
   });
   protected readonly visibleDays = computed<{ day: DisplayedDay; index: number }[]>(() => {
-    const selection = this.shownSelection();
     const days = this.view().days.map((day, index) => ({ day, index }));
-    return selection === WEEK ? days : days.filter((entry) => entry.day.date === selection);
+    if (this.shownMode() === 'week') return days;
+    return days.filter((entry) => entry.day.date === this.shownDay()?.date);
   });
   protected readonly columnCount = computed(() => this.visibleDays().length + 2);
+  protected readonly groups = computed<TeamGroup[]>(() => {
+    const query = this.query();
+    const groups: TeamGroup[] = [];
+    for (const group of this.view().groups) {
+      const rows = group.rows.filter((row) => matchesEmployee(row.name, query));
+      if (rows.length > 0) groups.push({ ...group, rows });
+    }
+    return groups;
+  });
+  /** Annoncé aux lecteurs d'écran pendant une recherche ; vide sinon. */
+  protected readonly searchStatus = computed(() => {
+    if (this.query().trim() === '') return '';
+    let found = 0;
+    for (const group of this.groups()) found += group.rows.length;
+    return foundLabel(found);
+  });
   protected readonly cellDetail = computed(() => {
     const selected = this.selectedCell();
     if (selected === undefined) return undefined;
@@ -74,9 +104,32 @@ export class TeamGrid {
     this.followScreenWidth();
   }
 
-  protected choose(selection: string): void {
-    this.selection.set(selection);
+  protected chooseMode(mode: GridMode): void {
+    this.mode.set(mode);
     this.selectedCell.set(undefined);
+  }
+
+  protected chooseDay(date: string): void {
+    this.chosenDay.set(date);
+    this.selectedCell.set(undefined);
+  }
+
+  protected search(query: string): void {
+    this.query.set(query);
+  }
+
+  /** Échap vide la recherche sans refermer la fiche ouverte. */
+  protected clearSearch(event: Event): void {
+    if (this.query() === '') return;
+    event.stopPropagation();
+    this.query.set('');
+  }
+
+  /** `/` mène à la recherche, sauf pendant une saisie. */
+  protected focusSearchOnSlash(event: KeyboardEvent): void {
+    if (event.key !== '/' || isTyping(event.target)) return;
+    event.preventDefault();
+    this.searchField()?.nativeElement.focus();
   }
 
   protected inspect(row: TeamRow, date: string, cell: TeamCell): void {
@@ -125,4 +178,10 @@ export class TeamGrid {
     query.addEventListener('change', update);
     inject(DestroyRef).onDestroy(() => query.removeEventListener('change', update));
   }
+}
+
+function isTyping(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable) return true;
+  return ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
 }

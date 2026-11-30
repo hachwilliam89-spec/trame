@@ -1,6 +1,12 @@
 import type { ScheduleGenerationV1, SchedulingProblemV1 } from '@trame/shared/contracts/scheduling';
 import type { PlanningCatalog } from '@trame/web/scheduling/data-access';
-import { localMinutesOfDay, localTimeLabel, weekDays, type WeekDay } from './calendar';
+import {
+  compactTimeLabel,
+  localMinutesOfDay,
+  localTimeLabel,
+  weekDays,
+  type WeekDay,
+} from './calendar';
 
 type ProblemShift = SchedulingProblemV1['shifts'][number];
 
@@ -8,8 +14,12 @@ type ProblemShift = SchedulingProblemV1['shifts'][number];
 export interface ShiftKind {
   shiftTemplateId: string;
   label: string;
+  /** Initiales du libellé, en tête des jours : `M`, `AM`. Pas un identifiant. */
+  code: string;
   /** `06 h–13 h 20`, à l'heure locale du site. */
   hours: string;
+  /** `06–13:20` : la forme de la grille, qui garde l'heure réelle de fin. */
+  compactHours: string;
   /** Couleur de la légende, dans l'ordre des créneaux de la journée (1 : matin, 2 : après-midi). */
   tone: number;
 }
@@ -27,16 +37,26 @@ export interface PlannedShift {
 export interface PlanningFacts {
   /** Fuseau du site, tel que le calcul l'a reçu. */
   timeZone: string;
+  weekStartsOn: string;
   days: WeekDay[];
   shiftKinds: ShiftKind[];
   /** Dans l'ordre des jours, des créneaux de la journée, puis des postes du site. */
   shifts: PlannedShift[];
   positionOrder: Map<string, number>;
+  /** Ordre des compétences au catalogue : les habilitations d'un salarié s'y rangent. */
+  skillOrder: Map<string, number>;
+  /** Échelle commune des bandes d'heures : le maximum hebdomadaire des règles du calcul. */
+  weeklyScaleMinutes: number;
   nameOf(employeeId: string): string;
+  /** Le nom complet de la compétence au catalogue. */
+  skillNameOf(skillId: string): string;
 }
 
 const MAX_TONE = 3;
 const UNKNOWN_EMPLOYEE = 'Salarié inconnu';
+const UNKNOWN_SKILL = 'Habilitation inconnue';
+/** Sans règle de durée hebdomadaire dans le calcul : la valeur par défaut du cadrage (§6). */
+const DEFAULT_WEEKLY_MAXIMUM_MINUTES = 48 * 60;
 
 export function planningFacts(
   generation: ScheduleGenerationV1,
@@ -52,14 +72,33 @@ export function planningFacts(
       `${employee.firstName} ${employee.lastName}`,
     ]),
   );
+  const skillNames = new Map(catalog.skills.map((skill) => [skill.id, skill.name]));
   return {
     timeZone: problem.timeZone,
+    weekStartsOn: problem.weekStartsOn,
     days,
     shiftKinds,
     shifts: plannedShifts(generation, catalog, days, shiftKinds, positionOrder),
     positionOrder,
+    skillOrder: new Map(catalog.skills.map((skill, index) => [skill.id, index])),
+    weeklyScaleMinutes: weeklyMaximumOf(problem),
     nameOf: (employeeId) => names.get(employeeId) ?? UNKNOWN_EMPLOYEE,
+    skillNameOf: (skillId) => skillNames.get(skillId) ?? UNKNOWN_SKILL,
   };
+}
+
+/** Le plafond hebdomadaire que le moteur a appliqué à cette génération. */
+function weeklyMaximumOf(problem: SchedulingProblemV1): number {
+  for (const rule of problem.rules) {
+    if (rule.id === 'DUREE_HEBDOMADAIRE_MAX') return rule.maximumMinutes;
+  }
+  return DEFAULT_WEEKLY_MAXIMUM_MINUTES;
+}
+
+/** `Matin` → `M`, `Après-midi` → `AM`. */
+function initialsOf(label: string): string {
+  const words = label.split(/[\s-]+/u).filter((word) => word.length > 0);
+  return words.map((word) => word.charAt(0).toLocaleUpperCase('fr')).join('');
 }
 
 /** Un créneau par modèle, ordonné par son heure de début locale. */
@@ -75,12 +114,18 @@ function shiftKindsOf(problem: SchedulingProblemV1, catalog: PlanningCatalog): S
   const ordered = [...firstShiftOfTemplate.values()].sort(
     (left, right) => startOf(left) - startOf(right),
   );
-  return ordered.map((shift, index) => ({
-    shiftTemplateId: shift.shiftTemplateId,
-    label: labels.get(shift.shiftTemplateId) ?? 'Créneau',
-    hours: `${localTimeLabel(shift.startsAt, problem.timeZone)}–${localTimeLabel(shift.endsAt, problem.timeZone)}`,
-    tone: Math.min(index + 1, MAX_TONE),
-  }));
+  const zone = problem.timeZone;
+  return ordered.map((shift, index) => {
+    const label = labels.get(shift.shiftTemplateId) ?? 'Créneau';
+    return {
+      shiftTemplateId: shift.shiftTemplateId,
+      label,
+      code: initialsOf(label),
+      hours: `${localTimeLabel(shift.startsAt, zone)}–${localTimeLabel(shift.endsAt, zone)}`,
+      compactHours: `${compactTimeLabel(shift.startsAt, zone)}–${compactTimeLabel(shift.endsAt, zone)}`,
+      tone: Math.min(index + 1, MAX_TONE),
+    };
+  });
 }
 
 function plannedShifts(
