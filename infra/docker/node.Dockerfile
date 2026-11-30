@@ -3,8 +3,13 @@ WORKDIR /app
 ENV NODE_ENV=production
 # Les processus ne lancent que node : npm et corepack, fournis par l'image de base, ne servent pas
 # à l'exécution et embarquent leurs propres dépendances (failles hautes relevées par Trivy, #44).
+# L'analyse refuse toute faille haute déjà corrigée par Debian : les correctifs publiés avant un
+# nouveau digest de la base sont appliqués ici (linux-pam, zstd et zlib, 2026-11-30).
 RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
-      /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
+      /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
+  && apt-get update \
+  && apt-get upgrade --yes --no-install-recommends \
+  && rm -rf /var/lib/apt/lists/*
 
 # La construction et la CLI de migration ont besoin de Git/OpenSSL déjà figés dans cette base.
 # Les processus API/relais gardent la variante slim, sans les outils de compilation.
