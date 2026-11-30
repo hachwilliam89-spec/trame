@@ -263,7 +263,10 @@ describe('Front Guidé construit et chaîne réelle', () => {
         // US-071 : le manque du samedi matin est signalé en tête du jour, sur un seul créneau.
         const shortSlots = page.locator('.week-grid thead .day-slots li.short');
         expect(await shortSlots.count()).toBe(1);
-        const saturday = page.locator('.week-grid thead th', { has: shortSlots });
+        // `has` cherche à l'intérieur de chaque en-tête : sélecteur relatif, sans `.week-grid`.
+        const saturday = page.locator('.week-grid thead th', {
+          has: page.locator('.day-slots li.short'),
+        });
         expect(await saturday.innerText()).toContain('Sam');
         expect(await shortSlots.locator('.visually-hidden').innerText()).toMatch(
           /^Matin : \d+ places pourvues sur \d+, 1 manquante$/,
