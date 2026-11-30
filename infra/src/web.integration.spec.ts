@@ -256,13 +256,17 @@ describe('Front Guidé construit et chaîne réelle', () => {
         await openPlanningAsManager(page);
         await generateWeek(page);
 
-        expect(await page.locator('.week-grid tbody tr').count()).toBe(12);
-        const gaps = page.locator('.gaps summary');
-        expect(await gaps.count()).toBe(1);
-        expect(await gaps.locator('strong').innerText()).toMatch(/^Samedi \d+ · Matin · Cariste$/);
-        expect(await gaps.locator('.gap-count').innerText()).toBe('2 affectés sur 3 · 1 manquant');
-        expect(await page.locator('.coverage .meta').first().innerText()).toMatch(
-          /^50 places pourvues sur 51 · 98(,0)?\s?%$/,
+        expect(await page.locator('.week-grid tr.employee-row').count()).toBe(12);
+        const facts = page.locator('.week-facts dd');
+        expect(await facts.nth(0).innerText()).toMatch(/^50\s*\/\s*51$/);
+        expect(await facts.nth(1).innerText()).toMatch(/^98(,0)?\s?%$/);
+        // US-071 : le manque du samedi matin est signalé en tête du jour, sur un seul créneau.
+        const shortSlots = page.locator('.week-grid thead .day-slots li.short');
+        expect(await shortSlots.count()).toBe(1);
+        const saturday = page.locator('.week-grid thead th', { has: shortSlots });
+        expect(await saturday.innerText()).toContain('Sam');
+        expect(await shortSlots.locator('.visually-hidden').innerText()).toMatch(
+          /^Matin : \d+ places pourvues sur \d+, 1 manquante$/,
         );
         await page.getByRole('button', { name: 'Voir les règles appliquées', exact: true }).click();
         await page
@@ -270,6 +274,17 @@ describe('Front Guidé construit et chaîne réelle', () => {
           .waitFor();
         await noViolations(page);
         await page.emulateMedia({ colorScheme: 'dark' });
+        await noViolations(page);
+
+        await page.getByRole('button', { name: 'Par poste', exact: true }).click();
+        const understaffed = page.locator('.coverage-table tr.understaffed');
+        expect(await understaffed.count()).toBe(1);
+        expect(await understaffed.locator('td').allInnerTexts()).toEqual([
+          expect.stringMatching(/^Samedi \d+$/),
+          'Matin',
+          'Cariste',
+          '2 / 3 · 1 manquant',
+        ]);
         await noViolations(page);
         expect(errors).toEqual([]);
       } finally {
@@ -311,8 +326,8 @@ describe('Front Guidé construit et chaîne réelle', () => {
       if (await start.isVisible()) await generateWeek(page);
       await grid.waitFor();
 
-      const options = await page.locator('.team select option').allInnerTexts();
-      expect(options).not.toContain('Semaine complète');
+      // Écran étroit : la vue Jour est imposée, le choix Semaine n'est pas proposé.
+      expect(await page.getByRole('button', { name: 'Semaine', exact: true }).count()).toBe(0);
       expect(await page.locator('.week-grid thead th').count()).toBe(3);
       await noViolations(page);
       await page.getByRole('link', { name: 'Trame, accueil', exact: true }).click();

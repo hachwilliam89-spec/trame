@@ -50,7 +50,6 @@
   <button
     type="button"
     [attr.aria-pressed]="shownDay()?.date === day.date"
-    [attr.aria-label]="day.optionLabel"
     (click)="chooseDay(day.date)"
   >
     {{ day.abbreviation }} {{ day.dayOfMonth }}
