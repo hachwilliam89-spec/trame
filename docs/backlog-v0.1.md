@@ -48,7 +48,7 @@ La stack Grafana complète (US-007) est reportée avant l'ouverture de la démo 
 
 1. **Jalon 1 — Générer et voir** ([#69](https://github.com/hachwilliam89-spec/trame/issues/69)) : un jeu de démo réduit, le modèle des employés, des contrats et des besoins, un premier jeu de règles dans le moteur, le lancement d'une génération et la grille en lecture seule, avec la couverture chiffrée. Premières parties d'US-031, 032, 050, 040, 061, 060, 062, 071 et 090.
 2. **Jalon 2 — Absence, ajustement, réparation, publication** (ordre révisé le 18 novembre 2026, voir plus bas) : le parcours d'une absence de dernière minute, jusqu'au planning publié, puis l'équipe de nuit.
-3. **Jalon 3 — Ouvrir** : une organisation par visiteur (US-021, US-090), les sauvegardes avec test de restauration (US-008), puis la protection et l'ouverture (US-092).
+3. **Jalon 3 — Ouvrir** : une organisation par visiteur (US-021, US-090), les sauvegardes avec test de restauration (US-008), puis la protection et l'ouverture (US-092). Précisé le 30 novembre 2026 (plus bas).
 
 Deux écarts par rapport à l'ordre du 6 novembre :
 
@@ -67,6 +67,19 @@ Deux écarts par rapport à l'ordre du 6 novembre :
 Chaque capacité est livrée côté back, puis son écran s'intègre aussitôt dans le front, par petites tranches utilisables : pas de grande intégration finale, et chaque contrat est vite confronté à l'écran qui l'utilise. La maquette précise les besoins, elle ne fige pas les règles métier : les contrats restent versionnés (ADR-0018). L'explication fine d'un manque (pourquoi aucun candidat ne peut le combler) reste en v0.3 : le jalon 2 affiche le manque chiffré d'US-062.
 
 Garde-fous : chaque contexte suit le module de référence, les données de démo passent par les use cases, et chaque règle est une classe unique avec son test de cohérence (ADR-0020).
+
+**Ordre révisé le 30 novembre 2026**, décidé par Kim ([#127](https://github.com/hachwilliam89-spec/trame/issues/127)). Le jalon 3 devient une démo publique **manipulable** : le visiteur reçoit un entrepôt fictif et son planning initial calculé par le moteur, modifie les absences, les besoins, les horaires des créneaux et les paramètres des règles appliquées, relance l'optimisation, puis compare avant et après. L'accès visiteur ([#120](https://github.com/hachwilliam89-spec/trame/issues/120), US-021 et US-092) en est le socle, pas la démo complète. Ordre le plus court :
+
+1. session et organisation de démonstration, planning initial calculé à l'entrée (#120, PR 1) ;
+2. optimisation au plus près de la génération affichée (US-065, [#122](https://github.com/hachwilliam89-spec/trame/issues/122)). Sans elle, une seule absence déplace environ 75 affectations, et la comparaison devient illisible ;
+3. écritures du scénario côté API : besoins, horaires de créneau, paramètres de règles bornés (US-094, [#123](https://github.com/hachwilliam89-spec/trame/issues/123)) ;
+4. comparaison avant/après (US-095, [#124](https://github.com/hachwilliam89-spec/trame/issues/124)) ;
+5. panneau « Modifier le scénario », Optimiser et retour au scénario initial (US-094) ;
+6. entrée en démonstration côté Angular, purge et quotas (#120, PR 2 et 3) ;
+7. mobile, thème sombre et accessibilité de la grille (US-071, tranche 3), mentions légales (US-093) ;
+8. vérification de bout en bout sur staging (isolation, quotas, purge, accessibilité, résultat réellement recalculé), ZAP et balayage des ports (US-092). Le lien du portfolio n'est publié qu'ensuite.
+
+Les étapes 2 à 4 ne dépendent pas de #120 : elles se testent avec le compte manager du staging. La modification manuelle (US-070 et US-072, [#125](https://github.com/hachwilliam89-spec/trame/issues/125)) et l'import (US-096, [#126](https://github.com/hachwilliam89-spec/trame/issues/126)) n'en font pas partie. Décisions du même jour : ce jalon passe avant la suite du jalon 2 (US-073 à US-080), et la tranche 3 d'US-071 y entre ; les alertes de base (US-007) précèdent l'ouverture, les sauvegardes (US-008) la suivent, la démo ne portant que des données fictives éphémères. Les autres décisions (stabilité, bornes des paramètres, génération initiale, retour au scénario initial, comparaison) sont détaillées dans #127.
 
 ### Phase 2 — pendant le stage (sessions courtes : une story = un déploiement)
 
@@ -402,6 +415,8 @@ Le scénario « accès à l'objet d'un autre » ci-dessus suppose des employés 
 
 - Boutons « Entrer en manager » et « Entrer en employé » sur la page d'accueil de la démo.
 - Chaque entrée crée une organisation de démo dédiée, copiée du jeu de démo, purgée après 24 h (ADR-0025). Aucun droit admin.
+
+> Socle d'accès : [#120](https://github.com/hachwilliam89-spec/trame/issues/120), recadré le 30 novembre 2026. Une seule entrée « Essayer la démo », en manager, d'abord ; l'entrée employé attend la vue employé. « Revenir au scénario initial » crée une nouvelle copie du jeu, et le jeu de départ n'est jamais modifié.
 
 ```gherkin
 Scénario: Isolation entre visiteurs
@@ -823,6 +838,24 @@ Scénario: Seuil annuel atteint
 - Affichage lisible côté manager : « Pourquoi ce planning ? ».
 - Découpage (révision du 18 novembre 2026) : le jalon 2 affiche le manque chiffré par créneau et par compétence, déjà calculé (« 2 caristes affectés sur 3 »). Expliquer pourquoi aucun candidat ne peut combler un manque demande une analyse supplémentaire : une règle qui écarte un candidat ne prouve pas, à elle seule, qu'aucun planning complet n'existe. Ce diagnostic fin reste en v0.3 (cadrage, §8). Les panneaux « Pourquoi ce manque » et « Pistes » de la maquette l'attendent.
 
+### US-065 — Optimiser au plus près d'une génération de référence
+
+> Proposée le 30 novembre 2026 : [#122](https://github.com/hachwilliam89-spec/trame/issues/122).
+
+- Objectif lexicographique : d'abord la couverture (l'objectif actuel), ensuite le nombre d'affectations qui diffèrent d'une génération de référence. C'est la pénalité de re-planification du cadrage (§8). La référence est la génération affichée (démo, US-094), puis le planning publié (US-074).
+- Sans référence, le comportement est inchangé. Une référence d'une autre organisation, d'un autre site ou d'une autre semaine est refusée.
+- Mesure du 30 novembre sur le jeu de démonstration (prototype hors dépôt) : une absence déplace 75 affectations sans stabilité, une seule avec, pour la même couverture.
+- Temps de calcul mesuré sur 40 salariés (US-090) ; l'effet des hints est mesuré, sans être promis (cadrage §8).
+
+```gherkin
+Scénario: Une absence ne change que ce qu'elle impose
+  Étant donné la génération de référence de la semaine de démonstration
+  Et Yanis Morel déclaré absent le lundi
+  Quand l'optimisation est relancée au plus près de cette génération
+  Alors la seule affectation qui change est celle de Yanis Morel le lundi matin
+  Et la couverture est la même qu'une optimisation sans référence
+```
+
 ---
 
 ## E7 — Édition et PE
@@ -849,6 +882,7 @@ Scénario: Délai de prévenance
 ```
 
 - p95 < 200 ms, mesuré et visible dans Grafana.
+- Issue commune avec US-072 : [#125](https://github.com/hachwilliam89-spec/trame/issues/125). La PE existe dans le moteur (test de cohérence, ADR-0020) mais n'est exposée ni par l'API ni par les messages ; `UNCERTAIN` reste à introduire.
 
 ### US-071 — Grille de planning
 
@@ -870,6 +904,7 @@ Scénario: Retour instantané
 ```
 
 - Navigation au clavier possible (accessibilité). Annuler et rétablir, avec les Commandes d'US-071.
+- Issue : [#125](https://github.com/hachwilliam89-spec/trame/issues/125). Distincte du scénario manipulable (US-094) : ici le planning est modifié à la main et la PE vérifie, le moteur ne recalcule rien. Elle s'enregistre dans le brouillon d'US-073.
 
 ### US-073 — Brouillon et version de référence
 
@@ -983,7 +1018,9 @@ Scénario: Manque impossible à combler
 - Quotas par organisation de démo : une génération à la fois, taille de problème bornée, nombre de générations par heure limité. Plafond global d'organisations de démo actives.
 - Scan OWASP ZAP sur staging.
 - Avant l'ouverture : balayage complet des ports (`check-externe.sh --complet`), et revue des tests d'accès croisé.
+- Quotas des écritures du scénario (US-094) par organisation et par IP, en plus de ceux des générations.
 - L'authentification Traefik qui fermait la prod est retirée une fois tout le reste vert.
+- Le lien du portfolio n'est publié qu'après vérification de bout en bout sur staging : isolation, quotas, purge, accessibilité et résultat réellement recalculé.
 
 ```gherkin
 Scénario: Quota de génération
@@ -1002,3 +1039,30 @@ Scénario: Quota de génération
 - `LICENSE` (MIT) et `SECURITY.md` vérifiés (présents depuis US-002).
 - Page de mentions légales sur la démo (éditeur, hébergeur OVH).
 - Aucun traceur, donc pas de bandeau cookies.
+
+### US-094 — Scénario de démonstration manipulable
+
+> Proposée le 30 novembre 2026 : [#123](https://github.com/hachwilliam89-spec/trame/issues/123). Détail des leviers, scénarios et découpage dans l'issue.
+
+- Le visiteur modifie son scénario : absences, besoins par jour, créneau et poste, horaires d'un créneau type (début, fin, pause, pour tous les jours), paramètres des règles appliquées. Le planning affiché est alors marqué « à recalculer » jusqu'à la prochaine optimisation (US-065), qui s'ouvre sur la comparaison (US-095).
+- Seuls les paramètres que le moteur applique sont exposés :
+  - verrouillées : `HABILITATION_REQUISE`, `UN_SEUL_SHIFT`, `INDISPONIBILITE`, `VOLUME_CONTRACTUEL` ;
+  - modifiables, seulement dans le sens plus strict que la loi : `DUREE_HEBDOMADAIRE_MAX`, `DUREE_QUOTIDIENNE_MAX`, `REPOS_QUOTIDIEN_MIN`. Première tranche d'US-040 (valeurs par organisation lues par la composition du problème) ;
+  - absentes de la démo, parce que le moteur ne les applique pas encore : repos hebdomadaire, six jours, moyenne sur 12 semaines, pause, nuit, repos dominical, équité et préférences.
+- Les volumes contractuels restent en lecture : aucun effet sur la couverture dans les essais du 30 novembre.
+- Scénario reproductible sur le jeu de démonstration, mesuré le 30 novembre avec un prototype de stabilité : l'absence de Yanis Morel le lundi (49 places au lieu de 50, une affectation change), le besoin du samedi matin ramené à 2 caristes (plus aucun manque), le créneau du matin allongé à 06:00–14:20 (48 places), la durée hebdomadaire maximale à 30 h (46 places, 5 créneaux en manque).
+- Découpage : écriture des besoins (le use case `DefineWeeklyCoverage` existe), modification des horaires d'un créneau type, paramètres des règles, panneau « Modifier le scénario » d'après une maquette validée, retour au scénario initial.
+
+### US-095 — Comparer deux générations et expliquer les changements
+
+> Proposée le 30 novembre 2026 : [#124](https://github.com/hachwilliam89-spec/trame/issues/124).
+
+- Comparaison de deux générations stockées de la même organisation, lue dans leurs instantanés, sans recalcul : entrées modifiées, affectations retirées, ajoutées ou déplacées, couverture et postes non couverts, heures face au contrat, statut, durée et règles vérifiées.
+- Explications limitées aux faits des instantanés (absence, maximum du contrat, habilitation échue, besoin modifié). Une modification sans effet est dite telle quelle. Pourquoi aucun candidat ne comble un manque reste le diagnostic de la v0.3 (US-062).
+
+### US-096 — Import au format Trame (évolution)
+
+> Proposée le 30 novembre 2026 : [#126](https://github.com/hachwilliam89-spec/trame/issues/126). Après la démo manipulable.
+
+- Deux imports distincts : les données de génération (salariés, contrats, postes, créneaux, besoins, absences), puis, plus tard, un planning déjà affecté, évalué par la PE (US-070) au lieu d'être généré.
+- Modèle Trame strict, validé par un schéma partagé, tout ou rien, sans formule. Données fictives ou anonymisées tant que l'usage de données personnelles réelles dans la démo n'est pas décidé (US-093).
