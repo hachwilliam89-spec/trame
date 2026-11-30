@@ -14,8 +14,13 @@ ENV PATH=/app/.venv/bin:$PATH PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
     SCHEDULE_TOPOLOGY_FILE=/app/schedule-topology.json ENGINE_HOST=0.0.0.0 ENGINE_LOG_JSON=true
 # Le moteur s'exécute depuis son environnement virtuel : pip, fourni par l'image de base, ne sert
 # pas à l'exécution et embarque ses propres dépendances (failles hautes relevées par Trivy, #44).
+# L'analyse refuse toute faille haute déjà corrigée par Debian : les correctifs publiés avant un
+# nouveau digest de la base sont appliqués ici (linux-pam, zstd et zlib, 2026-11-30).
 RUN python -m pip uninstall --yes --root-user-action ignore pip \
-    && rm -rf /usr/local/lib/python3.14/ensurepip
+    && rm -rf /usr/local/lib/python3.14/ensurepip \
+    && apt-get update \
+    && apt-get upgrade --yes --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/*
 COPY --from=builder /app/.venv ./.venv
 COPY infra/rabbitmq/diagnostic-topology.json infra/rabbitmq/schedule-topology.json ./
 USER 10001:10001
