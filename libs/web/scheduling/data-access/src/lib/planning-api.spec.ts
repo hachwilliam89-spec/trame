@@ -91,6 +91,30 @@ describe('Client HTTP du planning', () => {
     expect(requests[1]?.url.searchParams.get('siteId')).toBe(SITE);
   });
 
+  it('parcourt toutes les pages des compétences de l’organisation', async () => {
+    const first = '0190f0a0-0000-7000-8000-0000000000c1';
+    const second = '0190f0a0-0000-7000-8000-0000000000c2';
+    const skill = (id: string, name: string) => ({ id, name, createdAt: '2026-11-01T08:00:00Z' });
+    const { requests, request } = fakeFetch((url) => {
+      if (url.searchParams.get('cursor') === CURSOR) {
+        return Response.json({
+          items: [skill(second, 'CACES R489 catégorie 5')],
+          nextCursor: null,
+        });
+      }
+      return Response.json({ items: [skill(first, 'CACES R489 catégorie 3')], nextCursor: CURSOR });
+    });
+    const api = new PlanningApi(async () => 'token', '/api/v1', request);
+
+    const skills = await api.skills(signal);
+
+    expect(skills.map((item) => item.name)).toEqual([
+      'CACES R489 catégorie 3',
+      'CACES R489 catégorie 5',
+    ]);
+    expect(requests.map((sent) => sent.url.pathname)).toEqual(['/api/v1/skills', '/api/v1/skills']);
+  });
+
   it('lance une génération avec sa clé d’idempotence, pour le site et la semaine demandés', async () => {
     const { requests, request } = fakeFetch(() => new Response('{}', { status: 503 }));
     const api = new PlanningApi(async () => 'token', '/api/v1', request);
