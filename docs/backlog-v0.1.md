@@ -48,7 +48,7 @@ La stack Grafana complète (US-007) est reportée avant l'ouverture de la démo 
 
 1. **Jalon 1 — Générer et voir** ([#69](https://github.com/hachwilliam89-spec/trame/issues/69)) : un jeu de démo réduit, le modèle des employés, des contrats et des besoins, un premier jeu de règles dans le moteur, le lancement d'une génération et la grille en lecture seule, avec la couverture chiffrée. Premières parties d'US-031, 032, 050, 040, 061, 060, 062, 071 et 090.
 2. **Jalon 2 — Absence, ajustement, réparation, publication** (ordre révisé le 18 novembre 2026, voir plus bas) : le parcours d'une absence de dernière minute, jusqu'au planning publié, puis l'équipe de nuit.
-3. **Jalon 3 — Ouvrir** : une organisation par visiteur (US-021, US-090), les sauvegardes avec test de restauration (US-008), puis la protection et l'ouverture (US-092). Précisé par la proposition du 30 novembre 2026 (plus bas).
+3. **Jalon 3 — Ouvrir** : une organisation par visiteur (US-021, US-090), les sauvegardes avec test de restauration (US-008), puis la protection et l'ouverture (US-092). Précisé le 30 novembre 2026 (plus bas).
 
 Deux écarts par rapport à l'ordre du 6 novembre :
 
@@ -68,7 +68,7 @@ Chaque capacité est livrée côté back, puis son écran s'intègre aussitôt d
 
 Garde-fous : chaque contexte suit le module de référence, les données de démo passent par les use cases, et chaque règle est une classe unique avec son test de cohérence (ADR-0020).
 
-**Proposition du 30 novembre 2026**, à valider par Kim ([#127](https://github.com/hachwilliam89-spec/trame/issues/127)). Le jalon 3 devient une démo publique **manipulable** : le visiteur reçoit un entrepôt fictif et son planning initial calculé par le moteur, modifie les absences, les besoins, les horaires des créneaux et les paramètres des règles appliquées, relance l'optimisation, puis compare avant et après. L'accès visiteur ([#120](https://github.com/hachwilliam89-spec/trame/issues/120), US-021 et US-092) en est le socle, pas la démo complète. Ordre le plus court :
+**Ordre révisé le 30 novembre 2026**, décidé par Kim ([#127](https://github.com/hachwilliam89-spec/trame/issues/127)). Le jalon 3 devient une démo publique **manipulable** : le visiteur reçoit un entrepôt fictif et son planning initial calculé par le moteur, modifie les absences, les besoins, les horaires des créneaux et les paramètres des règles appliquées, relance l'optimisation, puis compare avant et après. L'accès visiteur ([#120](https://github.com/hachwilliam89-spec/trame/issues/120), US-021 et US-092) en est le socle, pas la démo complète. Ordre le plus court :
 
 1. session et organisation de démonstration, planning initial calculé à l'entrée (#120, PR 1) ;
 2. optimisation au plus près de la génération affichée (US-065, [#122](https://github.com/hachwilliam89-spec/trame/issues/122)). Sans elle, une seule absence déplace environ 75 affectations, et la comparaison devient illisible ;
@@ -79,7 +79,7 @@ Garde-fous : chaque contexte suit le module de référence, les données de dém
 7. mobile, thème sombre et accessibilité de la grille (US-071, tranche 3), mentions légales (US-093) ;
 8. vérification de bout en bout sur staging (isolation, quotas, purge, accessibilité, résultat réellement recalculé), ZAP et balayage des ports (US-092). Le lien du portfolio n'est publié qu'ensuite.
 
-Les étapes 2 à 4 ne dépendent pas de #120 : elles se testent avec le compte manager du staging. La modification manuelle (US-070 et US-072, [#125](https://github.com/hachwilliam89-spec/trame/issues/125)) et l'import (US-096, [#126](https://github.com/hachwilliam89-spec/trame/issues/126)) n'en font pas partie. Restent à trancher : la priorité de ce jalon face à la suite du jalon 2 (US-073 à US-080), et la place des sauvegardes (US-008) et de Grafana (US-007) avant une ouverture qui ne porte que des données fictives éphémères.
+Les étapes 2 à 4 ne dépendent pas de #120 : elles se testent avec le compte manager du staging. La modification manuelle (US-070 et US-072, [#125](https://github.com/hachwilliam89-spec/trame/issues/125)) et l'import (US-096, [#126](https://github.com/hachwilliam89-spec/trame/issues/126)) n'en font pas partie. Décisions du même jour : ce jalon passe avant la suite du jalon 2 (US-073 à US-080), et la tranche 3 d'US-071 y entre ; les alertes de base (US-007) précèdent l'ouverture, les sauvegardes (US-008) la suivent, la démo ne portant que des données fictives éphémères. Les autres décisions (stabilité, bornes des paramètres, génération initiale, retour au scénario initial, comparaison) sont détaillées dans #127.
 
 ### Phase 2 — pendant le stage (sessions courtes : une story = un déploiement)
 
