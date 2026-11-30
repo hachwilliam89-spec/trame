@@ -128,6 +128,7 @@ const catalog = {
     { id: PICKING, name: 'Préparateur de commandes' },
     { id: RECEIVING, name: 'Réceptionnaire' },
   ],
+  skills: [],
   shiftTemplates: [
     { id: MORNING, label: 'Matin' },
     { id: AFTERNOON, label: 'Après-midi' },
@@ -188,9 +189,19 @@ describe('Page Planning', () => {
   }
 
   function rowOf(page: HTMLElement, name: string): HTMLTableRowElement | undefined {
-    return Array.from(page.querySelectorAll<HTMLTableRowElement>('.week-grid tbody tr')).find(
-      (row) => text(row.querySelector('th')).startsWith(name),
+    return employeeRows(page).find((row) => text(row.querySelector('th')).startsWith(name));
+  }
+
+  function employeeRows(page: HTMLElement): HTMLTableRowElement[] {
+    return Array.from(page.querySelectorAll<HTMLTableRowElement>('.week-grid tr.employee-row'));
+  }
+
+  function buttonNamed(page: HTMLElement, selector: string, name: string): HTMLButtonElement {
+    const button = Array.from(page.querySelectorAll<HTMLButtonElement>(selector)).find(
+      (candidate) => text(candidate) === name,
     );
+    assert.isDefined(button, `Bouton « ${name} » introuvable dans ${selector}`);
+    return button;
   }
 
   it('ouvre la semaine de l’adresse et titre la page avec le site, le numéro et les dates', async () => {
@@ -210,16 +221,16 @@ describe('Page Planning', () => {
     const page = await render();
 
     const nadia = rowOf(page, 'Nadia Guérin');
-    expect(text(nadia?.querySelector('th small'))).toBe(
-      'Préparateur de commandes · Réceptionnaire',
-    );
     const nadiaShifts = Array.from(nadia?.querySelectorAll('button.shift') ?? []).map(text);
-    expect(nadiaShifts).toEqual(['Matin Réceptionnaire', 'Après-midi Préparateur de commandes']);
+    expect(nadiaShifts).toEqual(['06–13:20 RÉC', '13:30–20:50']);
+    expect(nadia?.querySelector('button.shift')?.getAttribute('aria-label')).toBe(
+      'Nadia Guérin, Lundi 23, Matin, 06 h–13 h 20, Réceptionnaire',
+    );
     expect(text(nadia?.querySelector('.weekly-hours strong'))).toBe('14 h');
     expect(text(nadia?.querySelector('.weekly-hours .meta'))).toBe('Contrat 14–21 h');
     const camille = rowOf(page, 'Camille Laurent');
     expect(Array.from(camille?.querySelectorAll('button.shift') ?? []).map(text)).toEqual([
-      'Matin',
+      '06–13:20',
     ]);
     expect(text(page.querySelector('.legend'))).toBe(
       'Matin 06 h–13 h 20 Après-midi 13 h 30–20 h 50',
@@ -250,10 +261,7 @@ describe('Page Planning', () => {
     const mondayCell = row.cells.item(1);
     assert.isNotNull(mondayCell);
     const buttons = Array.from(mondayCell.querySelectorAll<HTMLButtonElement>('button.shift'));
-    expect(buttons.map(text)).toEqual([
-      'Matin Réceptionnaire',
-      'Après-midi Préparateur de commandes',
-    ]);
+    expect(buttons.map(text)).toEqual(['06–08 RÉC', '19–21']);
     expect(text(row.querySelector('.weekly-hours strong'))).toBe('3 h 20');
 
     buttons[1]?.click();
@@ -261,10 +269,9 @@ describe('Page Planning', () => {
     expect(buttons.map((button) => button.getAttribute('aria-pressed'))).toEqual(['false', 'true']);
     expect(text(page.querySelector('.assignment-detail'))).toContain('19 h–21 h');
 
-    const selection = page.querySelector<HTMLSelectElement>('.day-control select');
-    assert.isNotNull(selection);
-    selection.value = monday;
-    selection.dispatchEvent(new Event('change'));
+    buttonNamed(page, '.view-switch button', 'Jour').click();
+    await fixture.whenStable();
+    buttonNamed(page, '.day-switch button', 'Lun. 23').click();
     await fixture.whenStable();
     expect(rowOf(page, 'Nadia Guérin')?.querySelectorAll('button.shift')).toHaveLength(2);
 
@@ -278,23 +285,18 @@ describe('Page Planning', () => {
     ]);
   });
 
-  it('Couverture par créneau : le manque du samedi matin est mis en évidence', async () => {
+  it('Couverture par créneau : le manque du samedi matin est mis en évidence en tête du jour', async () => {
     const page = await render();
 
-    expect(text(page.querySelector('.coverage .meta'))).toMatch(
-      /^3 places pourvues sur 5 · 60\s?%$/,
+    const saturday = Array.from(page.querySelectorAll('.week-grid thead th')).find((header) =>
+      text(header).includes('Sam. 28'),
     );
-    const gaps = Array.from(page.querySelectorAll('.gaps summary')).map((summary) => [
-      text(summary.querySelector('strong')),
-      text(summary.querySelector('.gap-count')),
-    ]);
-    expect(gaps).toEqual([['Samedi 28 · Matin · Cariste', '1 affecté sur 3 · 2 manquants']]);
-    const understaffed = page.querySelector('.coverage-table tr.understaffed');
-    expect(Array.from(understaffed?.querySelectorAll('td') ?? []).map(text)).toEqual([
-      'Matin',
-      'Cariste',
-      '1 / 3 · Manque',
-    ]);
+    const slot = saturday?.querySelector('.day-slots li');
+    expect(text(slot?.querySelector('.slot-count'))).toBe('M 1/3');
+    expect(slot?.classList.contains('short')).toBe(true);
+    expect(text(slot?.querySelector('.visually-hidden'))).toBe(
+      'Matin : 1 place pourvue sur 3, 2 manquantes',
+    );
   });
 
   it('Règles vérifiées : chaque règle avec sa valeur et sa référence légale', async () => {
@@ -314,7 +316,7 @@ describe('Page Planning', () => {
     expect(text(page.querySelector('[role="status"]'))).toContain(
       'aucun planning ne respecte les règles pour cette semaine. Le planning affiché reste celui du calcul précédent.',
     );
-    expect(page.querySelectorAll('.week-grid tbody tr').length).toBe(2);
+    expect(employeeRows(page)).toHaveLength(2);
   });
 
   it('Aucun planning légal : sans calcul précédent, l’écran ne propose aucune grille', async () => {
@@ -360,15 +362,18 @@ describe('Page Planning', () => {
     expect(planning.open).not.toHaveBeenCalled();
   });
 
-  it('passe en vue Jour depuis un manque, puis ouvre la semaine d’un salarié et la referme au clavier', async () => {
+  it('passe en vue Jour sur le samedi, puis ouvre la semaine d’un salarié et la referme au clavier', async () => {
     const fixture = TestBed.createComponent(PlanningPage);
     await fixture.whenStable();
     const page = fixture.nativeElement as HTMLElement;
 
-    page.querySelector<HTMLButtonElement>('.gap-detail button')?.click();
+    buttonNamed(page, '.view-switch button', 'Jour').click();
     await fixture.whenStable();
-    const columns = Array.from(page.querySelectorAll('.week-grid thead th')).map(text);
-    expect(columns).toEqual(['Salarié', 'SamediSam. 28', 'Heures semaine']);
+    buttonNamed(page, '.day-switch button', 'Sam. 28').click();
+    await fixture.whenStable();
+    const columns = Array.from(page.querySelectorAll('.week-grid thead th'));
+    expect(columns).toHaveLength(3);
+    expect(text(columns[1])).toContain('Sam. 28');
 
     const trigger = page.querySelector<HTMLButtonElement>('.employee-link');
     trigger?.click();
@@ -424,7 +429,9 @@ describe('Page Planning', () => {
       );
       const nadiaTuesday = rowOf(page, 'Nadia Guérin')?.querySelectorAll('td')[1];
       expect(text(nadiaTuesday?.querySelector('.absence'))).toBe('Absence 06 h–10 h');
-      expect(text(nadiaTuesday?.querySelector('button.shift'))).toContain('Après-midi');
+      expect(nadiaTuesday?.querySelector('button.shift')?.getAttribute('aria-label')).toContain(
+        'Après-midi',
+      );
 
       planning.latestAttempt.set(generation('B', 'INFEASIBLE'));
       await TestBed.inject(ApplicationRef).whenStable();
@@ -476,6 +483,120 @@ describe('Page Planning', () => {
 
       expect(text(page.querySelector('h1'))).toBe('Site introuvable');
       expect(page.querySelector('.week-facts')).toBeNull();
+    });
+  });
+
+  describe('grille : couverture par jour, groupes, habilitations, recherche et vues (US-071, tranche 2)', () => {
+    const CACES_3 = '0190f0a0-0000-7000-8000-0000000000c3';
+
+    function withQualification(shown: ScheduleGenerationV1): ScheduleGenerationV1 {
+      const employees = shown.problem.employees.map((employee) =>
+        employee.id === CAMILLE
+          ? { ...employee, qualifications: [{ skillId: CACES_3, expiresOn: '2026-11-25' }] }
+          : employee,
+      );
+      return { ...shown, problem: { ...shown.problem, employees } };
+    }
+
+    it('BDD : affiche « Sans besoin » en tête d’un jour sans besoin', async () => {
+      const page = await render();
+
+      const sunday = Array.from(page.querySelectorAll('.week-grid thead th')).find((header) =>
+        text(header).includes('Dim. 29'),
+      );
+      expect(text(sunday)).toContain('Sans besoin');
+      expect(sunday?.querySelector('.day-slots')).toBeNull();
+    });
+
+    it('BDD : groupe les salariés sous le poste qu’ils occupent le plus', async () => {
+      const page = await render();
+
+      const groups = Array.from(page.querySelectorAll('.week-grid tr.group-row th')).map(text);
+      expect(groups).toEqual(['Cariste 1', 'Préparateur de commandes 1']);
+    });
+
+    it('BDD : montre le nom complet et l’échéance de l’habilitation, aussi dans la fiche ouverte au clavier', async () => {
+      const shown = withQualification(generation('A', 'OPTIMAL'));
+      planning.latestSchedule.set(shown);
+      planning.latestAttempt.set(shown);
+      planning.catalog.set({
+        ...catalog,
+        skills: [{ id: CACES_3, name: 'CACES R489 catégorie 3', createdAt: CREATED_AT }],
+      });
+      const fixture = TestBed.createComponent(PlanningPage);
+      await fixture.whenStable();
+      const page = fixture.nativeElement as HTMLElement;
+
+      const camille = rowOf(page, 'Camille Laurent');
+      const expected = 'CACES R489 catégorie 3 jusqu’au mer. 25 inclus';
+      expect(text(camille?.querySelector('.qualifications'))).toBe(expected);
+      expect(camille?.querySelector('.qualifications')?.getAttribute('title')).toBe(expected);
+      camille?.querySelector<HTMLButtonElement>('.employee-link')?.click();
+      await fixture.whenStable();
+      const inProfile = page.querySelectorAll('.employee-profile .employee-qualifications li');
+      expect(Array.from(inProfile).map(text)).toEqual([expected]);
+    });
+
+    it('BDD : place la bande d’heures sur l’échelle commune et le repère aux heures planifiées', async () => {
+      const page = await render();
+
+      const camille = rowOf(page, 'Camille Laurent');
+      const band = camille?.querySelector<HTMLElement>('.hours-band .band');
+      const marker = camille?.querySelector<HTMLElement>('.hours-band .marker');
+      expect([band?.style.left, band?.style.width, marker?.style.left]).toEqual([
+        '58.33%',
+        '14.58%',
+        '14.58%',
+      ]);
+    });
+
+    it('BDD : filtre les lignes de l’équipe par la recherche, sans toucher à la couverture du site', async () => {
+      const fixture = TestBed.createComponent(PlanningPage);
+      await fixture.whenStable();
+      const page = fixture.nativeElement as HTMLElement;
+      const search = page.querySelector<HTMLInputElement>('input[type="search"]');
+      assert.isNotNull(search);
+
+      search.value = 'nad';
+      search.dispatchEvent(new Event('input'));
+      await fixture.whenStable();
+
+      expect(employeeRows(page).map((row) => text(row.querySelector('.employee-link')))).toEqual([
+        'Nadia Guérin',
+      ]);
+      expect(text(page.querySelector('.search-status'))).toBe('1 salarié');
+      expect(text(page.querySelector('.week-facts dd'))).toBe('3 / 5');
+
+      search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await fixture.whenStable();
+      expect(search.value).toBe('');
+      expect(employeeRows(page)).toHaveLength(2);
+    });
+
+    it('place le focus dans la recherche avec la touche « / »', async () => {
+      const page = await render();
+
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '/', bubbles: true }));
+
+      expect(document.activeElement).toBe(page.querySelector('input[type="search"]'));
+    });
+
+    it('BDD : retrouve dans la vue Par poste le jour, le créneau et le poste de chaque manque', async () => {
+      const fixture = TestBed.createComponent(PlanningPage);
+      await fixture.whenStable();
+      const page = fixture.nativeElement as HTMLElement;
+
+      buttonNamed(page, '.view-switch button', 'Par poste').click();
+      await fixture.whenStable();
+
+      expect(page.querySelector('.week-grid')).toBeNull();
+      const understaffed = page.querySelector('.coverage-table tr.understaffed');
+      expect(Array.from(understaffed?.querySelectorAll('td') ?? []).map(text)).toEqual([
+        'Samedi 28',
+        'Matin',
+        'Cariste',
+        '1 / 3 · 2 manquants',
+      ]);
     });
   });
 });

@@ -104,11 +104,8 @@
   }
 </div>
 @if (view(); as view) {
-<section class="coverage" aria-labelledby="planning-coverage-title">
-  <tr-week-coverage [view]="view" (showDay)="showDay($event)" />
-</section>
 <section class="team" aria-labelledby="planning-team-title">
-  <tr-team-grid [view]="view" [(selection)]="selection" />
+  <tr-team-grid [view]="view" />
   @for (excluded of view.excluded; track $index) {
   <p class="meta excluded">Hors du calcul : {{ excluded.name }}, {{ excluded.reason }}.</p>
   }

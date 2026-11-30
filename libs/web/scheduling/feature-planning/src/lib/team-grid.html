@@ -9,16 +9,57 @@
     }
   </ul>
 </div>
-<label class="day-control">
-  Vue des affectations
-  <select [value]="shownSelection()" (change)="choose($any($event.target).value)">
+<div class="grid-toolbar">
+  <div class="view-switch" role="group" aria-label="Vue de la grille">
     @if (canShowWeek()) {
-    <option value="week">Semaine complète</option>
-    } @for (day of view().days; track day.date) {
-    <option [value]="day.date">{{ day.optionLabel }}</option>
+    <button type="button" [attr.aria-pressed]="shownMode() === 'week'" (click)="chooseMode('week')">
+      Semaine
+    </button>
     }
-  </select>
-</label>
+    <button type="button" [attr.aria-pressed]="shownMode() === 'day'" (click)="chooseMode('day')">
+      Jour
+    </button>
+    <button
+      type="button"
+      [attr.aria-pressed]="shownMode() === 'position'"
+      (click)="chooseMode('position')"
+    >
+      Par poste
+    </button>
+  </div>
+  @if (shownMode() !== 'position') {
+  <label class="search">
+    <span class="visually-hidden">Rechercher un salarié</span>
+    <input
+      #searchField
+      type="search"
+      placeholder="Rechercher un salarié"
+      autocomplete="off"
+      [value]="query()"
+      (input)="search($any($event.target).value)"
+      (keydown.escape)="clearSearch($event)"
+    />
+    <kbd aria-hidden="true">/</kbd>
+  </label>
+  }
+  <p class="visually-hidden search-status" role="status">{{ searchStatus() }}</p>
+</div>
+@if (shownMode() === 'day') {
+<div class="day-switch" role="group" aria-label="Jour affiché">
+  @for (day of dayChoices(); track day.date) {
+  <button
+    type="button"
+    [attr.aria-pressed]="shownDay()?.date === day.date"
+    [attr.aria-label]="day.optionLabel"
+    (click)="chooseDay(day.date)"
+  >
+    {{ day.abbreviation }} {{ day.dayOfMonth }}
+  </button>
+  }
+</div>
+} @if (shownMode() === 'position') {
+<tr-week-coverage [view]="view()" />
+} @else {
 <div class="assignment-detail" role="status">{{ cellDetail() }}</div>
 <table class="week-grid">
   <caption class="visually-hidden">
@@ -28,17 +69,43 @@
     <tr>
       <th scope="col" class="employee-column">Salarié</th>
       @for (entry of visibleDays(); track entry.day.date) {
-      <th scope="col">
-        <span class="day-long">{{ entry.day.name }}</span
-        ><span class="day-abbr">{{ entry.day.abbreviation }}</span> {{ entry.day.dayOfMonth }}
+      <th scope="col" class="day-head" [class.no-needs]="!entry.day.hasNeeds">
+        <span class="day-name"
+          ><span class="day-long">{{ entry.day.name }}</span>
+          <span class="day-abbr">{{ entry.day.abbreviation }}</span> {{ entry.day.dayOfMonth
+          }}</span
+        >
+        @if (entry.day.hasNeeds) {
+        <ul class="day-slots">
+          @for (slot of entry.day.slots; track slot.key) {
+          <li [class.short]="slot.isShort">
+            <span class="slot-count" aria-hidden="true"
+              >{{ slot.code }} {{ slot.assigned }}/{{ slot.required }}</span
+            >
+            <span class="meter" aria-hidden="true"
+              ><span [style.width.%]="slot.fillPercent"></span
+            ></span>
+            <span class="visually-hidden">{{ slot.ariaLabel }}</span>
+          </li>
+          }
+        </ul>
+        } @else {
+        <span class="meta no-needs-label">Sans besoin</span>
+        }
       </th>
       }
       <th scope="col" class="weekly-hours">Heures semaine</th>
     </tr>
   </thead>
+  @for (group of groups(); track group.key) {
   <tbody>
-    @for (row of view().team; track row.employeeId) {
-    <tr>
+    <tr class="group-row">
+      <th scope="rowgroup" [attr.colspan]="columnCount()">
+        {{ group.title }} <span class="count">{{ group.rows.length }}</span>
+      </th>
+    </tr>
+    @for (row of group.rows; track row.employeeId) {
+    <tr class="employee-row">
       <th scope="row">
         <button
           type="button"
@@ -49,10 +116,16 @@
         >
           {{ row.name }}
         </button>
-        <small class="meta">{{ row.positionsLabel }}</small>
+        @if (row.qualifications.length > 0) {
+        <small class="meta qualifications" [attr.title]="row.qualificationsText">
+          @for (qualification of row.qualifications; track qualification.skillId) {
+          <span [class]="'qualification ' + qualification.state">{{ qualification.label }}</span>
+          }
+        </small>
+        }
       </th>
       @for (entry of visibleDays(); track entry.day.date) {
-      <td>
+      <td [class.closed]="!entry.day.hasNeeds">
         @for (absence of row.absences[entry.index]; track absence) {
         <span class="absence">{{ absence }}</span>
         } @for (cell of row.cells[entry.index]; track cell.shiftId) {
@@ -63,13 +136,15 @@
           [attr.aria-label]="cellLabel(row, entry.day, cell)"
           (click)="inspect(row, entry.day.date, cell)"
         >
-          {{ cell.shiftLabel }} @if (cell.showsPosition) {
-          <span class="shift-position">{{ cell.positionName }}</span>
+          {{ cell.compactHours }} @if (cell.roleTag) {
+          <span class="role-tag">{{ cell.roleTag }}</span>
           }
         </button>
         } @if (isUnplanned(row, entry.index)) {
         <span class="rest meta" aria-hidden="true">—</span>
-        <span class="visually-hidden">Non planifié</span>
+        <span class="visually-hidden"
+          >{{ entry.day.hasNeeds ? 'Non planifié' : 'Sans besoin' }}</span
+        >
         }
       </td>
       }
@@ -79,6 +154,14 @@
         <span class="absence-hours">&#32;· {{ absenceLabel }}</span>
         }
         <span class="meta">&#32;{{ row.contractLabel }}</span>
+        <span class="hours-band" aria-hidden="true" [attr.title]="row.band.scaleLabel"
+          ><span
+            class="band"
+            [style.left.%]="row.band.startPercent"
+            [style.width.%]="row.band.widthPercent"
+          ></span
+          ><span class="marker" [style.left.%]="row.band.markerPercent"></span
+        ></span>
       </td>
     </tr>
     @if (openEmployeeId() === row.employeeId) {
@@ -102,6 +185,13 @@
             {{ row.plannedLabel }} planifiées @if (row.absenceLabel; as absenceLabel) { · {{
             absenceLabel }} } · {{ row.contractLabel }}
           </p>
+          @if (row.qualifications.length > 0) {
+          <ul class="employee-qualifications" aria-label="Habilitations">
+            @for (qualification of row.qualifications; track qualification.skillId) {
+            <li [class]="'qualification ' + qualification.state">{{ qualification.label }}</li>
+            }
+          </ul>
+          }
           <table class="employee-week">
             <caption class="visually-hidden">
               Affectations de {{ row.name }}, semaine {{ view().weekNumber }}
@@ -137,4 +227,8 @@
     </tr>
     } }
   </tbody>
+  }
 </table>
+@if (groups().length === 0) {
+<p class="meta no-match">Aucun salarié ne correspond à « {{ query() }} ».</p>
+} }
