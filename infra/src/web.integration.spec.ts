@@ -281,6 +281,8 @@ describe('Front Guidé construit et chaîne réelle', () => {
 
         await page.getByRole('button', { name: 'Par poste', exact: true }).click();
         const understaffed = page.locator('.coverage-table tr.understaffed');
+        // `count` n'attend pas : la vue Par poste s'affiche au rendu qui suit le clic.
+        await understaffed.first().waitFor();
         expect(await understaffed.count()).toBe(1);
         expect(await understaffed.locator('td').allInnerTexts()).toEqual([
           expect.stringMatching(/^Samedi \d+$/),
