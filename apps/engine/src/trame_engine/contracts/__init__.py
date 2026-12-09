@@ -515,20 +515,40 @@ class Employee(BaseModel):
     contract: Contract
 
 
-class Objective(BaseModel):
-    model_config = ConfigDict(
-        extra="ignore",
-        populate_by_name=True,
-    )
-    mode: Literal["STANDARD"]
-
-
 class SingleShiftRuleV1(BaseModel):
     model_config = ConfigDict(
         extra="ignore",
         populate_by_name=True,
     )
     id: Literal["UN_SEUL_SHIFT"]
+
+
+class ReferenceAssignment(BaseModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+    )
+    shift_id: Annotated[str, Field(alias="shiftId", max_length=100, min_length=1)]
+    employee_id: Annotated[UUID, Field(alias="employeeId")]
+
+
+class StableObjectiveV1(BaseModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+    )
+    mode: Literal["STABLE"]
+    reference_assignments: Annotated[
+        list[ReferenceAssignment], Field(alias="referenceAssignments", max_length=10000)
+    ]
+
+
+class StandardObjectiveV1(BaseModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+    )
+    mode: Literal["STANDARD"]
 
 
 class UnavailabilityRuleV1(BaseModel):
@@ -572,7 +592,7 @@ class SchedulingProblemV1(BaseModel):
         ],
         Field(max_length=20, min_length=1),
     ]
-    objective: Objective
+    objective: StandardObjectiveV1 | StableObjectiveV1
 
 
 class Payload3(BaseModel):

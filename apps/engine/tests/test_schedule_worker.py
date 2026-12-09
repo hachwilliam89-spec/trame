@@ -127,6 +127,57 @@ def test_un_probleme_incoherent_echoue_en_invalid_model_sans_calcul() -> None:
     assert failure == {"kind": "FAILED", "code": "INVALID_MODEL"}
 
 
+FIRST_EMPLOYEE = "0190f0a0-0000-7000-8000-000000000041"
+SECOND_EMPLOYEE = "0190f0a0-0000-7000-8000-000000000042"
+
+
+def stable_objective(*assignments: tuple[str, str]) -> dict[str, object]:
+    return {
+        "objective": {
+            "mode": "STABLE",
+            "referenceAssignments": [
+                {"shiftId": shift_id, "employeeId": employee_id}
+                for shift_id, employee_id in assignments
+            ],
+        }
+    }
+
+
+@pytest.mark.parametrize(
+    "reference",
+    [
+        (
+            ("2026-11-23/matin/cariste", FIRST_EMPLOYEE),
+            ("2026-11-23/apres-midi/cariste", SECOND_EMPLOYEE),
+        ),
+        (
+            ("2026-11-23/matin/cariste", SECOND_EMPLOYEE),
+            ("2026-11-23/apres-midi/cariste", FIRST_EMPLOYEE),
+        ),
+    ],
+)
+def test_en_mode_stable_le_planning_rendu_garde_la_reference(
+    reference: tuple[tuple[str, str], ...],
+) -> None:
+    request = ScheduleRequestedV1.model_validate_json(request_body(stable_objective(*reference)))
+
+    reports = list(run_schedule(request, FixedClock(), next_id, solve))
+
+    result = reports[1].model_dump(by_alias=True, mode="json")["payload"]["report"]
+    assignments = result["outcome"]["result"]["schedule"]["assignments"]
+    assert {(item["shiftId"], item["employeeId"]) for item in assignments} == set(reference)
+
+
+def test_une_reference_en_double_echoue_en_invalid_model_sans_calcul() -> None:
+    twice = ("2026-11-23/matin/cariste", FIRST_EMPLOYEE)
+    request = ScheduleRequestedV1.model_validate_json(request_body(stable_objective(twice, twice)))
+
+    reports = list(run_schedule(request, FixedClock(), next_id, solve))
+
+    failure = reports[-1].model_dump(by_alias=True, mode="json")["payload"]["report"]
+    assert failure == {"kind": "FAILED", "code": "INVALID_MODEL"}
+
+
 def test_acquitte_apres_le_depart_et_le_resultat_publies() -> None:
     delivery = RecordingDelivery()
 

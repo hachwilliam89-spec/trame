@@ -1,5 +1,5 @@
-"""Lecture du contrat `SchedulingProblemV1` : la semaine, ses règles, et ce que le contrat ne
-peut pas vérifier seul (identifiants uniques, fin après début, minimum ≤ maximum).
+"""Lecture du contrat `SchedulingProblemV1` : la semaine, ses règles, son objectif, et ce que le
+contrat ne peut pas vérifier seul (identifiants uniques, fin après début, minimum ≤ maximum).
 """
 
 from collections import Counter
@@ -16,8 +16,10 @@ from trame_engine.solver.scheduling.rules.required_qualification import Required
 from trame_engine.solver.scheduling.rules.single_shift import SingleShift
 from trame_engine.solver.scheduling.rules.unavailability import Unavailability
 from trame_engine.solver.scheduling.week import (
+    Assignment,
     Employee,
     InvalidProblemError,
+    Schedule,
     Shift,
     UnavailablePeriod,
     Week,
@@ -42,7 +44,29 @@ def read_week(problem: contracts.SchedulingProblemV1) -> Week:
     _ensure_unique("shift", (shift.id for shift in shifts))
     _ensure_unique("salarié", (str(employee.id) for employee in employees))
     _ensure_unique("règle", (rule.rule_id for rule in rules))
-    return Week(shifts=shifts, employees=employees, rules=rules)
+    return Week(
+        shifts=shifts,
+        employees=employees,
+        rules=rules,
+        reference_schedule=_read_reference_schedule(problem.objective),
+    )
+
+
+def _read_reference_schedule(
+    objective: contracts.StandardObjectiveV1 | contracts.StableObjectiveV1,
+) -> Schedule | None:
+    """Le planning de référence du mode stable (US-065) ; `None` en mode standard."""
+    if isinstance(objective, contracts.StandardObjectiveV1):
+        return None
+    assignments = [
+        Assignment(shift_id=reference.shift_id, employee_id=reference.employee_id)
+        for reference in objective.reference_assignments
+    ]
+    _ensure_unique(
+        "affectation de référence",
+        (f"{assignment.shift_id} / {assignment.employee_id}" for assignment in assignments),
+    )
+    return frozenset(assignments)
 
 
 def _read_shift(shift: contracts.Shift) -> Shift:
