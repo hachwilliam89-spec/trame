@@ -60,11 +60,18 @@ export function ensureWeekStartsOnMonday(weekStartsOn: Temporal.PlainDate): void
   }
 }
 
+/** Mode standard du cadrage §8 : la couverture seule. */
+const STANDARD_OBJECTIVE: SchedulingProblemV1['objective'] = { mode: 'STANDARD' };
+
 /**
  * L'instantané envoyé au moteur. Shifts et salariés sont triés : un même état des besoins et
- * des contrats donne toujours le même problème.
+ * des contrats donne toujours le même problème. `objective` vaut le mode standard, ou le mode
+ * stable d'une génération de référence (US-065, `stableObjectiveFrom`).
  */
-export function composeSchedulingProblem(planning: WeekPlanning): ComposedProblem {
+export function composeSchedulingProblem(
+  planning: WeekPlanning,
+  objective: SchedulingProblemV1['objective'] = STANDARD_OBJECTIVE,
+): ComposedProblem {
   ensureWeekStartsOnMonday(planning.weekStartsOn);
   if (planning.shifts.length === 0) {
     throw new NoCoverageNeedError();
@@ -95,7 +102,7 @@ export function composeSchedulingProblem(planning: WeekPlanning): ComposedProble
       shifts,
       employees,
       rules: [...SCHEDULING_RULES],
-      objective: { mode: 'STANDARD' },
+      objective,
     },
     excludedEmployees,
     absenceValuations: planning.absenceValuations.filter((valuation) =>

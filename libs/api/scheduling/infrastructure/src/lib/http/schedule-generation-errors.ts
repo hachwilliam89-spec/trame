@@ -1,12 +1,17 @@
 import {
   IdempotencyKeyReusedError,
   InvalidProgressCursorError,
+  ReferenceGenerationNotFoundError,
   ScheduleGenerationNotFoundError,
   ScheduleRequestOutOfBoundsError,
   ScheduleRequestTooLargeError,
   SiteNotFoundError,
 } from '@trame/api/scheduling/application';
-import { NoCoverageNeedError, WeekMustStartOnMondayError } from '@trame/api/scheduling/domain';
+import {
+  NoCoverageNeedError,
+  UnusableReferenceGenerationError,
+  WeekMustStartOnMondayError,
+} from '@trame/api/scheduling/domain';
 import { InvalidIdempotencyKeyError } from '@trame/platform/idempotency';
 import { ErrorMappingInterceptor, ProblemDetailsException } from '@trame/platform/problem-details';
 import { ParseUUIDPipe } from '@nestjs/common';
@@ -18,8 +23,10 @@ export const scheduleGenerationErrors = new ErrorMappingInterceptor([
   { error: InvalidProgressCursorError, status: 400 },
   { error: SiteNotFoundError, status: 404 },
   { error: ScheduleGenerationNotFoundError, status: 404 },
+  { error: ReferenceGenerationNotFoundError, status: 404 },
   { error: IdempotencyKeyReusedError, status: 409 },
   { error: NoCoverageNeedError, status: 422 },
+  { error: UnusableReferenceGenerationError, status: 422 },
   { error: ScheduleRequestTooLargeError, status: 422 },
   { error: ScheduleRequestOutOfBoundsError, status: 422 },
 ]);

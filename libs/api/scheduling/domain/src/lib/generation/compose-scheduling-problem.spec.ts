@@ -136,6 +136,18 @@ describe('Composer le problème d’une semaine', () => {
     expect(problem.objective).toEqual({ mode: 'STANDARD' });
   });
 
+  it('porte l’objectif stable demandé, avec ses affectations de référence (US-065)', () => {
+    const objective = {
+      mode: 'STABLE' as const,
+      referenceAssignments: [{ shiftId: `2026-11-23/${MORNING}/${FORKLIFT}`, employeeId: CAMILLE }],
+    };
+
+    const { problem } = composeSchedulingProblem(planning(), objective);
+
+    expect(problem.objective).toEqual(objective);
+    expect(schedulingProblemV1.safeParse(problem).success).toBe(true);
+  });
+
   it('écarte un salarié dont aucun contrat ne couvre toute la semaine, et dit pourquoi', () => {
     const startsWednesday = { ...fullTime, startsOn: Temporal.PlainDate.from('2026-11-25') };
     const endsSaturday = { ...fullTime, endsOn: Temporal.PlainDate.from('2026-11-28') };

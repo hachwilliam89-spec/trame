@@ -34,6 +34,8 @@ export interface ScheduleGeneration {
   readonly excludedEmployees: readonly ExcludedEmployee[];
   /** Valorisations des absences au lancement : une durée changée ensuite n'y change rien. */
   readonly absenceValuations: readonly GenerationAbsenceValuationV1[];
+  /** Génération dont le calcul garde le plus d'affectations (US-065). Absente : mode standard. */
+  readonly referenceGenerationId?: string;
   readonly createdAt: Temporal.Instant;
   readonly outcome?: ScheduleOutcomeV1;
   readonly failure?: ScheduleFailureV1;

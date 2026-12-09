@@ -4,6 +4,7 @@ import {
   ensureWeekStartsOnMonday,
   isSameWeek,
   type ScheduleGeneration,
+  stableObjectiveFrom,
 } from '@trame/api/scheduling/domain';
 import type { Clock } from '@trame/platform/clock';
 import type { IdGenerator } from '@trame/platform/ids';
@@ -13,9 +14,11 @@ import {
   SCHEDULE_MESSAGE_MAX_BYTES,
   type ScheduleRequestedV1,
   scheduleRequestedV1,
+  type SchedulingProblemV1,
 } from '@trame/shared/contracts';
 import {
   IdempotencyKeyReusedError,
+  ReferenceGenerationNotFoundError,
   ScheduleRequestOutOfBoundsError,
   ScheduleRequestTooLargeError,
   SiteNotFoundError,
@@ -29,6 +32,8 @@ export interface StartScheduleGenerationCommand {
   /** Lundi de la semaine. */
   weekStartsOn: Temporal.PlainDate;
   key: IdempotencyKey;
+  /** Génération affichée dont le calcul garde le plus d'affectations (US-065). */
+  referenceGenerationId?: string;
 }
 
 /** Fige le problème de la semaine et le confie au moteur par l'outbox, sans calculer ici. */
@@ -76,7 +81,11 @@ export class StartScheduleGeneration {
     if (planning === undefined) {
       throw new SiteNotFoundError();
     }
-    const { problem, excludedEmployees, absenceValuations } = composeSchedulingProblem(planning);
+    const objective = await this.objectiveOf(command);
+    const { problem, excludedEmployees, absenceValuations } = composeSchedulingProblem(
+      planning,
+      objective,
+    );
     return {
       id: this.ids.next(),
       organizationId: command.organizationId,
@@ -87,8 +96,26 @@ export class StartScheduleGeneration {
       parameters: DEMO_SOLVE_PARAMETERS,
       excludedEmployees,
       absenceValuations,
+      referenceGenerationId: command.referenceGenerationId,
       createdAt: this.clock.now(),
     };
+  }
+
+  /** Mode standard sans référence ; sinon, le mode stable de la génération désignée (US-065). */
+  private async objectiveOf(
+    command: StartScheduleGenerationCommand,
+  ): Promise<SchedulingProblemV1['objective'] | undefined> {
+    if (command.referenceGenerationId === undefined) {
+      return undefined;
+    }
+    const reference = await this.generations.findById(
+      command.organizationId,
+      command.referenceGenerationId,
+    );
+    if (reference === undefined) {
+      throw new ReferenceGenerationNotFoundError();
+    }
+    return stableObjectiveFrom(reference, command.siteId, command.weekStartsOn);
   }
 }
 
@@ -114,7 +141,8 @@ function sameRequestOrThrow(
   generation: ScheduleGeneration,
   command: StartScheduleGenerationCommand,
 ): ScheduleGeneration {
-  if (!isSameWeek(generation, command.siteId, command.weekStartsOn)) {
+  const sameReference = generation.referenceGenerationId === command.referenceGenerationId;
+  if (!isSameWeek(generation, command.siteId, command.weekStartsOn) || !sameReference) {
     throw new IdempotencyKeyReusedError();
   }
   return generation;

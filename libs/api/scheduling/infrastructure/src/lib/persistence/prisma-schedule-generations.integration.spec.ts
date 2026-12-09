@@ -109,6 +109,44 @@ describe('Enregistrement des générations (PostgreSQL)', () => {
     ]);
   });
 
+  it('conserve la génération de référence d’un calcul stable, et la relit au rejeu (US-065)', async () => {
+    const reference = await launch('reference');
+    const shiftId = reference.problem.shifts[0]?.id ?? '';
+    await prisma.scheduleGeneration.update({
+      where: { id: reference.id },
+      data: {
+        status: 'SUCCEEDED',
+        outcome: {
+          result: {
+            status: 'OPTIMAL',
+            schedule: {
+              assignments: [{ shiftId, employeeId: '0190f0a0-0000-7000-8000-000000000041' }],
+              shortfalls: [],
+            },
+          },
+          checkedRules: ['UN_SEUL_SHIFT'],
+          solveSeconds: 0.2,
+        },
+        finishedAt: new Date('2026-11-16T21:00:30Z'),
+      },
+    });
+    const stableRequest = {
+      organizationId,
+      siteId: SITE_ID,
+      weekStartsOn: MONDAY,
+      key: IdempotencyKey.of('stable'),
+      referenceGenerationId: reference.id,
+    };
+
+    const stable = await start.execute(stableRequest);
+
+    expect(stable.referenceGenerationId).toBe(reference.id);
+    expect(await generations.findById(organizationId, stable.id)).toEqual(stable);
+    expect(await start.execute(stableRequest)).toEqual(stable);
+    const standard = await generations.findById(organizationId, reference.id);
+    expect(standard).not.toHaveProperty('referenceGenerationId');
+  });
+
   it('conserve les valorisations d’absence de la génération (US-033)', async () => {
     const withAbsence = {
       ...planning,

@@ -63,6 +63,7 @@ export class ScheduleGenerationsController {
       siteId: body.siteId,
       weekStartsOn: Temporal.PlainDate.from(body.weekStartsOn),
       key: IdempotencyKey.of(key),
+      referenceGenerationId: body.referenceGenerationId,
     });
     this.logger.log({ event: 'schedule_generation_requested', generationId: generation.id });
     response.setHeader('X-Correlation-ID', generation.id);

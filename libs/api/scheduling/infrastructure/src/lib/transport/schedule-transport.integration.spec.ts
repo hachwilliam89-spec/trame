@@ -156,7 +156,11 @@ describe('Génération : PostgreSQL, RabbitMQ et vrai moteur Python', () => {
     await Promise.all([database?.stop(), broker?.stop()]);
   });
 
-  function launch(key: string, planning = weekPlanning()): Promise<ScheduleGeneration> {
+  function launch(
+    key: string,
+    planning = weekPlanning(),
+    referenceGenerationId?: string,
+  ): Promise<ScheduleGeneration> {
     const source = new InMemoryWeekPlanningSource();
     source.define(organizationId, planning);
     return new StartScheduleGeneration(generations, source, clock, ids).execute({
@@ -164,6 +168,7 @@ describe('Génération : PostgreSQL, RabbitMQ et vrai moteur Python', () => {
       siteId: SITE_ID,
       weekStartsOn: MONDAY,
       key: IdempotencyKey.of(key),
+      referenceGenerationId,
     });
   }
 
@@ -273,6 +278,39 @@ describe('Génération : PostgreSQL, RabbitMQ et vrai moteur Python', () => {
       [1, 'RUNNING', undefined],
       [2, 'SUCCEEDED', 'OPTIMAL'],
     ]);
+  });
+
+  it('BDD (US-065) : le vrai moteur garde l’affectation de la génération de référence', async () => {
+    // Une seule place, deux candidats aussi bons : seule la référence départage.
+    const onePlace = weekPlanning();
+    onePlace.shifts = onePlace.shifts.map((shift) => ({ ...shift, requiredCount: 1 }));
+    const reference = await settled((await launch('reference', onePlace)).id);
+    const [chosen] = reference.outcome?.result.schedule?.assignments ?? [];
+    const otherEmployeeId = chosen?.employeeId === CAMILLE ? SACHA : CAMILLE;
+    const keptAssignment = { shiftId: chosen?.shiftId ?? '', employeeId: otherEmployeeId };
+    await prisma.scheduleGeneration.update({
+      where: { id: reference.id },
+      data: {
+        outcome: {
+          ...reference.outcome,
+          result: {
+            status: 'OPTIMAL',
+            schedule: { assignments: [keptAssignment], shortfalls: [] },
+          },
+        },
+      },
+    });
+
+    const stable = await settled((await launch('stable', onePlace, reference.id)).id);
+
+    expect(stable.problem.objective).toEqual({
+      mode: 'STABLE',
+      referenceAssignments: [keptAssignment],
+    });
+    expect(stable.outcome?.result).toEqual({
+      status: 'OPTIMAL',
+      schedule: { assignments: [keptAssignment], shortfalls: [] },
+    });
   });
 
   it('Aucun planning légal : un minimum contractuel inatteignable donne INFEASIBLE, sans planning', async () => {
