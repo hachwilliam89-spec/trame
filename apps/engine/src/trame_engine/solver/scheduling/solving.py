@@ -1,4 +1,7 @@
-"""Résolution d'une semaine par CP-SAT : règles en contraintes dures, couverture en objectif."""
+"""Résolution d'une semaine par CP-SAT : règles en contraintes dures, couverture en objectif.
+
+En mode stable (US-065), le moins de changements possible par rapport au planning de référence.
+"""
 
 from dataclasses import dataclass
 from enum import StrEnum
@@ -11,6 +14,7 @@ from trame_engine.solver.scheduling.evaluation import Shortfall, shortfalls_of
 from trame_engine.solver.scheduling.model import (
     WeekModel,
     add_coverage_objective,
+    add_stable_coverage_objective,
     build_week_model,
 )
 from trame_engine.solver.scheduling.week import Assignment, InvalidProblemError, Schedule, Week
@@ -61,7 +65,10 @@ def solve_week(
     week_model = build_week_model(week)
     for rule in week.rules:
         rule.add_to_model(week_model)
-    add_coverage_objective(week_model)
+    if week.reference_schedule is None:
+        add_coverage_objective(week_model)
+    else:
+        add_stable_coverage_objective(week_model, week.reference_schedule)
 
     solver = cp_model.CpSolver()
     solver.parameters.max_time_in_seconds = parameters.time_limit_seconds
