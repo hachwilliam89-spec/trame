@@ -15,6 +15,8 @@ import {
   requiredQualificationRuleV1,
   schedulingProblemV1,
   singleShiftRuleV1,
+  stableObjectiveV1,
+  standardObjectiveV1,
   unavailabilityRuleV1,
 } from './scheduling/scheduling-problem.v1';
 
@@ -49,6 +51,8 @@ export const engineContractParts = {
   MaximumWeeklyDurationRuleV1: maximumWeeklyDurationRuleV1,
   ContractualVolumeRuleV1: contractualVolumeRuleV1,
   UnavailabilityRuleV1: unavailabilityRuleV1,
+  StandardObjectiveV1: standardObjectiveV1,
+  StableObjectiveV1: stableObjectiveV1,
   QueueDeclarationV1: queueDeclarationV1,
 } as const satisfies Record<string, z.ZodType>;
 
