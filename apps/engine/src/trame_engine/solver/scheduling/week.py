@@ -96,6 +96,8 @@ class Week:
     shifts: tuple[Shift, ...]
     employees: tuple[Employee, ...]
     rules: tuple[SchedulingRule, ...]
+    # Mode stable (US-065) : planning dont on garde le plus d'affectations. `None` : mode standard.
+    reference_schedule: Schedule | None = None
 
     def shift(self, shift_id: str) -> Shift:
         for shift in self.shifts:

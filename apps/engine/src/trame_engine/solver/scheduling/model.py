@@ -47,6 +47,26 @@ def add_coverage_objective(week_model: WeekModel) -> None:
     week_model.model.maximize(sum(week_model.is_assigned.values()))
 
 
+def add_stable_coverage_objective(week_model: WeekModel, reference: Schedule) -> None:
+    """Mode stable (US-065, cadrage §8) : la couverture d'abord, puis le moins de changements.
+
+    Un changement est une affectation de référence perdue, ou une affectation qui n'était pas dans
+    la référence. Il y a au plus un changement par variable : le poids de la couverture dépasse
+    donc tout écart de changements possible, et une place pourvue de plus l'emporte toujours. La
+    couverture obtenue est celle du mode standard. Une affectation de référence absente du problème
+    (shift ou salarié disparu) est perdue d'office : elle ne pèse sur aucun choix.
+    """
+    changes: list[cp_model.LinearExpr] = []
+    for (employee_id, shift_id), is_assigned in week_model.is_assigned.items():
+        if Assignment(shift_id, employee_id) in reference:
+            changes.append(1 - is_assigned)
+        else:
+            changes.append(is_assigned)
+    coverage = cp_model.LinearExpr.sum(list(week_model.is_assigned.values()))
+    coverage_weight = len(week_model.is_assigned) + 1
+    week_model.model.maximize(coverage_weight * coverage - cp_model.LinearExpr.sum(changes))
+
+
 def fix_schedule(week_model: WeekModel, schedule: Schedule) -> None:
     """Fige les variables sur un planning donné : le modèle dit alors s'il l'accepte."""
     for (employee_id, shift_id), variable in week_model.is_assigned.items():

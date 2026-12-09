@@ -4,6 +4,7 @@ Une semaine commence le lundi 23 novembre 2026, à Paris. Les créneaux du jeu d
 matin de 06:00 à 13:20 et après-midi de 13:30 à 20:50, chacun de 7 h effectives (pause de 20 min).
 """
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 from typing import Any
@@ -11,6 +12,7 @@ from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
 from trame_engine import contracts
+from trame_engine.solver.scheduling import Assignment
 
 PARIS = ZoneInfo("Europe/Paris")
 MONDAY = date(2026, 11, 23)
@@ -45,6 +47,7 @@ class WeekBuilder:
     employees: list[dict[str, Any]] = field(default_factory=list)
     rules: list[dict[str, Any]] = field(default_factory=lambda: list(DEFAULT_RULES))
     week_starts_on: date = MONDAY
+    objective: dict[str, Any] = field(default_factory=lambda: {"mode": "STANDARD"})
 
     def shift(
         self,
@@ -105,6 +108,17 @@ class WeekBuilder:
         )
         return self
 
+    def keep_close_to(self, reference: Iterable[Assignment]) -> WeekBuilder:
+        """Mode stable (US-065) : le moins de changements possible par rapport à `reference`."""
+        self.objective = {
+            "mode": "STABLE",
+            "referenceAssignments": [
+                {"shiftId": assignment.shift_id, "employeeId": str(assignment.employee_id)}
+                for assignment in reference
+            ],
+        }
+        return self
+
     def build(self) -> contracts.SchedulingProblemV1:
         return contracts.SchedulingProblemV1.model_validate(
             {
@@ -113,7 +127,7 @@ class WeekBuilder:
                 "shifts": self.shifts,
                 "employees": self.employees,
                 "rules": self.rules,
-                "objective": {"mode": "STANDARD"},
+                "objective": self.objective,
             }
         )
 

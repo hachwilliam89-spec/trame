@@ -111,6 +111,26 @@ const employeeV1 = z.object({
   }),
 });
 
+/** Mode standard du cadrage §8 : la couverture est un objectif, un manque est permis et chiffré. */
+export const standardObjectiveV1 = z.object({ mode: z.literal('STANDARD') });
+
+/** Une affectation d'un planning précédent : un salarié sur un shift, désigné par son `id`. */
+const referenceAssignmentV1 = z.object({
+  shiftId: z.string().min(1).max(100),
+  employeeId: z.uuid(),
+});
+
+/**
+ * Mode stable (US-065) : la même couverture qu'en mode standard, avec le moins de changements
+ * possible par rapport aux affectations de référence (pénalité de re-planification, cadrage §8).
+ * Une affectation de référence dont le shift ou le salarié n'est plus dans le problème est perdue.
+ */
+export const stableObjectiveV1 = z.object({
+  mode: z.literal('STABLE'),
+  // Borne large : la taille réelle du message est limitée par `SCHEDULE_MESSAGE_MAX_BYTES`.
+  referenceAssignments: z.array(referenceAssignmentV1).max(10_000),
+});
+
 export const schedulingProblemV1 = z.object({
   /** Lundi de la semaine planifiée. */
   weekStartsOn: z.iso.date(),
@@ -119,8 +139,7 @@ export const schedulingProblemV1 = z.object({
   shifts: z.array(shiftV1).max(2000),
   employees: z.array(employeeV1).max(1000),
   rules: z.array(schedulingRuleV1).min(1).max(20),
-  /** Mode standard du cadrage §8 : la couverture est un objectif, un manque est permis et chiffré. */
-  objective: z.object({ mode: z.literal('STANDARD') }),
+  objective: z.discriminatedUnion('mode', [standardObjectiveV1, stableObjectiveV1]),
 });
 
 export type SchedulingRuleV1 = z.infer<typeof schedulingRuleV1>;
