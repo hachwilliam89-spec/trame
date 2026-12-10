@@ -53,6 +53,18 @@ export const generationAbsenceValuationV1 = z.discriminatedUnion('method', [
 ]);
 
 /**
+ * Fait relevé à la composition, qui n'empêche pas le calcul (US-094).
+ * `SHIFT_LONGER_THAN_DAILY_MAXIMUM` : le temps effectif du shift dépasse à lui seul la durée
+ * quotidienne maximale du site ; le moteur ne peut l'affecter à personne.
+ */
+export const generationWarningV1 = z.object({
+  code: z.literal('SHIFT_LONGER_THAN_DAILY_MAXIMUM'),
+  shiftId: z.string().min(1),
+  effectiveMinutes: z.int().min(0),
+  maximumMinutes: z.int().min(0),
+});
+
+/**
  * Une génération et l'instantané qu'elle a calculé : créneaux, besoins, horaires, minutes
  * effectives, habilitations et volumes contractuels. Un besoin modifié après le calcul ne change
  * donc pas la couverture affichée d'un ancien planning. Les noms restent dans `staff` et
@@ -71,6 +83,8 @@ export const scheduleGenerationV1 = z.object({
    * Instantané : une durée changée ensuite ne modifie pas ce que la génération a utilisé.
    */
   absenceValuations: z.array(generationAbsenceValuationV1),
+  /** Faits relevés au lancement (US-094). Absent dans un message antérieur : aucun. */
+  warnings: z.array(generationWarningV1).optional(),
   /** Génération dont ce calcul a gardé le plus d'affectations (US-065). Absente : mode standard. */
   referenceGenerationId: z.uuid().optional(),
   createdAt: z.iso.datetime(),
