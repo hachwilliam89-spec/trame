@@ -107,6 +107,8 @@ export class DemoWarehouseWriter {
         positionId: idOf(this.positionIds, need.position),
         requiredCount: need.requiredCount,
       })),
+      // Le jeu n'est chargé que dans une organisation vide : la semaine n'a jamais été définie.
+      expectedRevision: 0,
     });
   }
 }

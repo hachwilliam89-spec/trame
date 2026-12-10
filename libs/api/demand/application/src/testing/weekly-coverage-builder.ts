@@ -10,6 +10,7 @@ export class WeeklyCoverageBuilder {
     siteId: '0190f0a0-0000-7000-8000-0000000000d1',
     weekStartsOn: Temporal.PlainDate.from('2026-11-16'),
     needs: [],
+    revision: 1,
     updatedAt: Temporal.Instant.from('2026-11-15T08:00:00Z'),
   };
 
@@ -29,6 +30,12 @@ export class WeeklyCoverageBuilder {
       ...this.properties,
       weekStartsOn: Temporal.PlainDate.from(weekStartsOn),
     };
+    return this;
+  }
+
+  /** Révision de la définition : 1 pour la première, puis une de plus à chaque redéfinition. */
+  atRevision(revision: number): this {
+    this.properties = { ...this.properties, revision };
     return this;
   }
 

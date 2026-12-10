@@ -7,7 +7,10 @@ import {
   instantToDate,
   plainDateToDate,
 } from '@trame/api/database';
-import type { WeeklyCoverageRepository } from '@trame/api/demand/application';
+import {
+  type WeeklyCoverageRepository,
+  WeeklyCoverageChangedError,
+} from '@trame/api/demand/application';
 import { WeeklyCoverage } from '@trame/api/demand/domain';
 
 type WeeklyCoverageRecord = Prisma.WeeklyCoverageModel & { needs: Prisma.CoverageNeedModel[] };
@@ -31,7 +34,10 @@ export class PrismaWeeklyCoverageRepository implements WeeklyCoverageRepository 
       requiredCount: need.requiredCount,
     }));
     await this.database.transaction(async (transaction) => {
-      await upsertAndLockWeek(transaction, coverage);
+      const advanced = await advanceRevision(transaction, coverage);
+      if (!advanced) {
+        throw new WeeklyCoverageChangedError();
+      }
       await transaction.coverageNeed.deleteMany({ where: week });
       await transaction.coverageNeed.createMany({ data: needs });
     });
@@ -60,24 +66,45 @@ export class PrismaWeeklyCoverageRepository implements WeeklyCoverageRepository 
 }
 
 /**
- * Crée la ligne de la semaine ou met à jour sa date, en une seule instruction. Dans les deux
- * cas, la transaction tient la ligne : deux remplacements simultanés de la même semaine passent
- * l'un après l'autre, et le dernier l'emporte en entier.
+ * Passe la semaine à `coverage.revision`, seulement depuis la révision précédente, en une seule
+ * instruction : vérification et écriture sont atomiques. La transaction tient ensuite la ligne,
+ * donc de deux écritures fondées sur la même révision, la seconde ne trouve plus cette révision.
+ * `false` si la semaine a changé entre-temps (US-094).
  */
-async function upsertAndLockWeek(
+async function advanceRevision(
   transaction: Prisma.TransactionClient,
   coverage: WeeklyCoverage,
-): Promise<void> {
-  await transaction.$executeRaw`
-    INSERT INTO demand.weekly_coverages (organization_id, site_id, week_starts_on, updated_at)
+): Promise<boolean> {
+  if (coverage.revision === 1) {
+    return (await insertFirstRevision(transaction, coverage)) === 1;
+  }
+  const updatedRows = await transaction.$executeRaw`
+    UPDATE demand.weekly_coverages
+    SET revision = ${coverage.revision}, updated_at = ${instantToDate(coverage.updatedAt)}
+    WHERE organization_id = ${coverage.organizationId}::uuid
+      AND site_id = ${coverage.siteId}::uuid
+      AND week_starts_on = ${coverage.weekStartsOn.toString()}::date
+      AND revision = ${coverage.revision - 1}
+  `;
+  return updatedRows === 1;
+}
+
+/** Première définition : n'insère rien si une autre écriture a déjà créé la semaine. */
+function insertFirstRevision(
+  transaction: Prisma.TransactionClient,
+  coverage: WeeklyCoverage,
+): Promise<number> {
+  return transaction.$executeRaw`
+    INSERT INTO demand.weekly_coverages
+      (organization_id, site_id, week_starts_on, revision, updated_at)
     VALUES (
       ${coverage.organizationId}::uuid,
       ${coverage.siteId}::uuid,
       ${coverage.weekStartsOn.toString()}::date,
+      1,
       ${instantToDate(coverage.updatedAt)}
     )
-    ON CONFLICT (organization_id, site_id, week_starts_on)
-    DO UPDATE SET updated_at = EXCLUDED.updated_at
+    ON CONFLICT (organization_id, site_id, week_starts_on) DO NOTHING
   `;
 }
 
@@ -92,6 +119,7 @@ function toWeeklyCoverage(record: WeeklyCoverageRecord): WeeklyCoverage {
       positionId: need.positionId,
       requiredCount: need.requiredCount,
     })),
+    revision: record.revision,
     updatedAt: dateToInstant(record.updatedAt),
   });
 }

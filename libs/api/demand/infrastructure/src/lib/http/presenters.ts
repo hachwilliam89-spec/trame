@@ -8,6 +8,7 @@ export function toWeeklyCoverageV1(coverage: WeeklyCoverage): WeeklyCoverageV1 {
     siteId: coverage.siteId,
     weekStartsOn: coverage.weekStartsOn.toString(),
     needs: coverage.needs.map(toCoverageNeedV1),
+    revision: coverage.revision,
     updatedAt: coverage.updatedAt.toString(),
   };
 }
@@ -17,7 +18,7 @@ export function undefinedWeeklyCoverageV1(
   siteId: string,
   weekStartsOn: Temporal.PlainDate,
 ): WeeklyCoverageV1 {
-  return { siteId, weekStartsOn: weekStartsOn.toString(), needs: [], updatedAt: null };
+  return { siteId, weekStartsOn: weekStartsOn.toString(), needs: [], revision: 0, updatedAt: null };
 }
 
 function toCoverageNeedV1(need: CoverageNeed): CoverageNeedV1 {

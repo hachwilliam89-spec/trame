@@ -4,8 +4,10 @@ import type { WeeklyCoverage } from '@trame/api/demand/domain';
 export interface WeeklyCoverageRepository {
   /**
    * Enregistre la couverture de la semaine, à la place de celle qui existait pour ce site et
-   * cette semaine. Le remplacement est atomique : deux enregistrements simultanés de la même
-   * semaine passent l'un après l'autre.
+   * cette semaine, seulement si la semaine enregistrée en est toujours à la révision précédente
+   * (`coverage.revision - 1`, 0 pour une semaine jamais définie). Sinon, lève
+   * `WeeklyCoverageChangedError` sans rien modifier. La vérification et le remplacement sont
+   * atomiques : de deux écritures fondées sur la même révision, une seule réussit.
    */
   save(coverage: WeeklyCoverage): Promise<void>;
 

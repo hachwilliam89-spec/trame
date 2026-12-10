@@ -51,7 +51,7 @@ export interface DemandTestApp {
   app: INestApplication;
   /** Les sites, créneaux et postes connus du contexte `organization`, déclarés par le test. */
   catalog: InMemorySiteCatalog;
-  /** Les besoins sont définis par use case : l'API ne les écrit pas encore. */
+  /** Pour préparer une semaine sans passer par l'API. */
   defineWeeklyCoverage: DefineWeeklyCoverage;
 }
 
@@ -93,6 +93,20 @@ export async function createDemandTestApp(): Promise<DemandTestApp> {
     catalog,
     defineWeeklyCoverage: moduleRef.get(DefineWeeklyCoverage, { strict: false }),
   };
+}
+
+/** Requête `PUT` d'un corps JSON au nom d'un utilisateur, ou anonyme sans utilisateur. */
+export function putAs(
+  app: INestApplication,
+  actor: Actor | undefined,
+  path: string,
+  body: object,
+): request.Test {
+  const test = request(app.getHttpServer()).put(path).send(body);
+  if (actor === undefined) {
+    return test;
+  }
+  return test.set(TEST_ACTOR_HEADER, testActorHeader(actor));
 }
 
 /** Requête `GET` au nom d'un utilisateur, ou anonyme sans utilisateur. */

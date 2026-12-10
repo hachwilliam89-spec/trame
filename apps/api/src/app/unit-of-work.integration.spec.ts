@@ -75,6 +75,7 @@ async function writeOneOfEach(steps: DemoLoadingSteps, organizationId: string): 
         requiredCount: 1,
       },
     ],
+    expectedRevision: 0,
   });
 }
 

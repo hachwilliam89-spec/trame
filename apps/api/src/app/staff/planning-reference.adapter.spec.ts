@@ -65,6 +65,7 @@ async function setUp() {
       positionId: FORKLIFT,
       requiredCount: 1,
     })),
+    expectedRevision: 0,
   });
 
   // Un planning de la semaine où Camille tient le lundi matin, et Yanis le mercredi matin.

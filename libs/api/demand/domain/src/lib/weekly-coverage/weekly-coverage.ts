@@ -19,12 +19,16 @@ export interface WeeklyCoverageProperties {
   siteId: string;
   weekStartsOn: Temporal.PlainDate;
   needs: readonly CoverageNeed[];
+  /** Numéro de la définition : 1 à la première, puis +1 à chacune (US-094). */
+  revision: number;
   updatedAt: Temporal.Instant;
 }
 
 /**
  * Besoins de couverture d'un site pour une semaine, du lundi au dimanche. Une semaine n'a qu'un
- * besoin par jour, créneau type et poste ; un besoin nul s'exprime par son absence.
+ * besoin par jour, créneau type et poste ; un besoin nul s'exprime par son absence. À la
+ * définition, un besoin à 0 est donc accepté et supprime la case (US-094) : la semaine ne garde
+ * que des besoins positifs.
  */
 export class WeeklyCoverage {
   readonly organizationId: string;
@@ -32,6 +36,8 @@ export class WeeklyCoverage {
   /** Lundi de la semaine, dans le calendrier du site. */
   readonly weekStartsOn: Temporal.PlainDate;
   readonly needs: readonly CoverageNeed[];
+  /** Numéro de la définition, vérifié à l'enregistrement contre les écritures concurrentes. */
+  readonly revision: number;
   /** Instant de la dernière définition de ces besoins. */
   readonly updatedAt: Temporal.Instant;
 
@@ -40,6 +46,7 @@ export class WeeklyCoverage {
     this.siteId = properties.siteId;
     this.weekStartsOn = properties.weekStartsOn;
     this.needs = Object.freeze([...properties.needs]);
+    this.revision = properties.revision;
     this.updatedAt = properties.updatedAt;
   }
 
@@ -50,7 +57,8 @@ export class WeeklyCoverage {
       ensureNeedIsValid(need, properties.weekStartsOn);
     }
     ensureNoDuplicateNeed(needs);
-    return new WeeklyCoverage({ ...properties, needs: needs.toSorted(compareNeeds) });
+    const positiveNeeds = needs.filter((need) => need.requiredCount > 0);
+    return new WeeklyCoverage({ ...properties, needs: positiveNeeds.toSorted(compareNeeds) });
   }
 }
 
@@ -85,7 +93,7 @@ function ensureNeedIsValid(need: CoverageNeed, weekStartsOn: Temporal.PlainDate)
 
 function isValidRequiredCount(requiredCount: number): boolean {
   return (
-    Number.isInteger(requiredCount) && requiredCount >= 1 && requiredCount <= REQUIRED_COUNT_MAX
+    Number.isInteger(requiredCount) && requiredCount >= 0 && requiredCount <= REQUIRED_COUNT_MAX
   );
 }
 
