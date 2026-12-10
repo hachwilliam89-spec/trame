@@ -18,6 +18,10 @@ export class TestClient {
     return this.authenticate(request(this.app.getHttpServer()).post(path).send(body));
   }
 
+  put(path: string, body: object): request.Test {
+    return this.authenticate(request(this.app.getHttpServer()).put(path).send(body));
+  }
+
   delete(path: string): request.Test {
     return this.authenticate(request(this.app.getHttpServer()).delete(path));
   }

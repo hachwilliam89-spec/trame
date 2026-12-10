@@ -38,6 +38,8 @@ export function toShiftTemplateV1(shiftTemplate: ShiftTemplate): ShiftTemplateV1
     },
     crossesMidnight: shiftTemplate.crossesMidnight,
     createdAt: shiftTemplate.createdAt.toString(),
+    revision: shiftTemplate.revision,
+    updatedAt: shiftTemplate.updatedAt.toString(),
   };
 }
 

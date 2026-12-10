@@ -4,10 +4,30 @@ import type { ShiftTemplateRepository } from '../lib/ports/shift-template.reposi
 
 /** Dépôt en mémoire, pour les tests. */
 export class InMemoryShiftTemplateRepository implements ShiftTemplateRepository {
-  private readonly shiftTemplates: ShiftTemplate[] = [];
+  private shiftTemplates: ShiftTemplate[] = [];
 
   async add(shiftTemplate: ShiftTemplate): Promise<void> {
     this.shiftTemplates.push(shiftTemplate);
+  }
+
+  async replace(shiftTemplate: ShiftTemplate): Promise<boolean> {
+    const index = this.shiftTemplates.findIndex(
+      (stored) =>
+        stored.id === shiftTemplate.id &&
+        stored.organizationId === shiftTemplate.organizationId &&
+        stored.siteId === shiftTemplate.siteId &&
+        stored.revision === shiftTemplate.revision - 1,
+    );
+    if (index === -1) {
+      return false;
+    }
+    this.shiftTemplates[index] = shiftTemplate;
+    return true;
+  }
+
+  /** Vide le dépôt : simule une suppression concurrente dans les tests. */
+  protected removeAll(): void {
+    this.shiftTemplates = [];
   }
 
   async findById(

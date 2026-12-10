@@ -11,6 +11,7 @@ import {
   GetPosition,
   GetShiftTemplateDurations,
   GetSite,
+  RedefineShiftTemplate,
 } from '@trame/api/organization/application';
 import {
   InMemoryPositionRepository,
@@ -176,6 +177,18 @@ async function setUp() {
       })),
       expectedRevision: 0,
     });
+  /** Allonge le créneau du matin à 06:00–14:20, pause inchangée (US-094). */
+  const lengthenMorning = () =>
+    new RedefineShiftTemplate(sites, shiftTemplates, clock).execute({
+      organizationId: ORGANIZATION_A,
+      siteId: site.id,
+      shiftTemplateId: morning.id,
+      label: 'Matin',
+      start: Temporal.PlainTime.from('06:00'),
+      end: Temporal.PlainTime.from('14:20'),
+      break: { start: Temporal.PlainTime.from('10:00'), durationMinutes: 20 },
+      expectedRevision: 1,
+    });
   /** Redéfinit le besoin du lundi matin de la semaine du 23, sur la révision lue (US-094). */
   const redefineMondayMorning = (requiredCount: number, expectedRevision: number) =>
     new DefineWeeklyCoverage(siteCatalog, coverages, clock).execute({
@@ -220,6 +233,7 @@ async function setUp() {
     planningReferences,
     defineNeeds,
     redefineMondayMorning,
+    lengthenMorning,
     declareDriverAbsent,
     ids,
   };
@@ -249,6 +263,39 @@ describe('Lecture d’une semaine pour la génération (organization, demand, st
       id: driver.id,
       qualifications: [{ skillId: caces.id }],
       contracts: [{ weeklyMinutesMin: 1680, weeklyMinutesMax: 2100, endsOn: undefined }],
+    });
+  });
+
+  describe('horaires de créneau modifiés (US-094)', () => {
+    it('BDD : la génération suivante compose le matin allongé, une génération lancée avant garde son instantané', async () => {
+      const { adapter, site, lengthenMorning, ids } = await setUp();
+      const generations = new InMemoryScheduleGenerations();
+      const start = new StartScheduleGeneration(generations, adapter, clock, ids);
+      const launch = (key: string) =>
+        start.execute({
+          organizationId: ORGANIZATION_A,
+          siteId: site.id,
+          weekStartsOn: MONDAY,
+          key: IdempotencyKey.of(key),
+        });
+      const before = await launch('avant');
+
+      await lengthenMorning();
+      const after = await launch('apres');
+
+      const [shiftBefore] = before.problem.shifts;
+      const [shiftAfter] = after.problem.shifts;
+      expect(shiftAfter).toMatchObject({
+        startsAt: '2026-11-23T06:00:00+01:00',
+        endsAt: '2026-11-23T14:20:00+01:00',
+        effectiveMinutes: 480,
+      });
+      expect(shiftBefore).toMatchObject({
+        endsAt: '2026-11-23T13:20:00+01:00',
+        effectiveMinutes: 420,
+      });
+      const reread = await generations.findById(ORGANIZATION_A, before.id);
+      expect(reread?.problem.shifts[0]).toEqual(shiftBefore);
     });
   });
 

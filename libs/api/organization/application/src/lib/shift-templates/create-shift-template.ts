@@ -27,6 +27,7 @@ export class CreateShiftTemplate {
   async execute(command: CreateShiftTemplateCommand): Promise<ShiftTemplate> {
     const site = await findSiteOrThrow(this.sites, command.organizationId, command.siteId);
 
+    const createdAt = this.clock.now();
     const shiftTemplate = ShiftTemplate.create({
       id: this.ids.next(),
       organizationId: site.organizationId,
@@ -35,7 +36,9 @@ export class CreateShiftTemplate {
       start: command.start,
       end: command.end,
       break: ShiftBreak.of(command.break.start, command.break.durationMinutes),
-      createdAt: this.clock.now(),
+      createdAt,
+      revision: 1,
+      updatedAt: createdAt,
     });
 
     await this.shiftTemplates.add(shiftTemplate);

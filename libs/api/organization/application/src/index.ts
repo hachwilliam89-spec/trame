@@ -1,4 +1,9 @@
 export { ShiftTemplateNotFoundError, SiteNotFoundError } from './lib/not-found.errors';
+export {
+  RedefineShiftTemplate,
+  type RedefineShiftTemplateCommand,
+} from './lib/shift-templates/redefine-shift-template';
+export { ShiftTemplateChangedError } from './lib/shift-templates/shift-template-changed.error';
 export type { ShiftTemplateRepository } from './lib/ports/shift-template.repository';
 export type { SiteRepository } from './lib/ports/site.repository';
 export {
