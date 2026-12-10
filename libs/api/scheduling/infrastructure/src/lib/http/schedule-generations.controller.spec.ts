@@ -14,6 +14,7 @@ import {
   EMPTY_SITE_A,
   OUT_OF_BOUNDS_SITE_A,
   SITE_A,
+  SITE_B,
   TOO_LARGE_SITE_A,
   admin,
   createScheduleGenerationTestApp,
@@ -166,6 +167,78 @@ describe('API des générations de planning', () => {
     expectProblem(await get(otherManager, `/${launched.body.id}`), 404);
     expectProblem(await week(otherManager), 404);
     expectProblem(await get(manager, '/pas-un-uuid'), 404);
+  });
+
+  describe('au plus près d’une génération de référence (US-065)', () => {
+    async function solved(actor: Actor, siteId: string, key: string): Promise<string> {
+      const launched = await post(actor, key, { siteId, weekStartsOn: MONDAY });
+      const generation = scheduleGenerationV1.parse(launched.body);
+      const shiftId = generation.problem.shifts[0]?.id ?? '';
+      const employeeId = generation.problem.employees[0]?.id ?? '';
+      generations.finish(generation.id, {
+        status: 'OPTIMAL',
+        schedule: { assignments: [{ shiftId, employeeId }], shortfalls: [] },
+      });
+      return generation.id;
+    }
+
+    it('BDD : relance au plus près de la génération affichée (202)', async () => {
+      const referenceGenerationId = await solved(manager, SITE_A, 'reference');
+
+      const response = await post(manager, 'stable', {
+        siteId: SITE_A,
+        weekStartsOn: MONDAY,
+        referenceGenerationId,
+      });
+
+      expect(response.status).toBe(202);
+      const generation = scheduleGenerationV1.parse(response.body);
+      expect(generation.referenceGenerationId).toBe(referenceGenerationId);
+      expect(generation.problem.objective).toMatchObject({ mode: 'STABLE' });
+      const reread = await get(manager, `/${generation.id}`);
+      expect(reread.body).toEqual(response.body);
+    });
+
+    it('BDD Isolation : la génération d’une autre organisation est introuvable (404), rien n’est lancé', async () => {
+      const ofA = await solved(manager, SITE_A, 'reference-a');
+      const ofB = await solved(otherManager, SITE_B, 'reference-b');
+      const messagesBefore = generations.messages().length;
+
+      const fromB = await post(otherManager, 'stable', {
+        siteId: SITE_B,
+        weekStartsOn: MONDAY,
+        referenceGenerationId: ofA,
+      });
+      const fromA = await post(manager, 'stable', {
+        siteId: SITE_A,
+        weekStartsOn: MONDAY,
+        referenceGenerationId: ofB,
+      });
+
+      expectProblem(fromB, 404);
+      expect(fromB.body.detail).toBe('Génération de référence introuvable.');
+      expectProblem(fromA, 404);
+      expect(generations.messages()).toHaveLength(messagesBefore);
+    });
+
+    it('422 pour une référence d’une autre semaine ou sans planning', async () => {
+      const referenceGenerationId = await solved(manager, SITE_A, 'reference');
+      const running = scheduleGenerationV1.parse((await post(manager, 'running')).body);
+
+      const otherWeek = await post(manager, 'next-week', {
+        siteId: SITE_A,
+        weekStartsOn: '2026-11-30',
+        referenceGenerationId,
+      });
+      const withoutSchedule = await post(manager, 'without-schedule', {
+        siteId: SITE_A,
+        weekStartsOn: MONDAY,
+        referenceGenerationId: running.id,
+      });
+
+      expectProblem(otherWeek, 422);
+      expectProblem(withoutSchedule, 422);
+    });
   });
 
   it('montre le dernier essai UNKNOWN sans effacer le dernier planning exploitable', async () => {

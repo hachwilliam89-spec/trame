@@ -26,6 +26,9 @@ export function toScheduleGeneration(record: Prisma.ScheduleGenerationModel): Sc
     parameters: solveParametersV1.parse(record.parameters),
     excludedEmployees: excludedEmployeesV1.parse(record.excludedEmployees),
     absenceValuations: absenceValuationsV1.parse(record.absenceValuations),
+    ...(record.referenceGenerationId === null
+      ? {}
+      : { referenceGenerationId: record.referenceGenerationId }),
     createdAt: dateToInstant(record.createdAt),
     ...(record.outcome === null ? {} : { outcome: scheduleOutcomeV1.parse(record.outcome) }),
     ...(record.failure === null ? {} : { failure: scheduleFailureV1.parse(record.failure) }),

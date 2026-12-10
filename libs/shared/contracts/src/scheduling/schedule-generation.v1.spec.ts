@@ -56,6 +56,26 @@ describe('contrats de la génération d’un planning', () => {
     expect(startScheduleGenerationRequestV1.safeParse({ siteId: SITE_ID }).success).toBe(false);
   });
 
+  it('accepte une génération de référence à suivre au plus près (US-065)', () => {
+    const request = {
+      siteId: SITE_ID,
+      weekStartsOn: '2026-11-23',
+      referenceGenerationId: '0190f0a0-0000-7000-8000-0000000000e0',
+    };
+
+    expect(startScheduleGenerationRequestV1.safeParse(request).success).toBe(true);
+    expect(
+      startScheduleGenerationRequestV1.safeParse({ ...request, referenceGenerationId: 'affichée' })
+        .success,
+    ).toBe(false);
+    expect(
+      scheduleGenerationV1.safeParse({
+        ...queued,
+        referenceGenerationId: request.referenceGenerationId,
+      }).success,
+    ).toBe(true);
+  });
+
   it('donne l’instantané du calcul : créneaux, besoins, contrats et salariés écartés', () => {
     const parsed = scheduleGenerationV1.parse(queued);
 

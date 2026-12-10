@@ -3,10 +3,14 @@ import { scheduleFailureV1, scheduleOutcomeV1 } from './schedule-reported.v1';
 import { solveParametersV1 } from './schedule-requested.v1';
 import { schedulingProblemV1 } from './scheduling-problem.v1';
 
-/** Corps de `POST /api/v1/schedule-generations` : le site et le lundi de la semaine, rien d'autre. */
+/**
+ * Corps de `POST /api/v1/schedule-generations` : le site et le lundi de la semaine. Avec
+ * `referenceGenerationId`, le calcul garde le plus d'affectations de cette génération (US-065).
+ */
 export const startScheduleGenerationRequestV1 = z.strictObject({
   siteId: z.uuid(),
   weekStartsOn: z.iso.date(),
+  referenceGenerationId: z.uuid().optional(),
 });
 
 export type StartScheduleGenerationRequestV1 = z.infer<typeof startScheduleGenerationRequestV1>;
@@ -67,6 +71,8 @@ export const scheduleGenerationV1 = z.object({
    * Instantané : une durée changée ensuite ne modifie pas ce que la génération a utilisé.
    */
   absenceValuations: z.array(generationAbsenceValuationV1),
+  /** Génération dont ce calcul a gardé le plus d'affectations (US-065). Absente : mode standard. */
+  referenceGenerationId: z.uuid().optional(),
   createdAt: z.iso.datetime(),
   outcome: scheduleOutcomeV1.optional(),
   failure: scheduleFailureV1.optional(),
