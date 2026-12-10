@@ -1,7 +1,17 @@
 import { z } from 'zod';
-import { coverageNeedV1, weeklyCoverageQueryV1, weeklyCoverageV1 } from './weekly-coverage.v1';
+import {
+  coverageNeedV1,
+  defineWeeklyCoverageRequestV1,
+  weeklyCoverageQueryV1,
+  weeklyCoverageV1,
+} from './weekly-coverage.v1';
 
-const exchangedSchemas = { coverageNeedV1, weeklyCoverageV1, weeklyCoverageQueryV1 };
+const exchangedSchemas = {
+  coverageNeedV1,
+  weeklyCoverageV1,
+  weeklyCoverageQueryV1,
+  defineWeeklyCoverageRequestV1,
+};
 
 const SITE_ID = '0190f0a0-0000-7000-8000-0000000000d1';
 const need = {
@@ -23,9 +33,10 @@ describe('contrats du contexte demand', () => {
       siteId: SITE_ID,
       weekStartsOn: '2026-11-16',
       needs: [need],
+      revision: 1,
       updatedAt: '2026-11-15T08:00:00Z',
     };
-    const neverDefined = { ...defined, needs: [], updatedAt: null };
+    const neverDefined = { ...defined, needs: [], revision: 0, updatedAt: null };
 
     expect(weeklyCoverageV1.safeParse(defined).success).toBe(true);
     expect(weeklyCoverageV1.safeParse(neverDefined).success).toBe(true);
@@ -33,6 +44,25 @@ describe('contrats du contexte demand', () => {
 
   it.each([0, -1, 1.5])('refuse %j personnes requises', (requiredCount) => {
     expect(coverageNeedV1.safeParse({ ...need, requiredCount }).success).toBe(false);
+  });
+
+  it('BDD (US-094) : la définition accepte un besoin à 0 et exige la révision lue', () => {
+    const request = { expectedRevision: 1, needs: [need, { ...need, requiredCount: 0 }] };
+
+    expect(defineWeeklyCoverageRequestV1.safeParse(request).success).toBe(true);
+    expect(defineWeeklyCoverageRequestV1.safeParse({ needs: [] }).success).toBe(false);
+    expect(
+      defineWeeklyCoverageRequestV1.safeParse({ ...request, expectedRevision: -1 }).success,
+    ).toBe(false);
+    expect(
+      defineWeeklyCoverageRequestV1.safeParse({
+        ...request,
+        needs: [{ ...need, requiredCount: 1000 }],
+      }).success,
+    ).toBe(false);
+    expect(defineWeeklyCoverageRequestV1.safeParse({ ...request, siteId: SITE_ID }).success).toBe(
+      false,
+    );
   });
 
   it('exige le site et un jour ISO 8601 pour lire une semaine', () => {
