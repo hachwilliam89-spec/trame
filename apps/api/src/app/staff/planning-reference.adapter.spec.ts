@@ -105,6 +105,11 @@ async function setUp() {
     absences: [],
     absenceValuations: [],
     employeesWithAbsenceToDefine: [],
+    ruleLimits: {
+      minimumDailyRestMinutes: 660,
+      maximumDailyMinutes: 600,
+      maximumWeeklyMinutes: 2880,
+    },
   });
   const planning = new InMemoryWeekPlanningSource();
   planning.define(ORGANIZATION_A, weekWithMorningEndingAt('13:20'));

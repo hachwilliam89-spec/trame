@@ -21,6 +21,18 @@ export interface ExcludedEmployee {
   readonly reason: ExclusionReason;
 }
 
+/**
+ * Fait relevé à la composition, qui n'empêche pas le calcul (US-094).
+ * `SHIFT_LONGER_THAN_DAILY_MAXIMUM` : le temps effectif du shift dépasse à lui seul la durée
+ * quotidienne maximale du site ; le moteur ne peut l'affecter à personne.
+ */
+export interface GenerationWarning {
+  readonly code: 'SHIFT_LONGER_THAN_DAILY_MAXIMUM';
+  readonly shiftId: string;
+  readonly effectiveMinutes: number;
+  readonly maximumMinutes: number;
+}
+
 /** Génération du planning d'une semaine : l'instantané envoyé au moteur et son résultat. */
 export interface ScheduleGeneration {
   readonly id: string;
@@ -34,6 +46,8 @@ export interface ScheduleGeneration {
   readonly excludedEmployees: readonly ExcludedEmployee[];
   /** Valorisations des absences au lancement : une durée changée ensuite n'y change rien. */
   readonly absenceValuations: readonly GenerationAbsenceValuationV1[];
+  /** Faits relevés à la composition, gardés avec l'instantané. */
+  readonly warnings: readonly GenerationWarning[];
   /** Génération dont le calcul garde le plus d'affectations (US-065). Absente : mode standard. */
   readonly referenceGenerationId?: string;
   readonly createdAt: Temporal.Instant;

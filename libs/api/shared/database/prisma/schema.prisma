@@ -305,6 +305,8 @@ model ScheduleGeneration {
   excludedEmployees     Json     @map("excluded_employees") @db.JsonB
   /// Valorisation des absences au lancement (US-033) ; vide pour une génération plus ancienne.
   absenceValuations     Json     @default("[]") @map("absence_valuations") @db.JsonB
+  /// Faits relevés à la composition (US-094) ; vide pour une génération plus ancienne.
+  warnings              Json     @default("[]") @db.JsonB
   /// Génération dont ce calcul garde le plus d'affectations (US-065). Vide : mode standard. Sans
   /// clé étrangère : la purge d'une organisation supprime ses générations dans n'importe quel ordre.
   referenceGenerationId String?  @map("reference_generation_id") @db.Uuid

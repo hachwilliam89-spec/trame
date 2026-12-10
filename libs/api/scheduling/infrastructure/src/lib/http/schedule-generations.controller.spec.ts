@@ -88,6 +88,8 @@ describe('API des générations de planning', () => {
         effectiveMinutes: 420,
       });
       expect(generation.parameters).toEqual({ timeLimitSeconds: 30, workers: 1, seed: 0 });
+      // Toujours présent, vide quand la composition n'a rien relevé (US-094).
+      expect(response.body.warnings).toEqual([]);
       expect(response.headers['location']).toBe(`${collection}/${generation.id}`);
       expect(response.headers['x-correlation-id']).toBe(generation.id);
       const reread = await get(actor, `/${generation.id}`);

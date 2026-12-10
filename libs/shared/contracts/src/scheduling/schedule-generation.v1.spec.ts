@@ -83,6 +83,25 @@ describe('contrats de la génération d’un planning', () => {
     expect(parsed.excludedEmployees).toHaveLength(1);
   });
 
+  it('signale un shift plus long que la durée quotidienne maximale, sans exiger le champ (US-094)', () => {
+    const warning = {
+      code: 'SHIFT_LONGER_THAN_DAILY_MAXIMUM',
+      shiftId:
+        '2026-11-23/0190f0a0-0000-7000-8000-000000000011/0190f0a0-0000-7000-8000-000000000021',
+      effectiveMinutes: 480,
+      maximumMinutes: 420,
+    };
+
+    expect(scheduleGenerationV1.parse({ ...queued, warnings: [warning] }).warnings).toEqual([
+      warning,
+    ]);
+    expect(scheduleGenerationV1.safeParse(queued).success).toBe(true);
+    expect(
+      scheduleGenerationV1.safeParse({ ...queued, warnings: [{ ...warning, code: 'AUTRE' }] })
+        .success,
+    ).toBe(false);
+  });
+
   it('refuse un motif d’exclusion inconnu', () => {
     const unknownReason = {
       ...queued,

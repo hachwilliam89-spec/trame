@@ -1,13 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { GetWeeklyCoverage } from '@trame/api/demand/application';
+import { GetSiteRuleParameters } from '@trame/api/rules/application';
 import type { WeekPlanningSource } from '@trame/api/scheduling/application';
-import type { WeekPlanning } from '@trame/api/scheduling/domain';
+import type { PlanningRuleLimits, WeekPlanning } from '@trame/api/scheduling/domain';
 import { OrganizationPlanningReader } from './organization-planning.reader';
 import { StaffPlanningReader } from './staff-planning.reader';
 
 /**
- * Répond au contexte `scheduling` par les use cases publics de `organization`, `demand` et
- * `staff`. L'adaptateur vit dans l'application, hors des contextes, qui ne s'importent pas entre
+ * Répond au contexte `scheduling` par les use cases publics de `organization`, `demand`, `staff`
+ * et `rules`. L'adaptateur vit dans l'application, hors des contextes, qui ne s'importent pas entre
  * eux (AGENTS.md, règle 4).
  */
 @Injectable()
@@ -16,6 +17,7 @@ export class WeekPlanningAdapter implements WeekPlanningSource {
     private readonly organization: OrganizationPlanningReader,
     private readonly staff: StaffPlanningReader,
     private readonly getWeeklyCoverage: GetWeeklyCoverage,
+    private readonly getSiteRuleParameters: GetSiteRuleParameters,
   ) {}
 
   async read(
@@ -37,6 +39,17 @@ export class WeekPlanningAdapter implements WeekPlanningSource {
       shifts,
       employees: await this.staff.employeesOf(organizationId, siteId),
       ...(await this.staff.absencesOf(organizationId, siteId, weekStartsOn, shifts)),
+      ruleLimits: await this.ruleLimitsOf(organizationId, siteId),
+    };
+  }
+
+  /** Les valeurs du site, ou les valeurs légales tant qu'il n'en a pas défini (US-094). */
+  private async ruleLimitsOf(organizationId: string, siteId: string): Promise<PlanningRuleLimits> {
+    const parameters = await this.getSiteRuleParameters.execute({ organizationId, siteId });
+    return {
+      minimumDailyRestMinutes: parameters.values.REPOS_QUOTIDIEN_MIN,
+      maximumDailyMinutes: parameters.values.DUREE_QUOTIDIENNE_MAX,
+      maximumWeeklyMinutes: parameters.values.DUREE_HEBDOMADAIRE_MAX,
     };
   }
 

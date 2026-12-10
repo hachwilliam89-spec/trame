@@ -1,9 +1,6 @@
-import type {
-  GenerationAbsenceValuationV1,
-  SchedulingProblemV1,
-  SchedulingRuleV1,
-} from '@trame/shared/contracts';
-import type { ExcludedEmployee } from './schedule-generation';
+import type { GenerationAbsenceValuationV1, SchedulingProblemV1 } from '@trame/shared/contracts';
+import type { ExcludedEmployee, GenerationWarning } from './schedule-generation';
+import { schedulingRulesFor, shiftsLongerThanDailyMaximum } from './scheduling-rules';
 import type {
   PlanningAbsence,
   PlanningContract,
@@ -24,26 +21,6 @@ export class NoCoverageNeedError extends Error {
   }
 }
 
-/**
- * Les six règles du jalon 1, aux valeurs du cadrage §6, fixes à ce jalon (décision du
- * 16 novembre 2026) : repos quotidien de 11 h (C. trav. art. L3131-1), 10 h par jour
- * (art. L3121-18) et 48 h par semaine (art. L3121-20).
- */
-export const MILESTONE_1_RULES: readonly SchedulingRuleV1[] = [
-  { id: 'HABILITATION_REQUISE' },
-  { id: 'UN_SEUL_SHIFT' },
-  { id: 'REPOS_QUOTIDIEN_MIN', minimumMinutes: 11 * 60 },
-  { id: 'DUREE_QUOTIDIENNE_MAX', maximumMinutes: 10 * 60 },
-  { id: 'DUREE_HEBDOMADAIRE_MAX', maximumMinutes: 48 * 60 },
-  { id: 'VOLUME_CONTRACTUEL' },
-];
-
-/** Les règles d'une génération : celles du jalon 1, puis les indisponibilités (US-033). */
-export const SCHEDULING_RULES: readonly SchedulingRuleV1[] = [
-  ...MILESTONE_1_RULES,
-  { id: 'INDISPONIBILITE' },
-];
-
 const ISO_MONDAY = 1;
 const DAYS_AFTER_MONDAY = 6;
 
@@ -52,6 +29,8 @@ export interface ComposedProblem {
   readonly excludedEmployees: readonly ExcludedEmployee[];
   /** Valorisations des salariés du problème, gardées avec la génération. */
   readonly absenceValuations: readonly GenerationAbsenceValuationV1[];
+  /** Faits relevés sur les données d'entrée, qui n'empêchent pas le calcul (US-094). */
+  readonly warnings: readonly GenerationWarning[];
 }
 
 export function ensureWeekStartsOnMonday(weekStartsOn: Temporal.PlainDate): void {
@@ -101,13 +80,14 @@ export function composeSchedulingProblem(
       timeZone: planning.timeZone,
       shifts,
       employees,
-      rules: [...SCHEDULING_RULES],
+      rules: schedulingRulesFor(planning.ruleLimits),
       objective,
     },
     excludedEmployees,
     absenceValuations: planning.absenceValuations.filter((valuation) =>
       employees.some((candidate) => candidate.id === valuation.employeeId),
     ),
+    warnings: shiftsLongerThanDailyMaximum(shifts, planning.ruleLimits),
   };
 }
 

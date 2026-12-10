@@ -55,6 +55,11 @@ const planning: WeekPlanning = {
   absences: [],
   absenceValuations: [],
   employeesWithAbsenceToDefine: [],
+  ruleLimits: {
+    minimumDailyRestMinutes: 660,
+    maximumDailyMinutes: 600,
+    maximumWeeklyMinutes: 2880,
+  },
 };
 
 describe('Enregistrement des générations (PostgreSQL)', () => {
@@ -188,6 +193,29 @@ describe('Enregistrement des générations (PostgreSQL)', () => {
     expect((await generations.findById(organizationId, generation.id))?.absenceValuations).toEqual(
       [],
     );
+  });
+
+  it('conserve les avertissements de la composition (US-094)', async () => {
+    const source = new InMemoryWeekPlanningSource();
+    source.define(organizationId, {
+      ...planning,
+      ruleLimits: { ...planning.ruleLimits, maximumDailyMinutes: 400 },
+    });
+    start = new StartScheduleGeneration(generations, source, clock, ids);
+
+    const generation = await launch('with-warning');
+
+    expect(generation.warnings).toHaveLength(1);
+    expect(await generations.findById(organizationId, generation.id)).toEqual(generation);
+  });
+
+  it('relit une génération enregistrée avant US-094 sans avertissement', async () => {
+    const generation = await launch('before-us-094');
+    await prisma.$executeRaw`
+      UPDATE scheduling.schedule_generations SET warnings = DEFAULT WHERE id = ${generation.id}::uuid
+    `;
+
+    expect((await generations.findById(organizationId, generation.id))?.warnings).toEqual([]);
   });
 
   it('Double clic simultané : une seule génération et un seul message', async () => {

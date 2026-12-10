@@ -68,6 +68,11 @@ function weekPlanning(siteId: string, requiredCount = 2): WeekPlanning {
     absences: [],
     absenceValuations: [],
     employeesWithAbsenceToDefine: [],
+    ruleLimits: {
+      minimumDailyRestMinutes: 660,
+      maximumDailyMinutes: 600,
+      maximumWeeklyMinutes: 2880,
+    },
   };
 }
 
@@ -134,6 +139,39 @@ describe('Lancer la génération du planning d’une semaine', () => {
       payload: { generationId: generation.id, parameters: generation.parameters },
     });
     expect(message.payload.problem).toEqual(generation.problem);
+  });
+
+  it('BDD : lance la génération avec les valeurs du site et garde ses avertissements (US-094)', async () => {
+    planning.define(organizationId, {
+      ...weekPlanning(SITE_ID),
+      ruleLimits: {
+        minimumDailyRestMinutes: 660,
+        maximumDailyMinutes: 400,
+        maximumWeeklyMinutes: 1800,
+      },
+    });
+
+    const generation = await launch('request-1');
+
+    expect(generation.status).toBe('QUEUED');
+    expect(generation.problem.rules).toContainEqual({
+      id: 'DUREE_HEBDOMADAIRE_MAX',
+      maximumMinutes: 1800,
+    });
+    expect(generation.warnings).toEqual([
+      {
+        code: 'SHIFT_LONGER_THAN_DAILY_MAXIMUM',
+        shiftId: generation.problem.shifts[0]?.id,
+        effectiveMinutes: 420,
+        maximumMinutes: 400,
+      },
+    ]);
+    expect(
+      await new GetScheduleGeneration(generations).execute({
+        organizationId,
+        generationId: generation.id,
+      }),
+    ).toMatchObject({ warnings: generation.warnings });
   });
 
   it('BDD : garde avec la génération les absences envoyées au moteur et leurs valorisations', async () => {

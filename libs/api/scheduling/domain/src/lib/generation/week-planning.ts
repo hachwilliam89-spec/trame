@@ -52,6 +52,16 @@ export interface PlanningAbsence {
   readonly endsAt: Temporal.Instant;
 }
 
+/**
+ * Valeurs des règles réglables du site, en minutes (US-094), lues dans le contexte `rules` :
+ * les valeurs légales tant que le site n'en a pas défini, jamais plus permissives que la loi.
+ */
+export interface PlanningRuleLimits {
+  readonly minimumDailyRestMinutes: number;
+  readonly maximumDailyMinutes: number;
+  readonly maximumWeeklyMinutes: number;
+}
+
 export interface WeekPlanning {
   readonly siteId: string;
   /** Lundi de la semaine. */
@@ -68,4 +78,5 @@ export interface WeekPlanning {
   readonly absenceValuations: readonly GenerationAbsenceValuationV1[];
   /** Salariés dont une absence de la semaine attend encore sa valorisation. */
   readonly employeesWithAbsenceToDefine: readonly string[];
+  readonly ruleLimits: PlanningRuleLimits;
 }

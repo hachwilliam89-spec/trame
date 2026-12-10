@@ -116,8 +116,8 @@ async function insertGeneration(
   const inserted = await transaction.$queryRaw<{ id: string }[]>`
     INSERT INTO scheduling.schedule_generations (
       id, organization_id, site_id, week_starts_on, idempotency_key, status,
-      problem, parameters, excluded_employees, absence_valuations, reference_generation_id,
-      created_at
+      problem, parameters, excluded_employees, absence_valuations, warnings,
+      reference_generation_id, created_at
     )
     VALUES (
       ${generation.id}::uuid, ${generation.organizationId}::uuid, ${generation.siteId}::uuid,
@@ -125,6 +125,7 @@ async function insertGeneration(
       ${JSON.stringify(generation.problem)}::jsonb, ${JSON.stringify(generation.parameters)}::jsonb,
       ${JSON.stringify(generation.excludedEmployees)}::jsonb,
       ${JSON.stringify(generation.absenceValuations)}::jsonb,
+      ${JSON.stringify(generation.warnings)}::jsonb,
       ${generation.referenceGenerationId ?? null}::uuid, ${instantToDate(generation.createdAt)}
     )
     ON CONFLICT (organization_id, idempotency_key) DO NOTHING

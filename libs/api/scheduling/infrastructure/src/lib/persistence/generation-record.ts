@@ -3,6 +3,7 @@ import type { ScheduleGeneration } from '@trame/api/scheduling/domain';
 import {
   excludedEmployeeV1,
   generationAbsenceValuationV1,
+  generationWarningV1,
   scheduleFailureV1,
   scheduleGenerationStatusV1,
   scheduleOutcomeV1,
@@ -13,6 +14,7 @@ import { z } from 'zod';
 
 const excludedEmployeesV1 = z.array(excludedEmployeeV1);
 const absenceValuationsV1 = z.array(generationAbsenceValuationV1);
+const warningsV1 = z.array(generationWarningV1);
 
 /** Les colonnes JSON sont relues par leurs contrats : une ligne altérée ne passe pas inaperçue. */
 export function toScheduleGeneration(record: Prisma.ScheduleGenerationModel): ScheduleGeneration {
@@ -26,6 +28,7 @@ export function toScheduleGeneration(record: Prisma.ScheduleGenerationModel): Sc
     parameters: solveParametersV1.parse(record.parameters),
     excludedEmployees: excludedEmployeesV1.parse(record.excludedEmployees),
     absenceValuations: absenceValuationsV1.parse(record.absenceValuations),
+    warnings: warningsV1.parse(record.warnings),
     ...(record.referenceGenerationId === null
       ? {}
       : { referenceGenerationId: record.referenceGenerationId }),
