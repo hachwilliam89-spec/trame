@@ -715,6 +715,7 @@ Scénario: Besoins ajoutés après la déclaration
   - un libellé ;
   - une référence légale.
 - Toute modification d'une valeur est tracée dans un journal d'audit (qui, quand, ancienne et nouvelle valeur).
+  - Reporté ici depuis US-094 (décision du 10 décembre 2026) : les paramètres des règles du scénario gardent seulement la dernière définition, avec sa révision, son instant et l'identifiant de son auteur (`updatedBy`, jamais un nom). Le journal des anciennes valeurs arrive avec cette story.
 - Pattern envisagé, côté moteur : **Fabrique** sous forme de registre. L'identifiant et les paramètres reçus de l'API donnent l'instance de la règle, sans `if` par règle. Une règle inconnue est refusée explicitement.
 
 ### US-041 — Pondération des règles souples (S)
@@ -1047,7 +1048,7 @@ Scénario: Quota de génération
 - Le visiteur modifie son scénario : absences, besoins par jour, créneau et poste, horaires d'un créneau type (début, fin, pause, pour tous les jours), paramètres des règles appliquées. Le planning affiché est alors marqué « à recalculer » jusqu'à la prochaine optimisation (US-065), qui s'ouvre sur la comparaison (US-095).
 - Seuls les paramètres que le moteur applique sont exposés :
   - verrouillées : `HABILITATION_REQUISE`, `UN_SEUL_SHIFT`, `INDISPONIBILITE`, `VOLUME_CONTRACTUEL` ;
-  - modifiables, seulement dans le sens plus strict que la loi : `DUREE_HEBDOMADAIRE_MAX`, `DUREE_QUOTIDIENNE_MAX`, `REPOS_QUOTIDIEN_MIN`. Première tranche d'US-040 (valeurs par organisation lues par la composition du problème) ;
+  - modifiables, seulement dans le sens plus strict que la loi : `DUREE_HEBDOMADAIRE_MAX`, `DUREE_QUOTIDIENNE_MAX`, `REPOS_QUOTIDIEN_MIN`. Première tranche d'US-040 : valeurs par site, bornées (repos quotidien 11–13 h, durée quotidienne 7–10 h, durée hebdomadaire 28–48 h), lues par la composition du problème ;
   - absentes de la démo, parce que le moteur ne les applique pas encore : repos hebdomadaire, six jours, moyenne sur 12 semaines, pause, nuit, repos dominical, équité et préférences.
 - Les volumes contractuels restent en lecture : aucun effet sur la couverture dans les essais du 30 novembre.
 - Scénario reproductible sur le jeu de démonstration, mesuré le 30 novembre avec un prototype de stabilité : l'absence de Yanis Morel le lundi (49 places au lieu de 50, une affectation change), le besoin du samedi matin ramené à 2 caristes (plus aucun manque), le créneau du matin allongé à 06:00–14:20 (48 places), la durée hebdomadaire maximale à 30 h (46 places, 5 créneaux en manque).
