@@ -452,6 +452,15 @@ class RequiredSkillId(RootModel[UUID]):
     root: UUID
 
 
+class Break(BaseModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+    )
+    starts_at: Annotated[AwareDatetime, Field(alias="startsAt")]
+    ends_at: Annotated[AwareDatetime, Field(alias="endsAt")]
+
+
 class Shift(BaseModel):
     model_config = ConfigDict(
         extra="ignore",
@@ -468,6 +477,7 @@ class Shift(BaseModel):
         list[RequiredSkillId], Field(alias="requiredSkillIds", max_length=20)
     ]
     required_count: Annotated[int, Field(alias="requiredCount", ge=1, le=999)]
+    breaks: Annotated[list[Break] | None, Field(max_length=4)] = None
 
 
 class ExpiresOn(RootModel[date_aliased]):
