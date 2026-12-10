@@ -9,7 +9,7 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  schemas  = ["demand", "organization", "scheduling", "staff"]
+  schemas  = ["demand", "organization", "rules", "scheduling", "staff"]
 }
 
 // ─── Contexte organization (US-030) ─────────────────────────────────────────
@@ -225,6 +225,28 @@ model WeeklyCoverage {
   @@id([organizationId, siteId, weekStartsOn])
   @@map("weekly_coverages")
   @@schema("demand")
+}
+
+// ─── Contexte rules (US-094, première tranche d'US-040) ──────────────────────
+
+/// Valeurs des règles réglables d'un site, en minutes. Un site sans ligne applique les valeurs
+/// légales. Les contraintes CHECK de la migration refusent une valeur plus permissive que la loi.
+model SiteRuleParameters {
+  organizationId          String   @map("organization_id") @db.Uuid
+  /// Site du contexte organization, sans clé étrangère vers lui (ADR-0022).
+  siteId                  String   @map("site_id") @db.Uuid
+  minimumDailyRestMinutes Int      @map("minimum_daily_rest_minutes") @db.SmallInt
+  maximumDailyMinutes     Int      @map("maximum_daily_minutes") @db.SmallInt
+  maximumWeeklyMinutes    Int      @map("maximum_weekly_minutes") @db.SmallInt
+  /// Numéro de la définition : 1 à la première, +1 à chacune.
+  revision                Int
+  updatedAt               DateTime @map("updated_at") @db.Timestamptz(3)
+  /// Identifiant de l'utilisateur qui a défini ces valeurs, jamais son nom.
+  updatedBy               String   @map("updated_by") @db.Uuid
+
+  @@id([organizationId, siteId])
+  @@map("site_rule_parameters")
+  @@schema("rules")
 }
 
 /// Besoin de couverture : le nombre de personnes requises un jour, sur un créneau type et un

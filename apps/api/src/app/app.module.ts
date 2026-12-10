@@ -11,7 +11,7 @@ import { IdsModule } from '@trame/platform/ids';
 import { LoggingModule } from '@trame/platform/logging';
 import { ProblemDetailsModule } from '@trame/platform/problem-details';
 import { type Env, envSchema } from '../config/env.schema';
-import { demandModule, staffModule } from './context-modules';
+import { demandModule, rulesModule, staffModule } from './context-modules';
 import { SchedulingWeekPlanningModule } from './scheduling/scheduling-week-planning.module';
 import { trameActorResolver } from './trame-actor-resolver';
 
@@ -48,6 +48,7 @@ import { trameActorResolver } from './trame-actor-resolver';
     ScheduleGenerationModule.forRoot({ weekPlanning: SchedulingWeekPlanningModule }),
     staffModule,
     demandModule,
+    rulesModule,
   ],
 })
 export class AppModule {}
