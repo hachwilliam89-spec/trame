@@ -107,6 +107,19 @@ describe('retrait du jeu de démonstration (infra/staging/unload-demo.sql)', () 
         createdAt: CREATED_AT,
       },
     });
+    // Règles du scénario redéfinies par le visiteur (US-094) : attachées au site, retirées avec lui.
+    await prisma.siteRuleParameters.create({
+      data: {
+        organizationId: ORGANIZATION_WITH_OWN_SKILL,
+        siteId: loaded.siteId,
+        minimumDailyRestMinutes: 660,
+        maximumDailyMinutes: 420,
+        maximumWeeklyMinutes: 1800,
+        revision: 1,
+        updatedAt: CREATED_AT,
+        updatedBy: '0190f0a0-0000-7000-8000-0000000000a2',
+      },
+    });
 
     await unload(ORGANIZATION_WITH_OWN_SKILL, loaded.siteId);
 
@@ -122,6 +135,10 @@ describe('retrait du jeu de démonstration (infra/staging/unload-demo.sql)', () 
       where: { organizationId: ORGANIZATION_WITH_OWN_SKILL },
     });
     expect(generations).toBe(0);
+    const ruleParameters = await prisma.siteRuleParameters.count({
+      where: { organizationId: ORGANIZATION_WITH_OWN_SKILL },
+    });
+    expect(ruleParameters).toBe(0);
   });
 
   it('garde une compétence du jeu encore utilisée hors du site de démonstration', async () => {

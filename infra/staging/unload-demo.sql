@@ -42,6 +42,11 @@ USING demo_target
 WHERE schedule_generations.organization_id = demo_target.organization_id
   AND schedule_generations.site_id = demo_target.site_id;
 
+DELETE FROM rules.site_rule_parameters
+USING demo_target
+WHERE site_rule_parameters.organization_id = demo_target.organization_id
+  AND site_rule_parameters.site_id = demo_target.site_id;
+
 DELETE FROM demand.coverage_needs
 USING demo_target
 WHERE coverage_needs.organization_id = demo_target.organization_id
