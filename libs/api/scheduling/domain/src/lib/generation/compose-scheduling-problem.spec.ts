@@ -25,6 +25,7 @@ function morningShift(date: string, requiredCount = 2): PlanningShift {
     startsAt: Temporal.ZonedDateTime.from(`${date}T06:00[Europe/Paris]`).toInstant(),
     endsAt: Temporal.ZonedDateTime.from(`${date}T13:20[Europe/Paris]`).toInstant(),
     effectiveMinutes: 420,
+    breaks: [],
     requiredSkillIds: [CACES_3],
     requiredCount,
   };
@@ -108,6 +109,29 @@ describe('Composer le problème d’une semaine', () => {
       effectiveMinutes: 420,
       requiredCount: 3,
     });
+  });
+
+  it('garde la pause de chaque shift dans l’instantané, avec le décalage du site (US-094)', () => {
+    const withBreak = planning({
+      shifts: [
+        {
+          ...morningShift('2026-11-23', 3),
+          breaks: [
+            {
+              startsAt: Temporal.Instant.from('2026-11-23T09:00:00Z'),
+              endsAt: Temporal.Instant.from('2026-11-23T09:20:00Z'),
+            },
+          ],
+        },
+      ],
+    });
+
+    const { problem } = composeSchedulingProblem(withBreak);
+
+    expect(problem.shifts[0]?.breaks).toEqual([
+      { startsAt: '2026-11-23T10:00:00+01:00', endsAt: '2026-11-23T10:20:00+01:00' },
+    ]);
+    expect(schedulingProblemV1.safeParse(problem).success).toBe(true);
   });
 
   it('garde l’habilitation et sa date d’expiration, et le contrat de la semaine', () => {

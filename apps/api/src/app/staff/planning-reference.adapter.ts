@@ -56,27 +56,50 @@ export class PlanningReferenceAdapter implements PlanningReferenceSource {
     return [...days.values()].sort(Temporal.PlainDate.compare);
   }
 
-  /** Les instants du shift viennent du planning ; sa pause, du créneau type ce jour-là. */
+  /**
+   * Le shift tel que le planning l'a calculé, pause comprise : le créneau type a pu changer depuis
+   * (US-094). Une génération plus ancienne n'a pas gardé sa pause : on la reprend du créneau
+   * type actuel, réduite à la partie qui tombe dans le shift.
+   */
   private async workedShiftOf(
     organizationId: string,
     siteId: string,
     shift: ProblemShift,
   ): Promise<WorkedShift> {
+    const period: InstantInterval = {
+      start: Temporal.Instant.from(shift.startsAt),
+      end: Temporal.Instant.from(shift.endsAt),
+    };
+    let breaks: InstantInterval[];
+    if (shift.breaks === undefined) {
+      breaks = await this.currentBreaksWithin(organizationId, siteId, shift, period);
+    } else {
+      breaks = shift.breaks.map((shiftBreak) => ({
+        start: Temporal.Instant.from(shiftBreak.startsAt),
+        end: Temporal.Instant.from(shiftBreak.endsAt),
+      }));
+    }
+    return { startsAt: period.start, endsAt: period.end, breaks };
+  }
+
+  private async currentBreaksWithin(
+    organizationId: string,
+    siteId: string,
+    shift: ProblemShift,
+    period: InstantInterval,
+  ): Promise<InstantInterval[]> {
     const durations = await this.getShiftTemplateDurations.execute({
       organizationId,
       siteId,
       shiftTemplateId: shift.shiftTemplateId,
       date: Temporal.PlainDate.from(shift.date),
     });
-    const breaks: InstantInterval[] = [];
-    if (!durations.breakStartsAt.equals(durations.breakEndsAt)) {
-      breaks.push({ start: durations.breakStartsAt, end: durations.breakEndsAt });
+    const start = latestOf(durations.breakStartsAt, period.start);
+    const end = earliestOf(durations.breakEndsAt, period.end);
+    if (Temporal.Instant.compare(start, end) >= 0) {
+      return [];
     }
-    return {
-      startsAt: Temporal.Instant.from(shift.startsAt),
-      endsAt: Temporal.Instant.from(shift.endsAt),
-      breaks,
-    };
+    return [{ start, end }];
   }
 }
 
@@ -93,4 +116,12 @@ function shiftsHeldBy(generation: ScheduleGeneration, employeeId: string): Probl
     }
   }
   return generation.problem.shifts.filter((shift) => heldShiftIds.has(shift.id));
+}
+
+function latestOf(first: Temporal.Instant, second: Temporal.Instant): Temporal.Instant {
+  return Temporal.Instant.compare(first, second) >= 0 ? first : second;
+}
+
+function earliestOf(first: Temporal.Instant, second: Temporal.Instant): Temporal.Instant {
+  return Temporal.Instant.compare(first, second) <= 0 ? first : second;
 }

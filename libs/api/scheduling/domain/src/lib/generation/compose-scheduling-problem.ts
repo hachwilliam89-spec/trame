@@ -193,6 +193,10 @@ function toProblemShift(
     effectiveMinutes: shift.effectiveMinutes,
     requiredSkillIds: [...shift.requiredSkillIds],
     requiredCount: shift.requiredCount,
+    breaks: shift.breaks.map((shiftBreak) => ({
+      startsAt: withSiteOffset(shiftBreak.startsAt, timeZone),
+      endsAt: withSiteOffset(shiftBreak.endsAt, timeZone),
+    })),
   };
 }
 

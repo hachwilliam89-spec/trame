@@ -80,6 +80,20 @@ const shiftV1 = z.object({
   effectiveMinutes: z.int().min(1).max(MINUTES_PER_DAY),
   requiredSkillIds: z.array(z.uuid()).max(20),
   requiredCount: z.int().min(1).max(999),
+  /**
+   * Pause comprise dans le shift, en instants, telle qu'au calcul. L'instantané la garde pour
+   * valoriser une absence sur ce planning, même si le créneau type change ensuite (US-033,
+   * US-094). Le moteur ne la lit pas encore. Absente d'une génération plus ancienne.
+   */
+  breaks: z
+    .array(
+      z.object({
+        startsAt: z.iso.datetime({ offset: true }),
+        endsAt: z.iso.datetime({ offset: true }),
+      }),
+    )
+    .max(4)
+    .optional(),
 });
 
 const qualificationV1 = z.object({
