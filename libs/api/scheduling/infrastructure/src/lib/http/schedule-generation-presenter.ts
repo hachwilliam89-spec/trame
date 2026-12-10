@@ -12,6 +12,9 @@ export function toScheduleGenerationV1(generation: ScheduleGeneration): Schedule
     parameters: generation.parameters,
     excludedEmployees: [...generation.excludedEmployees],
     absenceValuations: [...generation.absenceValuations],
+    ...(generation.referenceGenerationId === undefined
+      ? {}
+      : { referenceGenerationId: generation.referenceGenerationId }),
     createdAt: generation.createdAt.toString(),
     ...(generation.outcome === undefined ? {} : { outcome: generation.outcome }),
     ...(generation.failure === undefined ? {} : { failure: generation.failure }),

@@ -9,6 +9,7 @@ export {
 export * from './lib/diagnostic-progress';
 export {
   IdempotencyKeyReusedError,
+  ReferenceGenerationNotFoundError,
   ScheduleGenerationNotFoundError,
   ScheduleRequestOutOfBoundsError,
   ScheduleRequestTooLargeError,

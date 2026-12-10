@@ -63,6 +63,8 @@ export const SITE_A = '0190f0a0-0000-7000-8000-0000000000d1';
 export const EMPTY_SITE_A = '0190f0a0-0000-7000-8000-0000000000d2';
 export const TOO_LARGE_SITE_A = '0190f0a0-0000-7000-8000-0000000000d3';
 export const OUT_OF_BOUNDS_SITE_A = '0190f0a0-0000-7000-8000-0000000000d4';
+/** Site de B, pour les accès croisés entre générations des deux organisations. */
+export const SITE_B = '0190f0a0-0000-7000-8000-0000000000d5';
 export const GENERATION_MONDAY = Temporal.PlainDate.from('2026-11-23');
 
 function weekOf(siteId: string): WeekPlanning {
@@ -143,6 +145,7 @@ export async function createScheduleGenerationTestApp() {
   planning.define(organizationA, { ...weekOf(EMPTY_SITE_A), shifts: [] });
   planning.define(organizationA, tooLargeWeek());
   planning.define(organizationA, outOfBoundsWeek());
+  planning.define(organizationB, weekOf(SITE_B));
   const weekPlanning: DynamicModule = {
     module: class TestWeekPlanningModule {},
     providers: [{ provide: WEEK_PLANNING_SOURCE, useValue: planning }],

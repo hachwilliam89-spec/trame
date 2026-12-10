@@ -267,18 +267,21 @@ model DiagnosticRun {
 /// L'instantané du problème, ses paramètres et son résultat : de quoi réafficher et auditer un
 /// calcul (cadrage, reproductibilité), même après une modification des besoins.
 model ScheduleGeneration {
-  id                String   @id @db.Uuid
-  organizationId    String   @map("organization_id") @db.Uuid
-  siteId            String   @map("site_id") @db.Uuid
-  weekStartsOn      DateTime @map("week_starts_on") @db.Date
-  idempotencyKey    String   @map("idempotency_key") @db.VarChar(128)
-  status            String   @db.VarChar(16)
-  problem           Json     @db.JsonB
-  parameters        Json     @db.JsonB
-  excludedEmployees Json     @map("excluded_employees") @db.JsonB
+  id                    String   @id @db.Uuid
+  organizationId        String   @map("organization_id") @db.Uuid
+  siteId                String   @map("site_id") @db.Uuid
+  weekStartsOn          DateTime @map("week_starts_on") @db.Date
+  idempotencyKey        String   @map("idempotency_key") @db.VarChar(128)
+  status                String   @db.VarChar(16)
+  problem               Json     @db.JsonB
+  parameters            Json     @db.JsonB
+  excludedEmployees     Json     @map("excluded_employees") @db.JsonB
   /// Valorisation des absences au lancement (US-033) ; vide pour une génération plus ancienne.
-  absenceValuations Json     @default("[]") @map("absence_valuations") @db.JsonB
-  createdAt         DateTime @map("created_at") @db.Timestamptz(3)
+  absenceValuations     Json     @default("[]") @map("absence_valuations") @db.JsonB
+  /// Génération dont ce calcul garde le plus d'affectations (US-065). Vide : mode standard. Sans
+  /// clé étrangère : la purge d'une organisation supprime ses générations dans n'importe quel ordre.
+  referenceGenerationId String?  @map("reference_generation_id") @db.Uuid
+  createdAt             DateTime @map("created_at") @db.Timestamptz(3)
 
   outcome      Json?     @db.JsonB
   failure      String?   @db.VarChar(32)

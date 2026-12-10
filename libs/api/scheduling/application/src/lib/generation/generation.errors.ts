@@ -4,6 +4,13 @@ export class ScheduleGenerationNotFoundError extends Error {
   }
 }
 
+/** La génération de référence n'existe pas, ou appartient à une autre organisation (US-065). */
+export class ReferenceGenerationNotFoundError extends Error {
+  constructor() {
+    super('Génération de référence introuvable.');
+  }
+}
+
 /** Le site n'existe pas, ou appartient à une autre organisation : la réponse est la même. */
 export class SiteNotFoundError extends Error {
   constructor() {
@@ -11,10 +18,12 @@ export class SiteNotFoundError extends Error {
   }
 }
 
-/** Une clé d'idempotence désigne une seule demande : un site et une semaine. */
+/** Une clé d'idempotence désigne une seule demande : un site, une semaine et une référence. */
 export class IdempotencyKeyReusedError extends Error {
   constructor() {
-    super('Cette clé d’idempotence a déjà servi pour un autre site ou une autre semaine.');
+    super(
+      'Cette clé d’idempotence a déjà servi pour un autre site, une autre semaine ou une autre référence.',
+    );
   }
 }
 
