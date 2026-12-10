@@ -1,0 +1,17 @@
+{
+  "name": "api-rules-infrastructure",
+  "$schema": "../../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/api/rules/infrastructure/src",
+  "projectType": "library",
+  "tags": ["scope:api", "layer:infrastructure", "context:rules"],
+  "targets": {
+    "integration": {
+      "dependsOn": ["^prisma-generate"],
+      "command": "vitest run --config vitest.integration.config.mts",
+      "options": {
+        "cwd": "{projectRoot}"
+      },
+      "cache": false
+    }
+  }
+}

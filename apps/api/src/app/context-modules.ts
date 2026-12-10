@@ -1,5 +1,6 @@
 import { StaffModule } from '@trame/api/staff/infrastructure';
 import { demandModule } from './demand/demand-context';
+import { rulesModule } from './rules/rules-context';
 import { StaffOrganizationCatalogModule } from './staff/staff-organization-catalog.module';
 import { StaffPlanningReferenceModule } from './staff/staff-planning-reference.module';
 
@@ -12,4 +13,4 @@ export const staffModule = StaffModule.forRoot({
   planningReference: StaffPlanningReferenceModule,
 });
 
-export { demandModule };
+export { demandModule, rulesModule };
