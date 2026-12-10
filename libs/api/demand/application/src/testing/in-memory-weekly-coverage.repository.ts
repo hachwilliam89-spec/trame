@@ -1,5 +1,6 @@
 import type { WeeklyCoverage } from '@trame/api/demand/domain';
 import type { WeeklyCoverageRepository } from '../lib/ports/weekly-coverage.repository';
+import { WeeklyCoverageChangedError } from '../lib/weekly-coverage/weekly-coverage-changed.error';
 
 /** Dépôt en mémoire, pour les tests. */
 export class InMemoryWeeklyCoverageRepository implements WeeklyCoverageRepository {
@@ -7,6 +8,10 @@ export class InMemoryWeeklyCoverageRepository implements WeeklyCoverageRepositor
 
   async save(coverage: WeeklyCoverage): Promise<void> {
     const key = keyOf(coverage.organizationId, coverage.siteId, coverage.weekStartsOn);
+    const storedRevision = this.coverages.get(key)?.revision ?? 0;
+    if (storedRevision !== coverage.revision - 1) {
+      throw new WeeklyCoverageChangedError();
+    }
     this.coverages.set(key, coverage);
   }
 

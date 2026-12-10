@@ -14,7 +14,7 @@ export class NeedOutsideWeekError extends DomainError {
 
 export class InvalidRequiredCountError extends DomainError {
   constructor() {
-    super('Le nombre de personnes requises est un entier compris entre 1 et 999.');
+    super('Le nombre de personnes requises est un entier compris entre 0 et 999.');
   }
 }
 

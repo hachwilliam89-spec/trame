@@ -1,5 +1,6 @@
 import { PrismaDatabase, PrismaService } from '@trame/api/database';
 import { type TestDatabase, startTestDatabase } from '@trame/api/database/testing';
+import { WeeklyCoverageChangedError } from '@trame/api/demand/application';
 import { aWeeklyCoverage } from '@trame/api/demand/application/testing';
 import type { WeeklyCoverage } from '@trame/api/demand/domain';
 import { PrismaWeeklyCoverageRepository } from './prisma-weekly-coverage.repository';
@@ -56,6 +57,7 @@ describe('besoins de couverture sur PostgreSQL (US-050, jalon 1)', () => {
     const read = await coverages.find(ORGANIZATION_A, WAREHOUSE, MONDAY);
 
     expect(read?.weekStartsOn.toString()).toBe('2026-11-16');
+    expect(read?.revision).toBe(1);
     expect(read?.updatedAt.equals(coverage.updatedAt)).toBe(true);
     expect(describeNeeds(read)).toEqual([
       `2026-11-16 ${AFTERNOON} ${ORDER_PICKER} 2`,
@@ -79,12 +81,12 @@ describe('besoins de couverture sur PostgreSQL (US-050, jalon 1)', () => {
     );
 
     await coverages.save(
-      aWeeklyCoverage().needing(5, '2026-11-18', AFTERNOON, ORDER_PICKER).build(),
+      aWeeklyCoverage().atRevision(2).needing(5, '2026-11-18', AFTERNOON, ORDER_PICKER).build(),
     );
 
-    expect(describeNeeds(await coverages.find(ORGANIZATION_A, WAREHOUSE, MONDAY))).toEqual([
-      `2026-11-18 ${AFTERNOON} ${ORDER_PICKER} 5`,
-    ]);
+    const replaced = await coverages.find(ORGANIZATION_A, WAREHOUSE, MONDAY);
+    expect(describeNeeds(replaced)).toEqual([`2026-11-18 ${AFTERNOON} ${ORDER_PICKER} 5`]);
+    expect(replaced?.revision).toBe(2);
     expect(describeNeeds(await coverages.find(ORGANIZATION_A, WAREHOUSE, NEXT_MONDAY))).toEqual([
       `2026-11-23 ${MORNING} ${FORKLIFT_DRIVER} 1`,
     ]);
@@ -107,7 +109,30 @@ describe('besoins de couverture sur PostgreSQL (US-050, jalon 1)', () => {
     expect(await coverages.find(ORGANIZATION_B, WAREHOUSE, MONDAY)).toBeUndefined();
   });
 
-  it('garde en entier l’une de deux définitions simultanées de la même semaine', async () => {
+  it('BDD (US-094) : refuse une écriture sur une révision ancienne, sans écraser la plus récente', async () => {
+    await coverages.save(
+      aWeeklyCoverage().needing(3, '2026-11-21', MORNING, FORKLIFT_DRIVER).build(),
+    );
+    await coverages.save(
+      aWeeklyCoverage().atRevision(2).needing(2, '2026-11-21', MORNING, FORKLIFT_DRIVER).build(),
+    );
+
+    const stale = aWeeklyCoverage().atRevision(2).build();
+
+    await expect(coverages.save(stale)).rejects.toThrow(WeeklyCoverageChangedError);
+    const kept = await coverages.find(ORGANIZATION_A, WAREHOUSE, MONDAY);
+    expect(describeNeeds(kept)).toEqual([`2026-11-21 ${MORNING} ${FORKLIFT_DRIVER} 2`]);
+    expect(kept?.revision).toBe(2);
+  });
+
+  it('refuse de créer une semaine à partir d’une révision qu’elle n’a jamais eue', async () => {
+    await expect(coverages.save(aWeeklyCoverage().atRevision(3).build())).rejects.toThrow(
+      WeeklyCoverageChangedError,
+    );
+    expect(await coverages.find(ORGANIZATION_A, WAREHOUSE, MONDAY)).toBeUndefined();
+  });
+
+  it('BDD (US-094) : de deux définitions simultanées sur la même révision, une seule passe, en entier', async () => {
     const first = aWeeklyCoverage()
       .needing(1, '2026-11-16', MORNING, FORKLIFT_DRIVER)
       .needing(1, '2026-11-17', MORNING, FORKLIFT_DRIVER)
@@ -117,8 +142,11 @@ describe('besoins de couverture sur PostgreSQL (US-050, jalon 1)', () => {
       .needing(9, '2026-11-18', AFTERNOON, ORDER_PICKER)
       .build();
 
-    await Promise.all([coverages.save(first), coverages.save(second)]);
+    const outcomes = await Promise.allSettled([coverages.save(first), coverages.save(second)]);
 
+    const refusals = outcomes.filter((outcome) => outcome.status === 'rejected');
+    expect(refusals).toHaveLength(1);
+    expect(refusals[0]?.reason).toBeInstanceOf(WeeklyCoverageChangedError);
     const kept = describeNeeds(await coverages.find(ORGANIZATION_A, WAREHOUSE, MONDAY));
     expect([describeNeeds(first), describeNeeds(second)]).toContainEqual(kept);
   });

@@ -31,6 +31,7 @@ function coverageProperties(
     // Lundi 16 novembre 2026.
     weekStartsOn: Temporal.PlainDate.from('2026-11-16'),
     needs: [],
+    revision: 1,
     updatedAt: Temporal.Instant.from('2026-11-15T08:00:00Z'),
     ...overrides,
   };
@@ -98,7 +99,7 @@ describe('WeeklyCoverage', () => {
     expect(() => WeeklyCoverage.create(properties)).not.toThrow();
   });
 
-  it.each([0, -1, 1.5, 1000])('refuse %j personnes requises', (requiredCount) => {
+  it.each([-1, 1.5, 1000])('refuse %j personnes requises', (requiredCount) => {
     const properties = coverageProperties({ needs: [need('2026-11-16', { requiredCount })] });
 
     expect(() => WeeklyCoverage.create(properties)).toThrow(InvalidRequiredCountError);
@@ -108,6 +109,28 @@ describe('WeeklyCoverage', () => {
     const properties = coverageProperties({ needs: [need('2026-11-16', { requiredCount })] });
 
     expect(() => WeeklyCoverage.create(properties)).not.toThrow();
+  });
+
+  it('BDD (US-094) : un besoin à 0 supprime la case, la semaine ne garde que les besoins positifs', () => {
+    const properties = coverageProperties({
+      needs: [need('2026-11-16', { requiredCount: 0 }), need('2026-11-21', { requiredCount: 3 })],
+    });
+
+    expect(WeeklyCoverage.create(properties).needs.map(describeNeed)).toEqual([
+      `2026-11-21 ${MORNING} ${FORKLIFT_DRIVER} 3`,
+    ]);
+  });
+
+  it('BDD (US-094) : refuse deux lignes pour la même case, même si l’une vaut 0', () => {
+    const properties = coverageProperties({
+      needs: [need('2026-11-16', { requiredCount: 0 }), need('2026-11-16', { requiredCount: 3 })],
+    });
+
+    expect(() => WeeklyCoverage.create(properties)).toThrow(DuplicateCoverageNeedError);
+  });
+
+  it('garde la révision de la semaine (US-094)', () => {
+    expect(WeeklyCoverage.create(coverageProperties({ revision: 4 })).revision).toBe(4);
   });
 
   it('refuse deux besoins pour le même jour, le même créneau et le même poste, même avec des UUID de casses différentes', () => {

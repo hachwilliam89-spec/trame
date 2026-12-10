@@ -119,6 +119,7 @@ async function setUp() {
         requiredCount: 2,
       },
     ],
+    expectedRevision: 0,
   });
 
   const organizationCatalog = new InMemoryOrganizationCatalog();
@@ -173,6 +174,18 @@ async function setUp() {
         positionId: forklift.id,
         requiredCount: 1,
       })),
+      expectedRevision: 0,
+    });
+  /** Redéfinit le besoin du lundi matin de la semaine du 23, sur la révision lue (US-094). */
+  const redefineMondayMorning = (requiredCount: number, expectedRevision: number) =>
+    new DefineWeeklyCoverage(siteCatalog, coverages, clock).execute({
+      organizationId: ORGANIZATION_A,
+      siteId: site.id,
+      weekStartsOn: MONDAY,
+      needs: [
+        { date: MONDAY, shiftTemplateId: morning.id, positionId: forklift.id, requiredCount },
+      ],
+      expectedRevision,
     });
 
   const adapter = new WeekPlanningAdapter(
@@ -206,6 +219,7 @@ async function setUp() {
     driver,
     planningReferences,
     defineNeeds,
+    redefineMondayMorning,
     declareDriverAbsent,
     ids,
   };
@@ -235,6 +249,39 @@ describe('Lecture d’une semaine pour la génération (organization, demand, st
       id: driver.id,
       qualifications: [{ skillId: caces.id }],
       contracts: [{ weeklyMinutesMin: 1680, weeklyMinutesMax: 2100, endsOn: undefined }],
+    });
+  });
+
+  describe('besoins modifiés (US-094)', () => {
+    it('BDD : un besoin passé à 0 disparaît du problème envoyé au moteur, puis revient recréé', async () => {
+      const { adapter, site, redefineMondayMorning } = await setUp();
+
+      await redefineMondayMorning(0, 1);
+      const withoutNeed = await adapter.read(ORGANIZATION_A, site.id, MONDAY);
+      await redefineMondayMorning(3, 2);
+      const recreated = await adapter.read(ORGANIZATION_A, site.id, MONDAY);
+
+      expect(withoutNeed?.shifts).toEqual([]);
+      expect(recreated?.shifts.map((shift) => shift.requiredCount)).toEqual([3]);
+    });
+
+    it('BDD : une semaine entièrement vide se lit, et le lancement indique qu’il n’y a aucun besoin', async () => {
+      const { adapter, site, redefineMondayMorning, ids } = await setUp();
+      await redefineMondayMorning(0, 1);
+      const generations = new InMemoryScheduleGenerations();
+      const start = new StartScheduleGeneration(generations, adapter, clock, ids);
+      const key = IdempotencyKey.of('semaine-videe');
+
+      const launch = start.execute({
+        organizationId: ORGANIZATION_A,
+        siteId: site.id,
+        weekStartsOn: MONDAY,
+        key,
+      });
+
+      await expect(launch).rejects.toThrow(NoCoverageNeedError);
+      await expect(launch).rejects.toThrow('Aucun besoin');
+      expect(await generations.findByKey(ORGANIZATION_A, key)).toBeUndefined();
     });
   });
 

@@ -1,5 +1,6 @@
 import {
   type CoverageNeed,
+  DuplicateCoverageNeedError,
   InvalidRequiredCountError,
   InvalidWeekStartError,
 } from '@trame/api/demand/domain';
@@ -12,6 +13,7 @@ import {
   SiteNotFoundError,
 } from '../not-found.errors';
 import { DefineWeeklyCoverage, type DefineWeeklyCoverageCommand } from './define-weekly-coverage';
+import { WeeklyCoverageChangedError } from './weekly-coverage-changed.error';
 import { GetWeeklyCoverage } from './get-weekly-coverage';
 
 const ORGANIZATION_A = '0190f0a0-0000-7000-8000-00000000000a';
@@ -60,6 +62,7 @@ function weekOfWarehouse(
     siteId: WAREHOUSE,
     weekStartsOn: MONDAY,
     needs: [need('2026-11-16'), need('2026-11-21', { requiredCount: 3 })],
+    expectedRevision: 0,
     ...overrides,
   };
 }
@@ -90,7 +93,7 @@ describe('cas d’usage des besoins de couverture (US-050)', () => {
     await services.defineWeeklyCoverage.execute(weekOfWarehouse());
 
     await services.defineWeeklyCoverage.execute(
-      weekOfWarehouse({ needs: [need('2026-11-18', { requiredCount: 5 })] }),
+      weekOfWarehouse({ needs: [need('2026-11-18', { requiredCount: 5 })], expectedRevision: 1 }),
     );
 
     const read = await readWeekOfWarehouse(services);
@@ -170,7 +173,7 @@ describe('cas d’usage des besoins de couverture (US-050)', () => {
 
   it('applique les règles du domaine avant d’enregistrer', async () => {
     const services = setUp();
-    const command = weekOfWarehouse({ needs: [need('2026-11-16', { requiredCount: 0 })] });
+    const command = weekOfWarehouse({ needs: [need('2026-11-16', { requiredCount: -1 })] });
 
     await expect(services.defineWeeklyCoverage.execute(command)).rejects.toThrow(
       InvalidRequiredCountError,
@@ -184,5 +187,98 @@ describe('cas d’usage des besoins de couverture (US-050)', () => {
     await expect(
       readWeekOfWarehouse(services, Temporal.PlainDate.from('2026-11-17')),
     ).rejects.toThrow(InvalidWeekStartError);
+  });
+
+  it('BDD (US-094) : ramène un besoin de 3 à 2 caristes, sur la révision lue', async () => {
+    const services = setUp();
+    const first = await services.defineWeeklyCoverage.execute(weekOfWarehouse());
+
+    const second = await services.defineWeeklyCoverage.execute(
+      weekOfWarehouse({
+        needs: [need('2026-11-16'), need('2026-11-21', { requiredCount: 2 })],
+        expectedRevision: first.revision,
+      }),
+    );
+
+    expect([first.revision, second.revision]).toEqual([1, 2]);
+    const read = await readWeekOfWarehouse(services);
+    expect(read?.needs.map((coverageNeed) => coverageNeed.requiredCount)).toEqual([2, 2]);
+  });
+
+  it('BDD (US-094) : un besoin passé à 0 disparaît, puis se recrée avec une valeur positive', async () => {
+    const services = setUp();
+    await services.defineWeeklyCoverage.execute(weekOfWarehouse());
+
+    await services.defineWeeklyCoverage.execute(
+      weekOfWarehouse({
+        needs: [need('2026-11-16'), need('2026-11-21', { requiredCount: 0 })],
+        expectedRevision: 1,
+      }),
+    );
+    const withoutSaturday = await readWeekOfWarehouse(services);
+    await services.defineWeeklyCoverage.execute(
+      weekOfWarehouse({
+        needs: [need('2026-11-16'), need('2026-11-21', { requiredCount: 4 })],
+        expectedRevision: 2,
+      }),
+    );
+
+    expect(withoutSaturday?.needs.map((coverageNeed) => coverageNeed.date.toString())).toEqual([
+      '2026-11-16',
+    ]);
+    const recreated = await readWeekOfWarehouse(services);
+    expect(recreated?.needs.map((coverageNeed) => coverageNeed.requiredCount)).toEqual([2, 4]);
+    expect(recreated?.revision).toBe(3);
+  });
+
+  it('BDD (US-094) : refuse deux lignes pour la même case, sans modifier la semaine', async () => {
+    const services = setUp();
+    const defined = await services.defineWeeklyCoverage.execute(weekOfWarehouse());
+    const command = weekOfWarehouse({
+      needs: [need('2026-11-16'), need('2026-11-16', { requiredCount: 0 })],
+      expectedRevision: 1,
+    });
+
+    await expect(services.defineWeeklyCoverage.execute(command)).rejects.toThrow(
+      DuplicateCoverageNeedError,
+    );
+    expect(await readWeekOfWarehouse(services)).toBe(defined);
+  });
+
+  it('BDD (US-094) : une semaine entièrement vide se lit, sans aucun besoin', async () => {
+    const services = setUp();
+
+    await services.defineWeeklyCoverage.execute(weekOfWarehouse({ needs: [] }));
+
+    const read = await readWeekOfWarehouse(services);
+    expect(read?.needs).toEqual([]);
+    expect(read?.revision).toBe(1);
+  });
+
+  it('BDD (US-094) : refuse une écriture fondée sur une révision ancienne, sans écraser la plus récente', async () => {
+    const services = setUp();
+    await services.defineWeeklyCoverage.execute(weekOfWarehouse());
+    const recent = await services.defineWeeklyCoverage.execute(
+      weekOfWarehouse({ needs: [need('2026-11-18', { requiredCount: 5 })], expectedRevision: 1 }),
+    );
+
+    const stale = weekOfWarehouse({ needs: [], expectedRevision: 1 });
+
+    await expect(services.defineWeeklyCoverage.execute(stale)).rejects.toThrow(
+      WeeklyCoverageChangedError,
+    );
+    expect(await readWeekOfWarehouse(services)).toBe(recent);
+  });
+
+  it('refuse une révision attendue pour une semaine jamais définie, et 0 pour une semaine définie', async () => {
+    const services = setUp();
+
+    await expect(
+      services.defineWeeklyCoverage.execute(weekOfWarehouse({ expectedRevision: 1 })),
+    ).rejects.toThrow(WeeklyCoverageChangedError);
+    await services.defineWeeklyCoverage.execute(weekOfWarehouse());
+    await expect(services.defineWeeklyCoverage.execute(weekOfWarehouse())).rejects.toThrow(
+      WeeklyCoverageChangedError,
+    );
   });
 });

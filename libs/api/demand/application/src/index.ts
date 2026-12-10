@@ -9,6 +9,7 @@ export {
   DefineWeeklyCoverage,
   type DefineWeeklyCoverageCommand,
 } from './lib/weekly-coverage/define-weekly-coverage';
+export { WeeklyCoverageChangedError } from './lib/weekly-coverage/weekly-coverage-changed.error';
 export {
   GetWeeklyCoverage,
   type GetWeeklyCoverageQuery,
