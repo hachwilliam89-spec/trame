@@ -10,6 +10,7 @@ import {
   GetShiftTemplateDurations,
   GetSite,
   ListShiftTemplates,
+  RedefineShiftTemplate,
   ListSites,
   type ShiftTemplateRepository,
   type SiteRepository,
@@ -59,6 +60,12 @@ import { SHIFT_TEMPLATE_REPOSITORY, SITE_REPOSITORY } from './repository-tokens'
         clock: Clock,
         ids: IdGenerator,
       ) => new CreateShiftTemplate(sites, shiftTemplates, clock, ids),
+    },
+    {
+      provide: RedefineShiftTemplate,
+      inject: [SITE_REPOSITORY, SHIFT_TEMPLATE_REPOSITORY, CLOCK],
+      useFactory: (sites: SiteRepository, shiftTemplates: ShiftTemplateRepository, clock: Clock) =>
+        new RedefineShiftTemplate(sites, shiftTemplates, clock),
     },
     {
       provide: ListShiftTemplates,

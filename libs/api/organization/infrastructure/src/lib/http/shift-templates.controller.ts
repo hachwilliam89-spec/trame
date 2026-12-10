@@ -1,8 +1,9 @@
-import { Body, Controller, Get, Param, Post, Query, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Put, Query, UseInterceptors } from '@nestjs/common';
 import {
   CreateShiftTemplate,
   GetShiftTemplateDurations,
   ListShiftTemplates,
+  RedefineShiftTemplate,
 } from '@trame/api/organization/application';
 import { type Actor, CurrentActor, RequireRoles } from '@trame/platform/auth';
 import { ErrorMappingInterceptor } from '@trame/platform/problem-details';
@@ -10,12 +11,14 @@ import { ZodValidationPipe } from '@trame/platform/zod-validation';
 import {
   type CreateShiftTemplateRequestV1,
   type PageQueryV1,
+  type RedefineShiftTemplateRequestV1,
   type ShiftDurationsQueryV1,
   type ShiftDurationsV1,
   type ShiftTemplatePageV1,
   type ShiftTemplateV1,
   createShiftTemplateRequestV1,
   pageQueryV1,
+  redefineShiftTemplateRequestV1,
   roleV1,
   shiftDurationsQueryV1,
 } from '@trame/shared/contracts';
@@ -32,6 +35,7 @@ export class ShiftTemplatesController {
     private readonly createShiftTemplate: CreateShiftTemplate,
     private readonly listShiftTemplates: ListShiftTemplates,
     private readonly getShiftTemplateDurations: GetShiftTemplateDurations,
+    private readonly redefineShiftTemplate: RedefineShiftTemplate,
   ) {}
 
   @Post()
@@ -52,6 +56,35 @@ export class ShiftTemplatesController {
         start: Temporal.PlainTime.from(body.break.startTime),
         durationMinutes: body.break.durationMinutes,
       },
+    });
+    return toShiftTemplateV1(shiftTemplate);
+  }
+
+  /**
+   * Redéfinit tout le créneau sur la révision lue (US-094). Ouvert au manager, qui règle les
+   * horaires de son site ; la création reste réservée à l'admin.
+   */
+  @Put(':shiftTemplateId')
+  @RequireRoles(roleV1.enum.admin, roleV1.enum.manager)
+  async redefine(
+    @CurrentActor() actor: Actor,
+    @Param('siteId', resourceIdPipe) siteId: string,
+    @Param('shiftTemplateId', resourceIdPipe) shiftTemplateId: string,
+    @Body(new ZodValidationPipe(redefineShiftTemplateRequestV1))
+    body: RedefineShiftTemplateRequestV1,
+  ): Promise<ShiftTemplateV1> {
+    const shiftTemplate = await this.redefineShiftTemplate.execute({
+      organizationId: actor.organizationId,
+      siteId,
+      shiftTemplateId,
+      label: body.label,
+      start: Temporal.PlainTime.from(body.startTime),
+      end: Temporal.PlainTime.from(body.endTime),
+      break: {
+        start: Temporal.PlainTime.from(body.break.startTime),
+        durationMinutes: body.break.durationMinutes,
+      },
+      expectedRevision: body.expectedRevision,
     });
     return toShiftTemplateV1(shiftTemplate);
   }

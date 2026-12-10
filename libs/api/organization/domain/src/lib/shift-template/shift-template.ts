@@ -24,6 +24,17 @@ export interface ShiftTemplateProperties {
   /** Règle métier (US-030) : un créneau type a toujours une pause positionnée. */
   break: ShiftBreak;
   createdAt: Temporal.Instant;
+  /** Numéro de la définition : 1 à la création, +1 à chaque redéfinition (US-094). */
+  revision: number;
+  updatedAt: Temporal.Instant;
+}
+
+/** Ce qu'une redéfinition remplace : tout le créneau, sauf son identité (US-094). */
+export interface ShiftTemplateDefinition {
+  label: string;
+  start: Temporal.PlainTime;
+  end: Temporal.PlainTime;
+  break: ShiftBreak;
 }
 
 /** Durées réelles d'un créneau commencé à une date donnée. */
@@ -54,6 +65,9 @@ export class ShiftTemplate {
   readonly end: Temporal.PlainTime;
   readonly break: ShiftBreak;
   readonly createdAt: Temporal.Instant;
+  /** Vérifiée à l'enregistrement contre les écritures concurrentes. */
+  readonly revision: number;
+  readonly updatedAt: Temporal.Instant;
 
   private constructor(properties: ShiftTemplateProperties) {
     this.id = properties.id;
@@ -64,6 +78,8 @@ export class ShiftTemplate {
     this.end = properties.end;
     this.break = properties.break;
     this.createdAt = properties.createdAt;
+    this.revision = properties.revision;
+    this.updatedAt = properties.updatedAt;
   }
 
   /** Construit un créneau type valide, nouveau ou relu en base. */
@@ -81,6 +97,22 @@ export class ShiftTemplate {
       throw new BreakOutsideShiftError();
     }
     return new ShiftTemplate(properties);
+  }
+
+  /**
+   * Le même créneau, redéfini et revalidé, à la révision suivante. La révision avance même si
+   * rien ne change : chaque écriture acceptée en produit une nouvelle.
+   */
+  redefine(definition: ShiftTemplateDefinition, updatedAt: Temporal.Instant): ShiftTemplate {
+    return ShiftTemplate.create({
+      id: this.id,
+      organizationId: this.organizationId,
+      siteId: this.siteId,
+      ...definition,
+      createdAt: this.createdAt,
+      revision: this.revision + 1,
+      updatedAt,
+    });
   }
 
   /** Vrai si le créneau finit le lendemain de son début (nuit 22 h–6 h). */

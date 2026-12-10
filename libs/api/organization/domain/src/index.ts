@@ -12,6 +12,7 @@ export { ShiftBreak } from './lib/shift-template/shift-break';
 export {
   type ShiftDurations,
   ShiftTemplate,
+  type ShiftTemplateDefinition,
   type ShiftTemplateProperties,
 } from './lib/shift-template/shift-template';
 export {

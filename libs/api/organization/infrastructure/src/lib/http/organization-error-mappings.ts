@@ -1,6 +1,7 @@
 import {
   PositionNotFoundError,
   PositionReferenceNotFoundError,
+  ShiftTemplateChangedError,
   ShiftTemplateNotFoundError,
   SiteNotFoundError,
   SkillNotFoundError,
@@ -41,6 +42,7 @@ export const organizationErrorMappings: ErrorMapping[] = [
   },
   { error: SiteNotFoundError, status: 404 },
   { error: ShiftTemplateNotFoundError, status: 404 },
+  { error: ShiftTemplateChangedError, status: 409 },
   {
     error: SiteCodeAlreadyUsedError,
     status: 409,

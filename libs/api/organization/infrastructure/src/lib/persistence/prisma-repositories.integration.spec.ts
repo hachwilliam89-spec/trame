@@ -43,6 +43,8 @@ function aNightShift(site: Site, label = 'Nuit'): ShiftTemplate {
     end: time('06:00'),
     break: ShiftBreak.of(time('02:00'), 30),
     createdAt,
+    revision: 1,
+    updatedAt: createdAt,
   });
 }
 
@@ -141,6 +143,109 @@ describe('dépôts Prisma du contexte organization (intégration)', () => {
       expect(rereadNight?.crossesMidnight).toBe(true);
       expect(rereadMorning?.break.start.toString()).toBe('10:00:00');
       expect(rereadMorning?.crossesMidnight).toBe(false);
+    });
+
+    describe('redéfinition sur une révision (US-094)', () => {
+      const redefinedAt = Temporal.Instant.from('2026-12-10T09:00:00.456Z');
+      const longerNight = {
+        label: 'Nuit longue',
+        start: time('21:00'),
+        end: time('06:00'),
+        break: ShiftBreak.of(time('02:00'), 30),
+      };
+
+      it('relit la révision 1 et la date de création d’un créneau créé', async () => {
+        const site = aSite(ORGANIZATION_A, 'REV-1');
+        await sites.add(site);
+        const night = aNightShift(site);
+        await shiftTemplates.add(night);
+
+        const reread = await shiftTemplates.findById(ORGANIZATION_A, site.id, night.id);
+
+        expect(reread?.revision).toBe(1);
+        expect(reread?.updatedAt.equals(createdAt)).toBe(true);
+      });
+
+      it('remplace le créneau depuis la révision précédente, et le relit à l’identique', async () => {
+        const site = aSite(ORGANIZATION_A, 'REV-2');
+        await sites.add(site);
+        const night = aNightShift(site);
+        await shiftTemplates.add(night);
+        const redefined = night.redefine(longerNight, redefinedAt);
+
+        expect(await shiftTemplates.replace(redefined)).toBe(true);
+        const reread = await shiftTemplates.findById(ORGANIZATION_A, site.id, night.id);
+        expect(reread).toMatchObject({ label: 'Nuit longue', revision: 2 });
+        expect(reread?.start.toString()).toBe('21:00:00');
+        expect(reread?.updatedAt.equals(redefinedAt)).toBe(true);
+        expect(reread?.createdAt.equals(createdAt)).toBe(true);
+      });
+
+      it('BDD : n’écrase pas une révision plus récente, ni un créneau d’un autre site ou d’une autre organisation', async () => {
+        const site = aSite(ORGANIZATION_A, 'REV-3');
+        const otherSite = aSite(ORGANIZATION_A, 'REV-4');
+        await sites.add(site);
+        await sites.add(otherSite);
+        const night = aNightShift(site);
+        await shiftTemplates.add(night);
+        await shiftTemplates.replace(night.redefine(longerNight, redefinedAt));
+
+        const stale = night.redefine({ ...longerNight, label: 'Périmée' }, redefinedAt);
+        const underOtherSite = ShiftTemplate.create({
+          ...stale,
+          siteId: otherSite.id,
+          revision: 3,
+        });
+        const foreign = ShiftTemplate.create({
+          ...stale,
+          organizationId: ORGANIZATION_B,
+          revision: 3,
+        });
+
+        expect(await shiftTemplates.replace(stale)).toBe(false);
+        expect(await shiftTemplates.replace(underOtherSite)).toBe(false);
+        expect(await shiftTemplates.replace(foreign)).toBe(false);
+        const reread = await shiftTemplates.findById(ORGANIZATION_A, site.id, night.id);
+        expect(reread).toMatchObject({ label: 'Nuit longue', revision: 2 });
+      });
+
+      it('BDD : de deux redéfinitions simultanées sur la même révision, une seule passe', async () => {
+        const site = aSite(ORGANIZATION_A, 'REV-5');
+        await sites.add(site);
+        const night = aNightShift(site);
+        await shiftTemplates.add(night);
+
+        const outcomes = await Promise.all([
+          shiftTemplates.replace(
+            night.redefine({ ...longerNight, label: 'Première' }, redefinedAt),
+          ),
+          shiftTemplates.replace(night.redefine({ ...longerNight, label: 'Seconde' }, redefinedAt)),
+        ]);
+
+        expect(outcomes.filter((replaced) => replaced)).toHaveLength(1);
+        expect((await shiftTemplates.findById(ORGANIZATION_A, site.id, night.id))?.revision).toBe(
+          2,
+        );
+      });
+
+      it('une écriture de la version précédente de l’API, sans révision ni date, reste acceptée', async () => {
+        const site = aSite(ORGANIZATION_A, 'REV-6');
+        await sites.add(site);
+        const id = nextId();
+
+        await prisma.$executeRaw`
+          INSERT INTO organization.shift_templates (
+            id, organization_id, site_id, label, start_minute, end_minute,
+            break_start_minute, break_duration_minutes, created_at
+          )
+          VALUES (
+            ${id}::uuid, ${ORGANIZATION_A}::uuid, ${site.id}::uuid, 'Ancienne API',
+            360, 800, 600, 20, ${new Date('2026-11-02T08:00:00Z')}
+          )
+        `;
+
+        expect((await shiftTemplates.findById(ORGANIZATION_A, site.id, id))?.revision).toBe(1);
+      });
     });
 
     it('ne trouve pas un créneau par un autre site ou une autre organisation', async () => {

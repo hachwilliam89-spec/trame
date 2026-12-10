@@ -30,6 +30,8 @@ function shiftTemplate(overrides: Partial<ShiftTemplateProperties> = {}): ShiftT
     end: time('06:00'),
     break: ShiftBreak.of(time('02:00'), 30),
     createdAt: instant('2026-11-02T08:00:00Z'),
+    revision: 1,
+    updatedAt: instant('2026-11-02T08:00:00Z'),
     ...overrides,
   });
 }
@@ -83,6 +85,55 @@ describe('ShiftTemplate', () => {
 
     it('refuse une heure avec des secondes, plutôt que de les perdre', () => {
       expect(() => shiftTemplate({ start: time('22:00:30') })).toThrow(RangeError);
+    });
+  });
+
+  describe('redéfinition (US-094)', () => {
+    const morning = shiftFrom('06:00', '13:20', '10:00', 20);
+    const later = instant('2026-12-10T09:00:00Z');
+
+    it('change libellé, horaires et pause, garde l’identité et passe à la révision suivante', () => {
+      const redefined = morning.redefine(
+        {
+          label: 'Matin long',
+          start: time('06:00'),
+          end: time('14:20'),
+          break: ShiftBreak.of(time('10:00'), 20),
+        },
+        later,
+      );
+
+      expect(redefined).toMatchObject({ id: morning.id, label: 'Matin long', revision: 2 });
+      expect(redefined.end.equals(time('14:20'))).toBe(true);
+      expect(redefined.createdAt.equals(morning.createdAt)).toBe(true);
+      expect(redefined.updatedAt.equals(later)).toBe(true);
+      expect(redefined.durationsOn(date('2026-11-23'), paris).effectiveMinutes).toBe(480);
+    });
+
+    it('passe aussi à la révision suivante quand rien ne change', () => {
+      const same = morning.redefine(
+        { label: morning.label, start: morning.start, end: morning.end, break: morning.break },
+        later,
+      );
+
+      expect(same.revision).toBe(2);
+    });
+
+    it.each([
+      ['une pause hors du créneau', '06:00', '13:20', '14:00', BreakOutsideShiftError],
+      ['un début égal à la fin', '06:00', '06:00', '06:00', EmptyShiftError],
+    ])('refuse %s', (_case, start, end, breakStart, error) => {
+      expect(() =>
+        morning.redefine(
+          {
+            label: 'Matin',
+            start: time(start),
+            end: time(end),
+            break: ShiftBreak.of(time(breakStart), 20),
+          },
+          later,
+        ),
+      ).toThrow(error);
     });
   });
 

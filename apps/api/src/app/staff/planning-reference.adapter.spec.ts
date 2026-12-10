@@ -7,6 +7,7 @@ import {
   CreateShiftTemplate,
   CreateSite,
   GetShiftTemplateDurations,
+  RedefineShiftTemplate,
 } from '@trame/api/organization/application';
 import {
   InMemoryShiftTemplateRepository,
@@ -17,6 +18,9 @@ import {
   InMemoryScheduleGenerations,
   InMemoryWeekPlanningSource,
 } from '@trame/api/scheduling/application/testing';
+import type { WeekPlanning } from '@trame/api/scheduling/domain';
+import type { ReferencePlanning } from '@trame/api/staff/application';
+import { Absence, PlanningReference } from '@trame/api/staff/domain';
 import { FixedClock } from '@trame/platform/clock';
 import { IdempotencyKey } from '@trame/platform/idempotency';
 import { SequentialIdGenerator } from '@trame/platform/ids';
@@ -69,8 +73,7 @@ async function setUp() {
   });
 
   // Un planning de la semaine où Camille tient le lundi matin, et Yanis le mercredi matin.
-  const planning = new InMemoryWeekPlanningSource();
-  planning.define(ORGANIZATION_A, {
+  const weekWithMorningEndingAt = (end: string): WeekPlanning => ({
     siteId: site.id,
     weekStartsOn: MONDAY,
     timeZone: 'Europe/Paris',
@@ -79,8 +82,8 @@ async function setUp() {
       shiftTemplateId: morning.id,
       positionId: FORKLIFT,
       startsAt: date.toZonedDateTime({ timeZone: 'Europe/Paris', plainTime: '06:00' }).toInstant(),
-      endsAt: date.toZonedDateTime({ timeZone: 'Europe/Paris', plainTime: '13:20' }).toInstant(),
-      effectiveMinutes: 420,
+      endsAt: date.toZonedDateTime({ timeZone: 'Europe/Paris', plainTime: end }).toInstant(),
+      effectiveMinutes: Temporal.PlainTime.from(end).since('06:00').total('minutes') - 20,
       requiredSkillIds: [],
       requiredCount: 1,
     })),
@@ -95,6 +98,8 @@ async function setUp() {
     absenceValuations: [],
     employeesWithAbsenceToDefine: [],
   });
+  const planning = new InMemoryWeekPlanningSource();
+  planning.define(ORGANIZATION_A, weekWithMorningEndingAt('13:20'));
   const generations = new InMemoryScheduleGenerations();
   const start = new StartScheduleGeneration(generations, planning, clock, ids);
 
@@ -126,7 +131,47 @@ async function setUp() {
     return generation.id;
   }
 
-  return { adapter, site, solveWeek };
+  /**
+   * Allonge le créneau du matin à 06:00–14:20, pause inchangée (US-094). Les prochaines
+   * générations composent alors le nouvel horaire, comme le vérifie week-planning.adapter.spec.
+   */
+  async function lengthenMorning(): Promise<void> {
+    await new RedefineShiftTemplate(sites, shiftTemplates, clock).execute({
+      organizationId: ORGANIZATION_A,
+      siteId: site.id,
+      shiftTemplateId: morning.id,
+      label: 'Matin',
+      start: Temporal.PlainTime.from('06:00'),
+      end: Temporal.PlainTime.from('14:20'),
+      break: { start: Temporal.PlainTime.from('10:00'), durationMinutes: 20 },
+      expectedRevision: 1,
+    });
+    planning.define(ORGANIZATION_A, weekWithMorningEndingAt('14:20'));
+  }
+
+  return { adapter, site, solveWeek, lengthenMorning };
+}
+
+/** Minutes valorisées d'une absence de Camille tout le lundi, sur ce planning de référence. */
+function mondayAbsenceMinutes(reference: ReferencePlanning | undefined): number | null {
+  const frozen = PlanningReference.freeze({
+    organizationId: ORGANIZATION_A,
+    employeeId: CAMILLE,
+    weekStartsOn: MONDAY,
+    frozenAt: clock.now(),
+    generationId: reference?.generationId ?? '',
+    workedShifts: reference?.workedShifts ?? [],
+  });
+  const absence = Absence.create({
+    id: '0190f0a0-0000-7000-8000-0000000000c1',
+    organizationId: ORGANIZATION_A,
+    employeeId: CAMILLE,
+    startsAt: MONDAY.toZonedDateTime({ timeZone: 'Europe/Paris' }).toInstant(),
+    endsAt: MONDAY.add({ days: 1 }).toZonedDateTime({ timeZone: 'Europe/Paris' }).toInstant(),
+    reason: 'LEAVE',
+    createdAt: clock.now(),
+  });
+  return frozen.value([absence]).absenceMinutes;
 }
 
 describe('Planning de référence d’une absence, lu dans scheduling, organization et demand', () => {
@@ -184,5 +229,38 @@ describe('Planning de référence d’une absence, lu dans scheduling, organizat
 
     expect(days.map((day) => day.toString())).toEqual(['2026-11-23', '2026-11-25']);
     expect(nextWeek).toEqual([]);
+  });
+
+  describe('après l’allongement du créneau du matin (US-094)', () => {
+    it('BDD : une absence figée avant le changement garde sa valorisation', async () => {
+      const { adapter, site, solveWeek, lengthenMorning } = await setUp();
+      await solveWeek('before');
+      const frozenBefore = await adapter.latestPlanningOf(ORGANIZATION_A, site.id, MONDAY, CAMILLE);
+
+      await lengthenMorning();
+
+      expect(mondayAbsenceMinutes(frozenBefore)).toBe(420);
+    });
+
+    it('BDD : déclarée après le changement, sans nouvelle génération, l’absence est valorisée sur l’ancien planning (420)', async () => {
+      const { adapter, site, solveWeek, lengthenMorning } = await setUp();
+      await solveWeek('before');
+
+      await lengthenMorning();
+      const reference = await adapter.latestPlanningOf(ORGANIZATION_A, site.id, MONDAY, CAMILLE);
+
+      expect(mondayAbsenceMinutes(reference)).toBe(420);
+    });
+
+    it('BDD : déclarée après une nouvelle génération 06:00–14:20, l’absence est valorisée à 480', async () => {
+      const { adapter, site, solveWeek, lengthenMorning } = await setUp();
+      await solveWeek('before');
+
+      await lengthenMorning();
+      await solveWeek('after');
+      const reference = await adapter.latestPlanningOf(ORGANIZATION_A, site.id, MONDAY, CAMILLE);
+
+      expect(mondayAbsenceMinutes(reference)).toBe(480);
+    });
   });
 });
