@@ -25,6 +25,17 @@ export const createShiftTemplateRequestV1 = z.object({
 
 export type CreateShiftTemplateRequestV1 = z.infer<typeof createShiftTemplateRequestV1>;
 
+/**
+ * Redéfinition d'un créneau type : `PUT /api/v1/sites/{siteId}/shift-templates/{id}` (US-094).
+ * Tout le créneau, comme à la création, et `expectedRevision`, la révision lue : si le créneau a
+ * changé depuis, la redéfinition est refusée (409) sans rien modifier.
+ */
+export const redefineShiftTemplateRequestV1 = createShiftTemplateRequestV1.extend({
+  expectedRevision: z.int().min(1),
+});
+
+export type RedefineShiftTemplateRequestV1 = z.infer<typeof redefineShiftTemplateRequestV1>;
+
 /** Un créneau type, tel que l'API le renvoie. */
 export const shiftTemplateV1 = z.object({
   id: z.uuid(),
@@ -36,6 +47,10 @@ export const shiftTemplateV1 = z.object({
   /** Vrai si le créneau finit le lendemain de son début. */
   crossesMidnight: z.boolean(),
   createdAt: z.iso.datetime(),
+  /** Révision du créneau, à renvoyer dans `expectedRevision` (US-094). */
+  revision: z.int().min(1),
+  /** Instant de la dernière définition ; celui de la création tant qu'il n'a pas été redéfini. */
+  updatedAt: z.iso.datetime(),
 });
 
 export type ShiftTemplateV1 = z.infer<typeof shiftTemplateV1>;

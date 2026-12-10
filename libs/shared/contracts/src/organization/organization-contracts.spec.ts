@@ -5,6 +5,7 @@ import { pageQueryV1 } from '../common/page.v1';
 import { problemTypes } from '../problem-types';
 import {
   createShiftTemplateRequestV1,
+  redefineShiftTemplateRequestV1,
   shiftDurationsQueryV1,
   shiftDurationsV1,
   shiftTemplatePageV1,
@@ -21,6 +22,7 @@ const exchangedSchemas = {
   createSiteRequestV1,
   sitePageV1,
   createShiftTemplateRequestV1,
+  redefineShiftTemplateRequestV1,
   shiftTemplatePageV1,
   shiftDurationsQueryV1,
   shiftDurationsV1,
@@ -101,6 +103,31 @@ describe('contrats du contexte organization', () => {
 
     expect(createShiftTemplateRequestV1.safeParse(template).success).toBe(false);
   });
+
+  it.each([
+    ['absente', undefined],
+    ['une chaîne', '1'],
+    ['zéro', 0],
+    ['négative', -1],
+    ['non entière', 1.5],
+  ])(
+    'BDD (US-094) : refuse une redéfinition dont la révision est %s',
+    (_case, expectedRevision) => {
+      const longerMorning = {
+        label: 'Matin',
+        startTime: '06:00',
+        endTime: '14:20',
+        break: { startTime: '10:00', durationMinutes: 20 },
+      };
+
+      expect(
+        redefineShiftTemplateRequestV1.safeParse({ ...longerMorning, expectedRevision: 1 }).success,
+      ).toBe(true);
+      expect(
+        redefineShiftTemplateRequestV1.safeParse({ ...longerMorning, expectedRevision }).success,
+      ).toBe(false);
+    },
+  );
 
   it('lit la limite de page depuis la query string', () => {
     expect(pageQueryV1.parse({ limit: '20' })).toEqual({ limit: 20 });
