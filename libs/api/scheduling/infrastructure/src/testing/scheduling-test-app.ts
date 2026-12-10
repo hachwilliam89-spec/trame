@@ -80,6 +80,7 @@ function weekOf(siteId: string): WeekPlanning {
         startsAt: Temporal.Instant.from('2026-11-23T05:00:00Z'),
         endsAt: Temporal.Instant.from('2026-11-23T12:20:00Z'),
         effectiveMinutes: 420,
+        breaks: [],
         requiredSkillIds: [],
         requiredCount: 2,
       },

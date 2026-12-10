@@ -13,9 +13,16 @@ export interface PlanningShift {
   readonly endsAt: Temporal.Instant;
   /** Temps écoulé moins la pause, changement d'heure compris. */
   readonly effectiveMinutes: number;
+  /** Pause comprise dans le shift ; vide si un changement d'heure la repousse hors du shift. */
+  readonly breaks: readonly PlanningShiftBreak[];
   /** Compétences exigées par le poste. */
   readonly requiredSkillIds: readonly string[];
   readonly requiredCount: number;
+}
+
+export interface PlanningShiftBreak {
+  readonly startsAt: Temporal.Instant;
+  readonly endsAt: Temporal.Instant;
 }
 
 export interface PlanningQualification {

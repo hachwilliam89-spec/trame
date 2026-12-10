@@ -5,7 +5,8 @@ import {
   GetSite,
   SiteNotFoundError,
 } from '@trame/api/organization/application';
-import type { PlanningShift } from '@trame/api/scheduling/domain';
+import type { ShiftDurations } from '@trame/api/organization/domain';
+import type { PlanningShift, PlanningShiftBreak } from '@trame/api/scheduling/domain';
 
 /** Un besoin de la semaine, tel que le contexte `demand` le décrit. */
 export interface WeekNeed {
@@ -80,8 +81,17 @@ export class OrganizationPlanningReader {
       startsAt: durations.startsAt,
       endsAt: durations.endsAt,
       effectiveMinutes: durations.effectiveMinutes,
+      breaks: breaksWithin(durations),
       requiredSkillIds,
       requiredCount: need.requiredCount,
     };
   }
+}
+
+/** La pause du shift, ou aucune si un changement d'heure la repousse hors du shift (vide). */
+function breaksWithin(durations: ShiftDurations): PlanningShiftBreak[] {
+  if (durations.breakStartsAt.equals(durations.breakEndsAt)) {
+    return [];
+  }
+  return [{ startsAt: durations.breakStartsAt, endsAt: durations.breakEndsAt }];
 }

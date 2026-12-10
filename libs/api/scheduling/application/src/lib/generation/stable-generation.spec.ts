@@ -41,6 +41,7 @@ function weekPlanning(weekStartsOn: Temporal.PlainDate): WeekPlanning {
         startsAt: Temporal.ZonedDateTime.from(`${weekStartsOn}T06:00[Europe/Paris]`).toInstant(),
         endsAt: Temporal.ZonedDateTime.from(`${weekStartsOn}T13:20[Europe/Paris]`).toInstant(),
         effectiveMinutes: 420,
+        breaks: [],
         requiredSkillIds: [],
         requiredCount: 1,
       },
