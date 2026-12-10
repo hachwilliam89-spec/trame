@@ -46,6 +46,13 @@ const fullTime = {
   endsOn: undefined,
 };
 
+/** Les valeurs légales du cadrage §6 : ce qu'applique un site sans paramètre défini (US-094). */
+const LEGAL_LIMITS = {
+  minimumDailyRestMinutes: 660,
+  maximumDailyMinutes: 600,
+  maximumWeeklyMinutes: 2880,
+};
+
 function planning(overrides: Partial<WeekPlanning> = {}): WeekPlanning {
   return {
     siteId: SITE_ID,
@@ -59,6 +66,7 @@ function planning(overrides: Partial<WeekPlanning> = {}): WeekPlanning {
     absences: [],
     absenceValuations: [],
     employeesWithAbsenceToDefine: [],
+    ruleLimits: LEGAL_LIMITS,
     ...overrides,
   };
 }
@@ -145,7 +153,7 @@ describe('Composer le problème d’une semaine', () => {
     });
   });
 
-  it('applique les règles du jalon 1 avec les valeurs du cadrage §6, et les indisponibilités', () => {
+  it('BDD : un site sans paramètre défini applique les valeurs légales, et les indisponibilités', () => {
     const { problem } = composeSchedulingProblem(planning());
 
     expect(problem.rules).toEqual([
@@ -158,6 +166,65 @@ describe('Composer le problème d’une semaine', () => {
       { id: 'INDISPONIBILITE' },
     ]);
     expect(problem.objective).toEqual({ mode: 'STANDARD' });
+  });
+
+  it('BDD : applique les valeurs du site, ici une durée hebdomadaire ramenée à 30 h (US-094)', () => {
+    const { problem } = composeSchedulingProblem(
+      planning({
+        ruleLimits: {
+          minimumDailyRestMinutes: 720,
+          maximumDailyMinutes: 480,
+          maximumWeeklyMinutes: 1800,
+        },
+      }),
+    );
+
+    expect(problem.rules).toContainEqual({ id: 'REPOS_QUOTIDIEN_MIN', minimumMinutes: 720 });
+    expect(problem.rules).toContainEqual({ id: 'DUREE_QUOTIDIENNE_MAX', maximumMinutes: 480 });
+    expect(problem.rules).toContainEqual({ id: 'DUREE_HEBDOMADAIRE_MAX', maximumMinutes: 1800 });
+  });
+
+  describe('créneau plus long que la durée quotidienne maximale (US-094)', () => {
+    const SEVEN_HOURS = { ...LEGAL_LIMITS, maximumDailyMinutes: 420 };
+
+    function longMorningShift(date: string): PlanningShift {
+      return {
+        ...morningShift(date),
+        endsAt: parisInstant(`${date}T14:20`),
+        effectiveMinutes: 480,
+      };
+    }
+
+    it('BDD : signale chaque shift que personne ne peut tenir, sans empêcher le calcul', () => {
+      const { problem, warnings } = composeSchedulingProblem(
+        planning({
+          shifts: [longMorningShift('2026-11-24'), longMorningShift('2026-11-23')],
+          ruleLimits: SEVEN_HOURS,
+        }),
+      );
+
+      expect(problem.shifts).toHaveLength(2);
+      expect(warnings).toEqual([
+        {
+          code: 'SHIFT_LONGER_THAN_DAILY_MAXIMUM',
+          shiftId: `2026-11-23/${MORNING}/${FORKLIFT}`,
+          effectiveMinutes: 480,
+          maximumMinutes: 420,
+        },
+        {
+          code: 'SHIFT_LONGER_THAN_DAILY_MAXIMUM',
+          shiftId: `2026-11-24/${MORNING}/${FORKLIFT}`,
+          effectiveMinutes: 480,
+          maximumMinutes: 420,
+        },
+      ]);
+    });
+
+    it('ne signale pas un shift égal à la durée quotidienne maximale', () => {
+      const { warnings } = composeSchedulingProblem(planning({ ruleLimits: SEVEN_HOURS }));
+
+      expect(warnings).toEqual([]);
+    });
   });
 
   it('porte l’objectif stable demandé, avec ses affectations de référence (US-065)', () => {

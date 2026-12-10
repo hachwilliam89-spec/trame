@@ -82,7 +82,7 @@ export class StartScheduleGeneration {
       throw new SiteNotFoundError();
     }
     const objective = await this.objectiveOf(command);
-    const { problem, excludedEmployees, absenceValuations } = composeSchedulingProblem(
+    const { problem, excludedEmployees, absenceValuations, warnings } = composeSchedulingProblem(
       planning,
       objective,
     );
@@ -96,6 +96,7 @@ export class StartScheduleGeneration {
       parameters: DEMO_SOLVE_PARAMETERS,
       excludedEmployees,
       absenceValuations,
+      warnings,
       referenceGenerationId: command.referenceGenerationId,
       createdAt: this.clock.now(),
     };

@@ -19,6 +19,11 @@ import {
   InMemorySiteRepository,
   InMemorySkillRepository,
 } from '@trame/api/organization/application/testing';
+import { DefineSiteRuleParameters, GetSiteRuleParameters } from '@trame/api/rules/application';
+import {
+  InMemorySiteCatalog as InMemoryRulesSiteCatalog,
+  InMemorySiteRuleParametersRepository,
+} from '@trame/api/rules/application/testing';
 import { StartScheduleGeneration } from '@trame/api/scheduling/application';
 import { InMemoryScheduleGenerations } from '@trame/api/scheduling/application/testing';
 import { composeSchedulingProblem, NoCoverageNeedError } from '@trame/api/scheduling/domain';
@@ -201,6 +206,27 @@ async function setUp() {
       expectedRevision,
     });
 
+  const rulesSiteCatalog = new InMemoryRulesSiteCatalog();
+  rulesSiteCatalog.addSite(ORGANIZATION_A, site.id);
+  const ruleParameters = new InMemorySiteRuleParametersRepository();
+  /** Redéfinit les règles du site sur la révision lue, au nom d'un manager (US-094). */
+  const defineRules = (
+    organizationId: string,
+    values: {
+      REPOS_QUOTIDIEN_MIN: number;
+      DUREE_QUOTIDIENNE_MAX: number;
+      DUREE_HEBDOMADAIRE_MAX: number;
+    },
+    expectedRevision = 0,
+  ) =>
+    new DefineSiteRuleParameters(rulesSiteCatalog, ruleParameters, clock).execute({
+      organizationId,
+      siteId: site.id,
+      values,
+      expectedRevision,
+      updatedBy: '0190f0a0-0000-7000-8000-0000000000a2',
+    });
+
   const adapter = new WeekPlanningAdapter(
     new OrganizationPlanningReader(
       new GetSite(sites),
@@ -213,6 +239,7 @@ async function setUp() {
       prepareWeekAbsences,
     ),
     new GetWeeklyCoverage(siteCatalog, coverages),
+    new GetSiteRuleParameters(rulesSiteCatalog, ruleParameters),
   );
   const declareDriverAbsent = (start: string, end: string) =>
     declareAbsence.execute({
@@ -235,9 +262,17 @@ async function setUp() {
     redefineMondayMorning,
     lengthenMorning,
     declareDriverAbsent,
+    defineRules,
+    rulesSiteCatalog,
     ids,
   };
 }
+
+const LEGAL_VALUES = {
+  REPOS_QUOTIDIEN_MIN: 660,
+  DUREE_QUOTIDIENNE_MAX: 600,
+  DUREE_HEBDOMADAIRE_MAX: 2880,
+};
 
 describe('Lecture d’une semaine pour la génération (organization, demand, staff)', () => {
   it('assemble les besoins, leurs horaires dans le fuseau du site et les salariés', async () => {
@@ -263,6 +298,83 @@ describe('Lecture d’une semaine pour la génération (organization, demand, st
       id: driver.id,
       qualifications: [{ skillId: caces.id }],
       contracts: [{ weeklyMinutesMin: 1680, weeklyMinutesMax: 2100, endsOn: undefined }],
+    });
+  });
+
+  describe('paramètres des règles du site (US-094)', () => {
+    it('BDD : un site sans paramètre défini applique les valeurs légales', async () => {
+      const { adapter, site } = await setUp();
+
+      const planning = await adapter.read(ORGANIZATION_A, site.id, MONDAY);
+
+      expect(planning?.ruleLimits).toEqual({
+        minimumDailyRestMinutes: 660,
+        maximumDailyMinutes: 600,
+        maximumWeeklyMinutes: 2880,
+      });
+    });
+
+    it('BDD : 30 h par semaine, la génération suivante les applique, une génération lancée avant garde 48 h', async () => {
+      const { adapter, site, defineRules, ids } = await setUp();
+      const start = new StartScheduleGeneration(
+        new InMemoryScheduleGenerations(),
+        adapter,
+        clock,
+        ids,
+      );
+      const launch = (key: string) =>
+        start.execute({
+          organizationId: ORGANIZATION_A,
+          siteId: site.id,
+          weekStartsOn: MONDAY,
+          key: IdempotencyKey.of(key),
+        });
+      const before = await launch('avant');
+
+      await defineRules(ORGANIZATION_A, { ...LEGAL_VALUES, DUREE_HEBDOMADAIRE_MAX: 1800 });
+      const after = await launch('apres');
+
+      const weeklyMaximum = { id: 'DUREE_HEBDOMADAIRE_MAX' };
+      expect(before.problem.rules).toContainEqual({ ...weeklyMaximum, maximumMinutes: 2880 });
+      expect(after.problem.rules).toContainEqual({ ...weeklyMaximum, maximumMinutes: 1800 });
+    });
+
+    it('BDD : matin allongé à 06:00–14:20 et 7 h par jour, la génération part avec un avertissement', async () => {
+      const { adapter, site, defineRules, lengthenMorning, ids } = await setUp();
+      await lengthenMorning();
+      await defineRules(ORGANIZATION_A, { ...LEGAL_VALUES, DUREE_QUOTIDIENNE_MAX: 420 });
+
+      const generation = await new StartScheduleGeneration(
+        new InMemoryScheduleGenerations(),
+        adapter,
+        clock,
+        ids,
+      ).execute({
+        organizationId: ORGANIZATION_A,
+        siteId: site.id,
+        weekStartsOn: MONDAY,
+        key: IdempotencyKey.of('matin-allonge'),
+      });
+
+      expect(generation.status).toBe('QUEUED');
+      expect(generation.warnings).toEqual([
+        {
+          code: 'SHIFT_LONGER_THAN_DAILY_MAXIMUM',
+          shiftId: generation.problem.shifts[0]?.id,
+          effectiveMinutes: 480,
+          maximumMinutes: 420,
+        },
+      ]);
+    });
+
+    it('BDD isolation : les paramètres d’une autre organisation ne changent rien à ce site', async () => {
+      const { adapter, site, defineRules, rulesSiteCatalog } = await setUp();
+      rulesSiteCatalog.addSite(ORGANIZATION_B, site.id);
+      await defineRules(ORGANIZATION_B, { ...LEGAL_VALUES, DUREE_HEBDOMADAIRE_MAX: 1800 });
+
+      const planning = await adapter.read(ORGANIZATION_A, site.id, MONDAY);
+
+      expect(planning?.ruleLimits.maximumWeeklyMinutes).toBe(2880);
     });
   });
 

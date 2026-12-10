@@ -53,6 +53,11 @@ function weekPlanning(weekStartsOn: Temporal.PlainDate): WeekPlanning {
     absences: [],
     absenceValuations: [],
     employeesWithAbsenceToDefine: [],
+    ruleLimits: {
+      minimumDailyRestMinutes: 660,
+      maximumDailyMinutes: 600,
+      maximumWeeklyMinutes: 2880,
+    },
   };
 }
 
