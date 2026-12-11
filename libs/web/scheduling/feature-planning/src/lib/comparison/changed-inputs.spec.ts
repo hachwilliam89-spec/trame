@@ -4,6 +4,8 @@ import { inputChanges, type ChangedInput } from './changed-inputs';
 import {
   DEMO_CATALOG,
   DEMO_NEEDS,
+  DEMO_PLAN,
+  FORKLIFT_LICENCE,
   demoGeneration,
   needsWith,
   personId,
@@ -15,11 +17,17 @@ import {
   recalculatedFrom,
   wholeDays,
   withAbsence,
+  withBreakMoved,
   withContract,
   withExcluded,
   withLicenceExpiring,
   withLongerSlot,
+  withRequiredSkills,
   withRule,
+  withoutBreaks,
+  withoutEmployee,
+  withoutPause,
+  withoutRule,
 } from './demo-week-changes.fixture';
 import { generationPair } from './generation-pair';
 
@@ -37,8 +45,17 @@ const H30_REMOVED: Assignment[] = [
   { person: 'sarah', day: 5, slot: 'morning', position: 'orderPicker' },
 ];
 
+/** Les données qui diffèrent quand `after` est recalculé depuis `before`. */
+function compare(
+  before: ScheduleGenerationV1,
+  after: ScheduleGenerationV1,
+  catalog: PlanningCatalog = DEMO_CATALOG,
+) {
+  return inputChanges(generationPair(before, recalculatedFrom(after, before), catalog));
+}
+
 function changesTo(after: ScheduleGenerationV1, catalog: PlanningCatalog = DEMO_CATALOG) {
-  return inputChanges(generationPair(BEFORE, recalculatedFrom(after, BEFORE), catalog));
+  return compare(BEFORE, after, catalog);
 }
 
 /** `[titre, « sujet : changement »]`, la forme des scénarios. */
@@ -52,6 +69,16 @@ function absenceOfYanis(): ScheduleGenerationV1 {
     BEFORE,
   );
   return withAbsence(after, 'yanis', wholeDays(0), 420);
+}
+
+/** Yanis Morel absent sur cette période, valorisée d'après ce planning de référence. */
+function yanisAbsentFrom(
+  label: string,
+  reference: ScheduleGenerationV1,
+  period = wholeDays(0),
+): ScheduleGenerationV1 {
+  const generation = demoGeneration(label, DEMO_NEEDS, planWithout(YANIS_MONDAY));
+  return withAbsence(recalculatedFrom(generation, reference), 'yanis', period, 420);
 }
 
 describe('données modifiées entre deux calculs (US-095)', () => {
@@ -70,7 +97,7 @@ describe('données modifiées entre deux calculs (US-095)', () => {
     ]);
   });
 
-  it('BDD : un besoin réduit : « Cariste · samedi matin : 3 → 2 »', () => {
+  it('BDD : un besoin réduit : « Cariste · samedi 12 matin : 3 → 2 »', () => {
     const inputs = changesTo(
       demoGeneration(
         'besoin',
@@ -78,7 +105,7 @@ describe('données modifiées entre deux calculs (US-095)', () => {
       ),
     );
 
-    expect(lines(inputs.items)).toEqual([['Besoin modifié', 'Cariste · samedi matin : 3 → 2']]);
+    expect(lines(inputs.items)).toEqual([['Besoin modifié', 'Cariste · samedi 12 matin : 3 → 2']]);
   });
 
   it('BDD : une valeur plus stricte : « Repos quotidien : 11 h → 12 h »', () => {
@@ -168,6 +195,41 @@ describe('données modifiées entre deux calculs (US-095)', () => {
     ]);
   });
 
+  it('décrit une absence prolongée par ses périodes d’avant et d’après, sans se contredire', () => {
+    const earlier = demoGeneration('matin');
+    const before = yanisAbsentFrom('avant', earlier);
+    const after = yanisAbsentFrom('prolongée', earlier, wholeDays(0, 1));
+
+    expect(compare(before, after).items).toEqual([
+      {
+        nature: 'changed',
+        title: 'Absence modifiée',
+        subject: 'Yanis Morel, absent le lun. 7 (journée) → du lun. 7 au mar. 8',
+        change: '7 h retranchées de son minimum',
+        detail: 'd’après un planning de référence',
+      },
+    ]);
+  });
+
+  it('dit une absence revalorisée d’après un autre planning de référence, à minutes égales', () => {
+    const before = yanisAbsentFrom('avant', demoGeneration('matin'));
+    const fromBefore = yanisAbsentFrom('absence', before);
+    const fromAnother = yanisAbsentFrom('absence', demoGeneration('veille'));
+
+    expect(compare(before, fromBefore).items).toEqual([
+      {
+        nature: 'changed',
+        title: 'Absence revalorisée',
+        subject: 'Yanis Morel, absent le lun. 7 (journée)',
+        change: '7 h retranchées de son minimum',
+        detail: 'd’après un planning de référence → d’après le planning de 14 h 02',
+      },
+    ]);
+    expect(compare(before, fromAnother).items.map((item) => item.detail)).toEqual([
+      'd’après un planning de référence → d’après un autre planning de référence',
+    ]);
+  });
+
   it('montre un besoin ajouté ou supprimé, et accorde le décompte', () => {
     const sundayReceiver = { day: 6, slot: 'morning', position: 'receiver', required: 1 } as const;
     const tuesdayDrivers = { day: 1, slot: 'afternoon', position: 'forkliftDriver' } as const;
@@ -181,10 +243,33 @@ describe('données modifiées entre deux calculs (US-095)', () => {
     );
 
     expect(lines(inputs.items)).toEqual([
-      ['Besoin supprimé', 'Cariste · mardi après-midi : 1 → 0'],
-      ['Besoin ajouté', 'Réceptionnaire · dimanche matin : 0 → 1'],
+      ['Besoin supprimé', 'Cariste · mardi 8 après-midi : 1 → 0'],
+      ['Besoin ajouté', 'Réceptionnaire · dimanche 13 matin : 0 → 1'],
     ]);
     expect(inputs.summary).toBe('2 données diffèrent');
+  });
+
+  it('dit une habilitation exigée par le poste, ajoutée ou retirée', () => {
+    const removed = changesTo(withRequiredSkills(demoGeneration('après'), 'forkliftDriver', []));
+    const added = changesTo(
+      withRequiredSkills(demoGeneration('après'), 'receiver', [FORKLIFT_LICENCE]),
+    );
+
+    expect(removed.items).toEqual([
+      {
+        nature: 'removed',
+        title: 'Habilitation exigée retirée',
+        subject: 'Cariste, CACES R489 catégorie 3',
+        change: 'plus exigée par le poste',
+        detail: '',
+      },
+    ]);
+    expect(lines(added.items)).toEqual([
+      [
+        'Habilitation exigée ajoutée',
+        'Réceptionnaire, CACES R489 catégorie 3 : exigée par le poste',
+      ],
+    ]);
   });
 
   it('montre les horaires changés d’un créneau type, pour tous ses jours', () => {
@@ -198,6 +283,46 @@ describe('données modifiées entre deux calculs (US-095)', () => {
         change: '06 h–13 h 20 → 06 h–14 h 20',
         detail: 'pause de 20 min, 7 h → 8 h effectives',
       },
+    ]);
+  });
+
+  it('compare les pauses : déplacée, inconnue dans une ancienne génération, ou absente', () => {
+    const older = withoutBreaks(BEFORE);
+
+    const moved = changesTo(withBreakMoved(demoGeneration('après'), 'morning', 60));
+    const unknown = compare(older, demoGeneration('après'));
+    const unknownWithLongerSlot = compare(
+      older,
+      withLongerSlot(demoGeneration('après'), 'morning', 60),
+    );
+    const added = compare(withoutPause(BEFORE, 'morning'), demoGeneration('après'));
+
+    expect(moved.items).toEqual([
+      {
+        nature: 'changed',
+        title: 'Horaires modifiés',
+        subject: 'Matin',
+        change: 'pause 09 h–09 h 20 → pause 10 h–10 h 20',
+        detail: '',
+      },
+    ]);
+    expect(unknown.items).toEqual([]);
+    expect(unknownWithLongerSlot.items.map((item) => [item.change, item.detail])).toEqual([
+      [
+        '06 h–13 h 20 → 06 h–14 h 20',
+        'pause non enregistrée dans le calcul d’avant, 7 h → 8 h effectives',
+      ],
+    ]);
+    expect(added.items.map((item) => [item.change, item.detail])).toEqual([
+      ['sans pause → pause 09 h–09 h 20', '7 h 20 → 7 h effectives'],
+    ]);
+  });
+
+  it('nomme une règle retirée : « Heures prévues au contrat »', () => {
+    const inputs = changesTo(withoutRule(demoGeneration('après'), 'VOLUME_CONTRACTUEL'));
+
+    expect(lines(inputs.items)).toEqual([
+      ['Règle retirée', 'Heures prévues au contrat : plus vérifiée'],
     ]);
   });
 
@@ -220,5 +345,48 @@ describe('données modifiées entre deux calculs (US-095)', () => {
       ['Salarié écarté', 'Julien Faure : hors du calcul, durée d’absence à définir'],
     ]);
     expect(inputs.summary).toBe('3 données diffèrent');
+  });
+
+  it('compare le motif d’un salarié écarté des deux calculs, et celui qui arrive ou part écarté', () => {
+    const withoutJulien = DEMO_PLAN.filter((assignment) => assignment.person !== 'julien');
+    const withoutTheo = DEMO_PLAN.filter((assignment) => assignment.person !== 'theo');
+    const toDefine = withExcluded(
+      demoGeneration('avant', DEMO_NEEDS, withoutJulien),
+      'julien',
+      'ABSENCE_VALUATION_TO_DEFINE',
+    );
+    const noContract = withExcluded(
+      demoGeneration('après', DEMO_NEEDS, withoutJulien),
+      'julien',
+      'NO_CONTRACT_COVERING_WEEK',
+    );
+    const theoAway = withoutEmployee(demoGeneration('avant', DEMO_NEEDS, withoutTheo), 'theo');
+    const theoExcluded = withExcluded(
+      demoGeneration('après', DEMO_NEEDS, withoutTheo),
+      'theo',
+      'NO_CONTRACT_COVERING_WEEK',
+    );
+
+    const reason = compare(toDefine, noContract).items;
+    const arrives = compare(theoAway, theoExcluded).items;
+    const leaves = compare(theoExcluded, theoAway).items;
+
+    expect(lines(reason)).toEqual([
+      [
+        'Salarié toujours écarté',
+        'Julien Faure : durée d’absence à définir → aucun contrat ne couvre la semaine',
+      ],
+    ]);
+    expect(lines(arrives)).toEqual([
+      ['Salarié écarté', 'Théo Marchand : hors du calcul, aucun contrat ne couvre la semaine'],
+    ]);
+    expect(lines(leaves)).toEqual([
+      ['Salarié sorti', 'Théo Marchand : ne fait plus partie du site'],
+    ]);
+    expect([...reason, ...arrives, ...leaves].map((item) => item.nature)).toEqual([
+      'changed',
+      'added',
+      'removed',
+    ]);
   });
 });

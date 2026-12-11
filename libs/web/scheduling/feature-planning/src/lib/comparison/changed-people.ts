@@ -1,159 +1,31 @@
 import type { ScheduleGenerationV1 } from '@trame/shared/contracts/scheduling';
 import { contractRange } from '../absence-view';
-import {
-  durationLabel,
-  localDateOf,
-  localMinutesOfDay,
-  localTimeLabel,
-  previousDay,
-  shortDateLabel,
-  shortDayLabel,
-} from '../calendar';
+import { shortDateLabel } from '../calendar';
 import type { ChangedInput } from './changed-inputs';
 import type { GenerationPair, PairedGeneration } from './generation-pair';
 
 type ProblemEmployee = ScheduleGenerationV1['problem']['employees'][number];
-type Period = ProblemEmployee['unavailabilities'][number];
 type ExclusionReason = ScheduleGenerationV1['excludedEmployees'][number]['reason'];
+
+/**
+ * La place d'un salarié dans une génération : dans le calcul, écarté avec son motif, ou absent
+ * des salariés du site cette semaine-là.
+ */
+type Membership =
+  { state: 'calculated' } | { state: 'excluded'; reason: ExclusionReason } | { state: 'away' };
 
 const EXCLUSION_REASONS: Record<ExclusionReason, string> = {
   NO_CONTRACT_COVERING_WEEK: 'aucun contrat ne couvre la semaine',
   ABSENCE_VALUATION_TO_DEFINE: 'durée d’absence à définir',
 };
 
-const ABSENCE_TITLES = {
-  added: 'Absence ajoutée',
-  removed: 'Absence retirée',
-  changed: 'Absence modifiée',
-} as const;
-
-/** Sous deux heures, « retranchée » reste au singulier : `1 h 30 retranchée`. */
-const PLURAL_FROM_MINUTES = 120;
-
 export function exclusionReasonLabel(reason: ExclusionReason): string {
   return EXCLUSION_REASONS[reason];
-}
-
-/**
- * Les absences ajoutées, retirées ou revalorisées, une ligne par salarié présent des deux côtés :
- * la période, et les minutes retranchées de son minimum avec leur méthode (US-033).
- */
-export function absenceInputs(pair: GenerationPair): ChangedInput[] {
-  const before = employeesOf(pair.before);
-  const items: ChangedInput[] = [];
-  for (const employee of pair.after.generation.problem.employees) {
-    const previous = before.get(employee.id);
-    if (previous === undefined) continue;
-    const item = absenceInput(pair, previous, employee);
-    if (item !== undefined) items.push(item);
-  }
-  return items;
 }
 
 /** Contrats, habilitations, puis salariés entrés, sortis ou écartés du calcul. */
 export function peopleInputs(pair: GenerationPair): ChangedInput[] {
   return [...contractInputs(pair), ...qualificationInputs(pair), ...membershipInputs(pair)];
-}
-
-function absenceInput(
-  pair: GenerationPair,
-  previous: ProblemEmployee,
-  employee: ProblemEmployee,
-): ChangedInput | undefined {
-  const added = employee.unavailabilities.filter((period) => !holds(previous, period));
-  const removed = previous.unavailabilities.filter((period) => !holds(employee, period));
-  const minutesBefore = valuedMinutes(pair.before, employee.id);
-  const minutesAfter = valuedMinutes(pair.after, employee.id);
-  if (added.length === 0 && removed.length === 0 && minutesBefore === minutesAfter)
-    return undefined;
-  const nature = absenceNature(added, removed);
-  const zone = pair.after.facts.timeZone;
-  const subject = [pair.nameOf(employee.id)];
-  if (added.length > 0) subject.push(`absent ${periodsLabel(added, zone)}`);
-  if (removed.length > 0) subject.push(`plus absent ${periodsLabel(removed, zone)}`);
-  return {
-    nature,
-    title: ABSENCE_TITLES[nature],
-    subject: subject.join(', '),
-    change: valuedMinutesChange(minutesBefore, minutesAfter),
-    detail: valuationDetail(pair, employee.id),
-  };
-}
-
-function absenceNature(
-  added: readonly Period[],
-  removed: readonly Period[],
-): ChangedInput['nature'] {
-  if (removed.length === 0 && added.length > 0) return 'added';
-  if (added.length === 0 && removed.length > 0) return 'removed';
-  return 'changed';
-}
-
-/** Deux instants égaux s'écrivent parfois avec des décalages différents : on compare l'instant. */
-function holds(employee: ProblemEmployee, period: Period): boolean {
-  return employee.unavailabilities.some(
-    (candidate) =>
-      Date.parse(candidate.startsAt) === Date.parse(period.startsAt) &&
-      Date.parse(candidate.endsAt) === Date.parse(period.endsAt),
-  );
-}
-
-function periodsLabel(periods: readonly Period[], timeZone: string): string {
-  return periods.map((period) => periodLabel(period, timeZone)).join(' et ');
-}
-
-/**
- * `le lun. 7 (journée)`, `du mar. 8 au jeu. 10`, `le mer. 9, 08 h–12 h`. La fin est exclue : une
- * absence qui finit à minuit s'arrête la veille, même un jour de changement d'heure.
- */
-function periodLabel(period: Period, timeZone: string): string {
-  const startDate = localDateOf(period.startsAt, timeZone);
-  const endDate = localDateOf(period.endsAt, timeZone);
-  const wholeDays =
-    localMinutesOfDay(period.startsAt, timeZone) === 0 &&
-    localMinutesOfDay(period.endsAt, timeZone) === 0;
-  if (wholeDays) {
-    const lastDay = previousDay(endDate);
-    if (lastDay === startDate) return `le ${shortDayLabel(startDate)} (journée)`;
-    return `du ${shortDayLabel(startDate)} au ${shortDayLabel(lastDay)}`;
-  }
-  const from = localTimeLabel(period.startsAt, timeZone);
-  const until = localTimeLabel(period.endsAt, timeZone);
-  if (startDate === endDate) return `le ${shortDayLabel(startDate)}, ${from}–${until}`;
-  return `du ${shortDayLabel(startDate)}, ${from} au ${shortDayLabel(endDate)}, ${until}`;
-}
-
-function valuedMinutes(side: PairedGeneration, employeeId: string): number {
-  const valuation = side.generation.absenceValuations.find(
-    (candidate) => candidate.employeeId === employeeId,
-  );
-  return valuation?.absenceMinutes ?? 0;
-}
-
-/** `7 h retranchées de son minimum`, `7 h → 3 h 30 retranchées…`, ou plus rien. */
-function valuedMinutesChange(before: number, after: number): string {
-  if (after === 0) {
-    const was = before > 0 ? `, ${durationLabel(before)} avant` : '';
-    return `aucune heure retranchée de son minimum${was}`;
-  }
-  const removedWord = after < PLURAL_FROM_MINUTES ? 'retranchée' : 'retranchées';
-  const values = before === 0 || before === after ? '' : `${durationLabel(before)} → `;
-  return `${values}${durationLabel(after)} ${removedWord} de son minimum`;
-}
-
-/** La méthode de la valorisation d'après : le planning de référence, ou les parts égales. */
-function valuationDetail(pair: GenerationPair, employeeId: string): string {
-  const valuation = pair.after.generation.absenceValuations.find(
-    (candidate) => candidate.employeeId === employeeId,
-  );
-  if (valuation === undefined) return '';
-  if (valuation.method === 'EQUAL_SHARE_OF_ACTIVITY_DAYS') {
-    return 'parts égales sur ses jours d’activité';
-  }
-  const reference = pair.before.generation;
-  if (valuation.referenceGenerationId !== reference.id) return 'd’après un planning de référence';
-  const finishedAt = reference.finishedAt ?? reference.createdAt;
-  return `d’après le planning de ${localTimeLabel(finishedAt, pair.after.facts.timeZone)}`;
 }
 
 function contractInputs(pair: GenerationPair): ChangedInput[] {
@@ -242,41 +114,91 @@ function expiryLabel(expiresOn: string | null | undefined): string {
   return `jusqu’au ${shortDateLabel(expiresOn)}`;
 }
 
-/** Un salarié entré dans le calcul, ou qui en sort : écarté avec son motif, ou parti. */
+/**
+ * Un salarié qui entre dans le calcul, en sort, ou y reste écarté pour un autre motif. Un salarié
+ * écarté n'est pas dans le problème : on lit aussi les écartés, des deux côtés.
+ */
 function membershipInputs(pair: GenerationPair): ChangedInput[] {
-  const before = employeesOf(pair.before);
-  const after = employeesOf(pair.after);
   const items: ChangedInput[] = [];
-  for (const employeeId of after.keys()) {
-    if (before.has(employeeId)) continue;
-    const wasExcluded = exclusionOf(pair.before, employeeId) !== undefined;
-    const change = wasExcluded ? 'de nouveau dans le calcul' : 'entré dans le calcul';
-    const title = wasExcluded ? 'Salarié de retour' : 'Salarié entré';
-    items.push({ nature: 'added', title, subject: pair.nameOf(employeeId), change, detail: '' });
-  }
-  for (const employeeId of before.keys()) {
-    if (after.has(employeeId)) continue;
-    const reason = exclusionOf(pair.after, employeeId);
-    const subject = pair.nameOf(employeeId);
-    if (reason === undefined) {
-      items.push({
-        nature: 'removed',
-        title: 'Salarié sorti',
-        subject,
-        change: 'sorti du calcul',
-        detail: '',
-      });
-      continue;
-    }
-    const change = `hors du calcul, ${exclusionReasonLabel(reason)}`;
-    items.push({ nature: 'removed', title: 'Salarié écarté', subject, change, detail: '' });
+  for (const employeeId of employeeIdsOf(pair)) {
+    const was = membershipOf(pair.before, employeeId);
+    const is = membershipOf(pair.after, employeeId);
+    const item = membershipInput(pair.nameOf(employeeId), was, is);
+    if (item !== undefined) items.push(item);
   }
   return items;
 }
 
-function exclusionOf(side: PairedGeneration, employeeId: string): ExclusionReason | undefined {
-  return side.generation.excludedEmployees.find((excluded) => excluded.employeeId === employeeId)
-    ?.reason;
+/** Les salariés calculés, puis les écartés, d'après puis d'avant, chacun une fois. */
+function employeeIdsOf(pair: GenerationPair): Set<string> {
+  const sides = [pair.after.generation, pair.before.generation];
+  const ids = new Set<string>();
+  for (const generation of sides) {
+    for (const employee of generation.problem.employees) ids.add(employee.id);
+  }
+  for (const generation of sides) {
+    for (const excluded of generation.excludedEmployees) ids.add(excluded.employeeId);
+  }
+  return ids;
+}
+
+function membershipOf(side: PairedGeneration, employeeId: string): Membership {
+  const generation = side.generation;
+  if (generation.problem.employees.some((employee) => employee.id === employeeId)) {
+    return { state: 'calculated' };
+  }
+  const excluded = generation.excludedEmployees.find(
+    (candidate) => candidate.employeeId === employeeId,
+  );
+  if (excluded !== undefined) return { state: 'excluded', reason: excluded.reason };
+  return { state: 'away' };
+}
+
+function membershipInput(name: string, was: Membership, is: Membership): ChangedInput | undefined {
+  if (is.state === 'calculated') return enteredInput(name, was);
+  if (is.state === 'excluded') return excludedInput(name, was, is.reason);
+  return leftInput(name, was);
+}
+
+/** Dans le calcul d'après : entré, ou de retour après un écart. */
+function enteredInput(name: string, was: Membership): ChangedInput | undefined {
+  if (was.state === 'calculated') return undefined;
+  if (was.state === 'excluded') {
+    const change = 'de nouveau dans le calcul';
+    return { nature: 'added', title: 'Salarié de retour', subject: name, change, detail: '' };
+  }
+  const change = 'entré dans le calcul';
+  return { nature: 'added', title: 'Salarié entré', subject: name, change, detail: '' };
+}
+
+/** Écarté du calcul d'après : il en sort, il arrive sur le site déjà écarté, ou son motif change. */
+function excludedInput(
+  name: string,
+  was: Membership,
+  reason: ExclusionReason,
+): ChangedInput | undefined {
+  const reasonLabel = exclusionReasonLabel(reason);
+  if (was.state === 'excluded') {
+    if (was.reason === reason) return undefined;
+    const change = `${exclusionReasonLabel(was.reason)} → ${reasonLabel}`;
+    return {
+      nature: 'changed',
+      title: 'Salarié toujours écarté',
+      subject: name,
+      change,
+      detail: '',
+    };
+  }
+  const nature = was.state === 'calculated' ? 'removed' : 'added';
+  const change = `hors du calcul, ${reasonLabel}`;
+  return { nature, title: 'Salarié écarté', subject: name, change, detail: '' };
+}
+
+/** Plus parmi les salariés du site : sorti du calcul, ou déjà écarté avant. */
+function leftInput(name: string, was: Membership): ChangedInput | undefined {
+  if (was.state === 'away') return undefined;
+  const change = was.state === 'calculated' ? 'sorti du calcul' : 'ne fait plus partie du site';
+  return { nature: 'removed', title: 'Salarié sorti', subject: name, change, detail: '' };
 }
 
 function employeesOf(side: PairedGeneration): Map<string, ProblemEmployee> {

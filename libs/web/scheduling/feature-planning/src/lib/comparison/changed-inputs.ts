@@ -1,8 +1,9 @@
 import type { SchedulingRuleV1 } from '@trame/shared/contracts/scheduling';
 import { durationLabel } from '../calendar';
 import type { PlannedShift } from '../planning-facts';
-import { absenceInputs, peopleInputs } from './changed-people';
-import { slotLabelOf } from './coverage-changes';
+import { absenceInputs } from './changed-absences';
+import { peopleInputs } from './changed-people';
+import { slotHoursInputs } from './changed-slot-hours';
 import type { GenerationPair } from './generation-pair';
 
 /** Une donnée qui diffère entre les deux problèmes, telle que chaque calcul l'a reçue. */
@@ -11,7 +12,7 @@ export interface ChangedInput {
   nature: 'added' | 'removed' | 'changed';
   /** `Absence ajoutée`, `Besoin modifié`, `Règle modifiée`. */
   title: string;
-  /** `Yanis Morel, absent le lun. 7 (journée)`, `Cariste · samedi matin`, `Repos quotidien`. */
+  /** `Yanis Morel, absent le lun. 7 (journée)`, `Cariste · samedi 12 matin`, `Repos quotidien`. */
   subject: string;
   /** `7 h retranchées de son minimum`, `3 → 2`, `11 h → 12 h`. */
   change: string;
@@ -20,7 +21,10 @@ export interface ChangedInput {
 }
 
 export interface InputChanges {
-  /** Absences, besoins, horaires, règles, puis toute autre différence, jamais masquée. */
+  /**
+   * Absences, besoins et habilitations exigées, horaires, règles, puis toute autre différence,
+   * jamais masquée.
+   */
   items: ChangedInput[];
   /** `1 donnée diffère`, `2 données diffèrent`, `Mêmes données pour les deux calculs`. */
   summary: string;
@@ -42,7 +46,7 @@ const RULE_NAMES: Record<RuleId, string> = {
   REPOS_QUOTIDIEN_MIN: 'Repos quotidien',
   DUREE_QUOTIDIENNE_MAX: 'Durée quotidienne maximale',
   DUREE_HEBDOMADAIRE_MAX: 'Durée hebdomadaire maximale',
-  VOLUME_CONTRACTUEL: 'Volume contractuel',
+  VOLUME_CONTRACTUEL: 'Heures prévues au contrat',
   INDISPONIBILITE: 'Indisponibilités',
 };
 
@@ -52,11 +56,25 @@ const NEED_TITLES = {
   changed: 'Besoin modifié',
 } as const;
 
+type RequirementNature = 'added' | 'removed';
+
+const REQUIREMENT_TEXTS = {
+  added: { title: 'Habilitation exigée ajoutée', change: 'exigée par le poste' },
+  removed: { title: 'Habilitation exigée retirée', change: 'plus exigée par le poste' },
+} as const;
+
+/** Une habilitation qu'un poste exige d'un côté seulement. */
+interface RequirementChange {
+  skillId: string;
+  nature: RequirementNature;
+}
+
 /** Ce qui diffère entre les deux problèmes ; rien n'est relu dans les données actuelles du site. */
 export function inputChanges(pair: GenerationPair): InputChanges {
   const items = [
     ...absenceInputs(pair),
     ...needInputs(pair),
+    ...requirementInputs(pair),
     ...slotHoursInputs(pair),
     ...ruleChanges(pair).map(ruleInput),
     ...peopleInputs(pair),
@@ -95,12 +113,19 @@ function needInputs(pair: GenerationPair): ChangedInput[] {
     items.push({
       nature,
       title: NEED_TITLES[nature],
-      subject: `${named.positionName} · ${slotLabelOf(named).toLocaleLowerCase('fr')}`,
+      subject: `${named.positionName} · ${datedSlotLabel(named)}`,
       change: `${before} → ${after}`,
       detail: '',
     });
   }
   return items;
+}
+
+/** `samedi 12 matin` : la ligne se lit seule, sans le tableau de la semaine. */
+function datedSlotLabel(planned: PlannedShift): string {
+  const dayName = planned.day.name.toLocaleLowerCase('fr');
+  const slotName = planned.kind.label.toLocaleLowerCase('fr');
+  return `${dayName} ${planned.day.dayOfMonth} ${slotName}`;
 }
 
 function natureOf(before: number, after: number): ChangedInput['nature'] {
@@ -110,68 +135,50 @@ function natureOf(before: number, after: number): ChangedInput['nature'] {
 }
 
 /**
- * Les horaires d'un créneau type, comparés jour par jour : le créneau type les fixe pour tous
- * ses jours, une ligne suffit. Comparer le même jour évite de confondre un changement d'heure
- * avec une modification.
+ * Les habilitations qu'un poste exige, ajoutées ou retirées. Le poste les fixe pour tous ses
+ * créneaux (`organization-planning.reader`) : une ligne par poste et par habilitation suffit.
  */
-function slotHoursInputs(pair: GenerationPair): ChangedInput[] {
-  const items: ChangedInput[] = [];
-  const reported = new Set<string>();
+function requirementInputs(pair: GenerationPair): ChangedInput[] {
+  const items = new Map<string, ChangedInput>();
   for (const compared of pair.shifts) {
     const before = compared.before;
     const after = compared.after;
     if (before === undefined || after === undefined) continue;
-    const templateId = after.shift.shiftTemplateId;
-    if (reported.has(templateId) || sameSlotHours(before, after)) continue;
-    reported.add(templateId);
-    items.push({
-      nature: 'changed',
-      title: 'Horaires modifiés',
-      subject: after.kind.label,
-      change: `${before.hours} → ${after.hours}`,
-      detail: slotDetail(before, after),
-    });
+    for (const change of requirementChanges(before, after)) {
+      const key = `${after.shift.positionId}/${change.skillId}/${change.nature}`;
+      if (!items.has(key)) items.set(key, requirementInput(pair, after, change));
+    }
   }
-  return items;
+  return [...items.values()];
 }
 
-function sameSlotHours(before: PlannedShift, after: PlannedShift): boolean {
-  return (
-    before.hours === after.hours &&
-    before.shift.effectiveMinutes === after.shift.effectiveMinutes &&
-    pauseMinutes(before) === pauseMinutes(after)
-  );
+function requirementChanges(before: PlannedShift, after: PlannedShift): RequirementChange[] {
+  const required = new Set(after.shift.requiredSkillIds);
+  const previouslyRequired = new Set(before.shift.requiredSkillIds);
+  const changes: RequirementChange[] = [];
+  for (const skillId of required) {
+    if (!previouslyRequired.has(skillId)) changes.push({ skillId, nature: 'added' });
+  }
+  for (const skillId of previouslyRequired) {
+    if (!required.has(skillId)) changes.push({ skillId, nature: 'removed' });
+  }
+  return changes;
 }
 
-/** `pause de 20 min, 7 h → 8 h effectives`. */
-function slotDetail(before: PlannedShift, after: PlannedShift): string {
-  const parts: string[] = [];
-  const pauseBefore = pauseMinutes(before);
-  const pauseAfter = pauseMinutes(after);
-  if (pauseBefore > 0 && pauseBefore !== pauseAfter) {
-    parts.push(`pause de ${minutesLabel(pauseBefore)} → ${minutesLabel(pauseAfter)}`);
-  } else if (pauseAfter > 0) {
-    parts.push(`pause de ${minutesLabel(pauseAfter)}`);
-  }
-  const effectiveBefore = before.shift.effectiveMinutes;
-  const effectiveAfter = after.shift.effectiveMinutes;
-  if (effectiveBefore !== effectiveAfter) {
-    parts.push(`${durationLabel(effectiveBefore)} → ${durationLabel(effectiveAfter)} effectives`);
-  }
-  return parts.join(', ');
-}
-
-/** Une génération plus ancienne n'a pas gardé ses pauses : sans pause connue, 0. */
-function pauseMinutes(planned: PlannedShift): number {
-  let total = 0;
-  for (const pause of planned.shift.breaks ?? []) {
-    total += (Date.parse(pause.endsAt) - Date.parse(pause.startsAt)) / 60_000;
-  }
-  return total;
-}
-
-function minutesLabel(minutes: number): string {
-  return minutes < 60 ? `${minutes} min` : durationLabel(minutes);
+/** `Cariste, CACES R489 catégorie 3 : plus exigée par le poste`. */
+function requirementInput(
+  pair: GenerationPair,
+  after: PlannedShift,
+  requirement: RequirementChange,
+): ChangedInput {
+  const texts = REQUIREMENT_TEXTS[requirement.nature];
+  return {
+    nature: requirement.nature,
+    title: texts.title,
+    subject: `${after.positionName}, ${pair.after.facts.skillNameOf(requirement.skillId)}`,
+    change: texts.change,
+    detail: '',
+  };
 }
 
 function ruleInput(change: RuleChange): ChangedInput {

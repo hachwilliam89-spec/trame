@@ -66,7 +66,7 @@ export function positionCoverage(compared: ComparedShift): PositionCoverage {
   const named = compared.named;
   const before = countOf(compared.before);
   const after = countOf(compared.after);
-  const slotLabel = slotLabelOf(named);
+  const slotLabel = `${named.day.name} ${named.kind.label.toLocaleLowerCase('fr')}`;
   return {
     key: compared.key,
     date: named.shift.date,
@@ -78,11 +78,6 @@ export function positionCoverage(compared: ComparedShift): PositionCoverage {
     after,
     label: `${named.positionName} · ${slotLabel.toLocaleLowerCase('fr')} : ${countsLabel(before, after)}`,
   };
-}
-
-/** `Lundi matin` : le jour et le créneau, sans la date. */
-export function slotLabelOf(planned: PlannedShift): string {
-  return `${planned.day.name} ${planned.kind.label.toLocaleLowerCase('fr')}`;
 }
 
 /** Les postes dont les personnes affectées ou les places requises changent. */
