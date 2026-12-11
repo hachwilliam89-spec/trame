@@ -52,6 +52,33 @@ export function weekDays(weekStartsOn: string): WeekDay[] {
   return days;
 }
 
+const SHORT_DAY = new Intl.DateTimeFormat('fr-FR', {
+  weekday: 'short',
+  day: 'numeric',
+  timeZone: 'UTC',
+});
+const SHORT_DATE = new Intl.DateTimeFormat('fr-FR', {
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+  timeZone: 'UTC',
+});
+
+/** Un jour civil, sans fuseau, comme une date ISO elle-même : `lun. 7`. */
+export function shortDayLabel(isoDate: string): string {
+  return SHORT_DAY.format(toUtcMidnight(isoDate));
+}
+
+/** Un jour civil et son mois, pour une date hors de la semaine : `mer. 9 déc.`. */
+export function shortDateLabel(isoDate: string): string {
+  return SHORT_DATE.format(toUtcMidnight(isoDate));
+}
+
+/** La veille d'un jour civil : `2026-12-09` pour `2026-12-10`. */
+export function previousDay(isoDate: string): string {
+  return isoDateOf(civilDateOf(toUtcMidnight(isoDate) - DAY_IN_MILLISECONDS));
+}
+
 /** Le lundi d'une autre semaine : `-1` pour la précédente, `1` pour la suivante. */
 export function shiftedWeek(weekStartsOn: string, weeks: number): string {
   const monday = toUtcMidnight(weekStartsOn) + weeks * DAYS_IN_WEEK * DAY_IN_MILLISECONDS;
