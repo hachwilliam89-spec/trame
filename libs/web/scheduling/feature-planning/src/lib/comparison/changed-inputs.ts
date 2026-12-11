@@ -128,7 +128,7 @@ function needInputs(pair: GenerationPair): ChangedInput[] {
 }
 
 /** `samedi 12 matin` : la ligne se lit seule, sans le tableau de la semaine. */
-function datedSlotLabel(planned: PlannedShift): string {
+export function datedSlotLabel(planned: PlannedShift): string {
   const dayName = planned.day.name.toLocaleLowerCase('fr');
   const slotName = planned.kind.label.toLocaleLowerCase('fr');
   return `${dayName} ${planned.day.dayOfMonth} ${slotName}`;

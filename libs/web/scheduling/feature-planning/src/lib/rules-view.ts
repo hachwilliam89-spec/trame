@@ -24,7 +24,8 @@ export function checkedRules(
   return views;
 }
 
-function ruleView(rule: SchedulingRuleV1): CheckedRuleView {
+/** Une règle en mots, avec la valeur du calcul et sa référence. */
+export function ruleView(rule: SchedulingRuleV1): CheckedRuleView {
   switch (rule.id) {
     case 'HABILITATION_REQUISE':
       return {
