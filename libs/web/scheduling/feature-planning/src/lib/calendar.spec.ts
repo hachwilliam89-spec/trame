@@ -5,7 +5,10 @@ import {
   isoWeekNumber,
   localDateOf,
   localTimeLabel,
+  previousDay,
   shiftedWeek,
+  shortDateLabel,
+  shortDayLabel,
   weekDays,
   weekRangeLabel,
 } from './calendar';
@@ -71,5 +74,12 @@ describe('calendrier du planning', () => {
     expect(compactTimeLabel('2026-11-23T06:00:00+01:00', 'Europe/Paris')).toBe('06');
     expect(compactTimeLabel('2026-11-23T13:20:00+01:00', 'Europe/Paris')).toBe('13:20');
     expect(compactTimeLabel('2026-11-23T12:20:00Z', 'Europe/Paris')).toBe('13:20');
+  });
+
+  it('nomme un jour civil sans fuseau : `lun. 7`, `mer. 9 déc.`, et trouve sa veille', () => {
+    expect(shortDayLabel('2026-12-07')).toBe('lun. 7');
+    expect(shortDateLabel('2026-12-09')).toBe('mer. 9 déc.');
+    expect(previousDay('2026-12-10')).toBe('2026-12-09');
+    expect(previousDay('2027-01-01')).toBe('2026-12-31');
   });
 });

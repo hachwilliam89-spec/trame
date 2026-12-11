@@ -33,18 +33,21 @@ const EFFECTIVE_MINUTES = 420;
 const FULL_TIME = { weeklyMinutesMin: 1680, weeklyMinutesMax: 2100, absenceMinutes: 0 };
 const PART_TIME = { weeklyMinutesMin: 840, weeklyMinutesMax: 1260, absenceMinutes: 0 };
 
+/** Deux créneaux de 7 h 20 d'amplitude, dont une pause de 20 min : 7 h effectives. */
 const TEMPLATES = {
   morning: {
     id: '0190f0a0-0000-7000-8000-000000000011',
     label: 'Matin',
     from: '06:00',
     to: '13:20',
+    pause: { from: '09:00', to: '09:20' },
   },
   afternoon: {
     id: '0190f0a0-0000-7000-8000-000000000012',
     label: 'Après-midi',
     from: '13:30',
     to: '20:50',
+    pause: { from: '17:00', to: '17:20' },
   },
 } as const;
 
@@ -53,6 +56,21 @@ const POSITIONS = {
   orderPicker: { id: '0190f0a0-0000-7000-8000-000000000022', name: 'Préparateur de commandes' },
   receiver: { id: '0190f0a0-0000-7000-8000-000000000023', name: 'Réceptionnaire' },
 } as const;
+
+/** Le CACES R489 catégorie 3 des caristes ; celui d'Inès Fabre échoit le mercredi 9. */
+export const FORKLIFT_LICENCE = '0190f0a0-0000-7000-8000-000000000031';
+const INES_LICENCE_EXPIRES_ON = '2026-12-09';
+
+/** Les sept règles de démonstration et leurs valeurs (cadrage §6). */
+const RULES: ScheduleGenerationV1['problem']['rules'] = [
+  { id: 'HABILITATION_REQUISE' },
+  { id: 'UN_SEUL_SHIFT' },
+  { id: 'REPOS_QUOTIDIEN_MIN', minimumMinutes: 660 },
+  { id: 'DUREE_QUOTIDIENNE_MAX', maximumMinutes: 600 },
+  { id: 'DUREE_HEBDOMADAIRE_MAX', maximumMinutes: 2880 },
+  { id: 'VOLUME_CONTRACTUEL' },
+  { id: 'INDISPONIBILITE' },
+];
 
 const PEOPLE = {
   camille: { id: '0190f0a0-0000-7000-8000-000000000041', name: 'Camille Laurent', partTime: false },
@@ -143,6 +161,10 @@ export function personId(person: Person): string {
   return PEOPLE[person].id;
 }
 
+export function templateId(slot: Slot): string {
+  return TEMPLATES[slot].id;
+}
+
 export function positionId(position: Position): string {
   return POSITIONS[position].id;
 }
@@ -172,11 +194,11 @@ export function demoGeneration(
       shifts: needs.map((current) => shiftOf(current, shiftIds.get(cellOf(current)) ?? label)),
       employees: Object.values(PEOPLE).map((person) => ({
         id: person.id,
-        qualifications: [],
+        qualifications: qualificationsOf(person.id),
         unavailabilities: [],
-        contract: person.partTime ? PART_TIME : FULL_TIME,
+        contract: { ...(person.partTime ? PART_TIME : FULL_TIME) },
       })),
-      rules: [{ id: 'DUREE_HEBDOMADAIRE_MAX', maximumMinutes: 2880 }, { id: 'VOLUME_CONTRACTUEL' }],
+      rules: RULES,
       objective: { mode: 'STANDARD' },
     },
     parameters: { timeLimitSeconds: 30, workers: 8, seed: 0 },
@@ -186,7 +208,7 @@ export function demoGeneration(
     finishedAt: '2026-12-10T13:02:00.000Z',
     outcome: {
       result: { status: 'OPTIMAL', schedule: { assignments, shortfalls: [] } },
-      checkedRules: ['DUREE_HEBDOMADAIRE_MAX', 'VOLUME_CONTRACTUEL'],
+      checkedRules: RULES.map((rule) => rule.id),
       solveSeconds: 1.8,
     },
   };
@@ -195,7 +217,7 @@ export function demoGeneration(
 export const DEMO_CATALOG = {
   site: { id: SITE, name: 'Entrepôt de démonstration' },
   positions: Object.values(POSITIONS),
-  skills: [],
+  skills: [{ id: FORKLIFT_LICENCE, name: 'CACES R489 catégorie 3' }],
   shiftTemplates: Object.values(TEMPLATES),
   employees: Object.values(PEOPLE).map((person) => {
     const [firstName, ...lastName] = person.name.split(' ');
@@ -214,12 +236,25 @@ function shiftOf(current: Need, id: string): ScheduleGenerationV1['problem']['sh
     startsAt: `${date}T${template.from}:00+01:00`,
     endsAt: `${date}T${template.to}:00+01:00`,
     effectiveMinutes: EFFECTIVE_MINUTES,
-    requiredSkillIds: [],
+    requiredSkillIds: current.position === 'forkliftDriver' ? [FORKLIFT_LICENCE] : [],
     requiredCount: current.required,
+    breaks: [
+      {
+        startsAt: `${date}T${template.pause.from}:00+01:00`,
+        endsAt: `${date}T${template.pause.to}:00+01:00`,
+      },
+    ],
   };
 }
 
-function dateOf(day: number): string {
+function qualificationsOf(employeeId: string) {
+  const drivers: string[] = [PEOPLE.camille.id, PEOPLE.yanis.id, PEOPLE.ines.id];
+  if (!drivers.includes(employeeId)) return [];
+  const expiresOn = employeeId === PEOPLE.ines.id ? INES_LICENCE_EXPIRES_ON : null;
+  return [{ skillId: FORKLIFT_LICENCE, expiresOn }];
+}
+
+export function dateOf(day: number): string {
   return `2026-12-${String(FIRST_DAY_OF_MONTH + day).padStart(2, '0')}`;
 }
 

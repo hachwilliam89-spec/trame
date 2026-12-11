@@ -227,6 +227,8 @@ describe('horaires d’une affectation qui change (US-095)', () => {
         employees: [],
         rules: [],
       },
+      excludedEmployees: [],
+      absenceValuations: [],
       outcome: {
         result: { status: 'OPTIMAL', schedule: { assignments, shortfalls: [] } },
         checkedRules: [],

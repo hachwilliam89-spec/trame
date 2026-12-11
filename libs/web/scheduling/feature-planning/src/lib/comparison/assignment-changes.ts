@@ -1,4 +1,10 @@
 import type { PlannedShift } from '../planning-facts';
+import {
+  factIndex,
+  gainedAssignmentFacts,
+  lostAssignmentFacts,
+  type FactIndex,
+} from './change-facts';
 import { positionCoverage, type PositionCoverage } from './coverage-changes';
 import type { ComparedShift, GenerationPair } from './generation-pair';
 
@@ -15,6 +21,8 @@ export interface ComparedAssignment {
   positionName: string;
   /** La couverture de ce poste sur ce créneau, avant → après. */
   coverage: PositionCoverage;
+  /** `Absent ce jour`, `Besoin passé de 3 à 2` : la liste fermée des faits de #124. */
+  facts: string[];
 }
 
 /** Le même salarié perd une affectation et en gagne une autre. */
@@ -51,6 +59,12 @@ interface EmployeeTally {
   firstChange: number;
 }
 
+/** Les comptes en cours, et l'index des faits construit une fois. */
+interface Tallying {
+  tallies: Map<string, EmployeeTally>;
+  facts: FactIndex;
+}
+
 interface RankedChanges {
   changes: EmployeeAssignmentChanges;
   firstChange: number;
@@ -61,13 +75,13 @@ interface RankedChanges {
  * même des deux côtés quand le salarié tient le même poste, le même jour, sur le même créneau.
  */
 export function assignmentChanges(pair: GenerationPair): AssignmentChanges {
-  const tallies = new Map<string, EmployeeTally>();
+  const tallying: Tallying = { tallies: new Map(), facts: factIndex(pair) };
   pair.shifts.forEach((compared, rank) => {
-    recordShift(tallies, compared, rank);
+    recordShift(tallying, compared, rank);
   });
   const ranked: RankedChanges[] = [];
   let unchangedCount = 0;
-  for (const [employeeId, tally] of tallies) {
+  for (const [employeeId, tally] of tallying.tallies) {
     unchangedCount += tally.unchanged;
     if (tally.lost.length === 0 && tally.gained.length === 0) continue;
     const changes = employeeChanges(employeeId, pair.nameOf(employeeId), tally);
@@ -83,37 +97,34 @@ export function assignmentChanges(pair: GenerationPair): AssignmentChanges {
   };
 }
 
-function recordShift(
-  tallies: Map<string, EmployeeTally>,
-  compared: ComparedShift,
-  rank: number,
-): void {
-  if (compared.before !== undefined) recordLost(tallies, compared, compared.before, rank);
-  if (compared.after !== undefined) recordGained(tallies, compared, compared.after, rank);
+function recordShift(tallying: Tallying, compared: ComparedShift, rank: number): void {
+  if (compared.before !== undefined) recordLost(tallying, compared, compared.before, rank);
+  if (compared.after !== undefined) recordGained(tallying, compared, compared.after, rank);
 }
 
 /** Chaque salarié d'avant garde son affectation, ou la perd. */
 function recordLost(
-  tallies: Map<string, EmployeeTally>,
+  tallying: Tallying,
   compared: ComparedShift,
   before: PlannedShift,
   rank: number,
 ): void {
   const afterIds = compared.after?.employeeIds ?? [];
   for (const employeeId of before.employeeIds) {
-    const tally = tallyOf(tallies, employeeId);
+    const tally = tallyOf(tallying.tallies, employeeId);
     if (afterIds.includes(employeeId)) {
       tally.unchanged += 1;
       continue;
     }
-    tally.lost.push(comparedAssignment(compared, before));
+    const facts = lostAssignmentFacts(tallying.facts, employeeId, compared);
+    tally.lost.push(comparedAssignment(compared, before, facts));
     tally.firstChange = Math.min(tally.firstChange, rank);
   }
 }
 
 /** Un salarié d'après qui n'y était pas gagne cette affectation. */
 function recordGained(
-  tallies: Map<string, EmployeeTally>,
+  tallying: Tallying,
   compared: ComparedShift,
   after: PlannedShift,
   rank: number,
@@ -121,8 +132,8 @@ function recordGained(
   const beforeIds = compared.before?.employeeIds ?? [];
   for (const employeeId of after.employeeIds) {
     if (beforeIds.includes(employeeId)) continue;
-    const tally = tallyOf(tallies, employeeId);
-    tally.gained.push(comparedAssignment(compared, after));
+    const tally = tallyOf(tallying.tallies, employeeId);
+    tally.gained.push(comparedAssignment(compared, after, gainedAssignmentFacts(compared)));
     tally.firstChange = Math.min(tally.firstChange, rank);
   }
 }
@@ -140,7 +151,11 @@ function tallyOf(tallies: Map<string, EmployeeTally>, employeeId: string): Emplo
   return created;
 }
 
-function comparedAssignment(compared: ComparedShift, planned: PlannedShift): ComparedAssignment {
+function comparedAssignment(
+  compared: ComparedShift,
+  planned: PlannedShift,
+  facts: string[],
+): ComparedAssignment {
   return {
     key: compared.key,
     date: planned.shift.date,
@@ -149,6 +164,7 @@ function comparedAssignment(compared: ComparedShift, planned: PlannedShift): Com
     hours: planned.hours,
     positionName: planned.positionName,
     coverage: positionCoverage(compared),
+    facts,
   };
 }
 
