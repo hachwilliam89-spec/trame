@@ -11,6 +11,7 @@ import {
   type Assignment,
 } from './demo-week.fixture';
 import {
+  cancelled,
   recalculatedFrom,
   wholeDays,
   withAbsence,
@@ -99,6 +100,37 @@ describe('faits rattachés aux changements (US-095)', () => {
 
     expect(unchangedAssignmentsFact(pair, assignmentChanges(pair))).toBe(
       'Aucune affectation ne change : le planning d’avant respecte déjà 12 h de repos, vérifié par le moteur',
+    );
+  });
+
+  it('ne prête rien au planning d’avant quand une autre donnée change avec la règle', () => {
+    // Le matin passe de 8 h à 7 h effectives quand le plafond quotidien descend à 7 h : les mêmes
+    // affectations restent possibles, mais le planning d'avant comptait des créneaux de 8 h.
+    const eightHourMornings = withLongerSlot(demoGeneration('avant'), 'morning', 60);
+    const after = withRule(demoGeneration('7 h'), {
+      id: 'DUREE_QUOTIDIENNE_MAX',
+      maximumMinutes: 420,
+    });
+    const pair = generationPair(
+      eightHourMornings,
+      recalculatedFrom(after, eightHourMornings),
+      DEMO_CATALOG,
+    );
+
+    expect(unchangedAssignmentsFact(pair, assignmentChanges(pair))).toBe(
+      'Aucune affectation ne change',
+    );
+  });
+
+  it('ne prête rien au planning d’avant quand le calcul d’après n’a rien prouvé', () => {
+    const pair = pairWith(
+      cancelled(
+        withRule(demoGeneration('repos'), { id: 'REPOS_QUOTIDIEN_MIN', minimumMinutes: 720 }),
+      ),
+    );
+
+    expect(unchangedAssignmentsFact(pair, assignmentChanges(pair))).toBe(
+      'Aucune affectation ne change',
     );
   });
 

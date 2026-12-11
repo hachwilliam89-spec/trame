@@ -33,18 +33,21 @@ const EFFECTIVE_MINUTES = 420;
 const FULL_TIME = { weeklyMinutesMin: 1680, weeklyMinutesMax: 2100, absenceMinutes: 0 };
 const PART_TIME = { weeklyMinutesMin: 840, weeklyMinutesMax: 1260, absenceMinutes: 0 };
 
+/** Deux créneaux de 7 h 20 d'amplitude, dont une pause de 20 min : 7 h effectives. */
 const TEMPLATES = {
   morning: {
     id: '0190f0a0-0000-7000-8000-000000000011',
     label: 'Matin',
     from: '06:00',
     to: '13:20',
+    pause: { from: '09:00', to: '09:20' },
   },
   afternoon: {
     id: '0190f0a0-0000-7000-8000-000000000012',
     label: 'Après-midi',
     from: '13:30',
     to: '20:50',
+    pause: { from: '17:00', to: '17:20' },
   },
 } as const;
 
@@ -235,6 +238,12 @@ function shiftOf(current: Need, id: string): ScheduleGenerationV1['problem']['sh
     effectiveMinutes: EFFECTIVE_MINUTES,
     requiredSkillIds: current.position === 'forkliftDriver' ? [FORKLIFT_LICENCE] : [],
     requiredCount: current.required,
+    breaks: [
+      {
+        startsAt: `${date}T${template.pause.from}:00+01:00`,
+        endsAt: `${date}T${template.pause.to}:00+01:00`,
+      },
+    ],
   };
 }
 

@@ -12,9 +12,9 @@ export interface HoursChange {
   name: string;
   /** `28 h → 21 h`. */
   hoursLabel: string;
-  /** `au minimum restant de son contrat`, `dans la plage de son contrat`. */
+  /** `au minimum restant de son contrat`, `dans la plage restante de son contrat`. */
   landmark: string;
-  /** `21 h, après 7 h d’absence`, `28–40 h`. */
+  /** `21 h, après 7 h d’absence`, `21–35 h, après 7 h d’absence (contrat 28–35 h)`. */
   boundLabel: string;
 }
 
@@ -57,8 +57,9 @@ export function plannedMinutesOf(facts: PlanningFacts): Map<string, number> {
 }
 
 /**
- * Le repère des heures d'après : une borne du contrat, le plafond hebdomadaire du calcul, ou
- * entre les deux. Le minimum est celui que le moteur a jugé, absences retranchées (US-033).
+ * Le repère des heures d'après : une borne du contrat, le plafond hebdomadaire du calcul, ou la
+ * plage entre les bornes. Le minimum est celui que le moteur a jugé, absences retranchées
+ * (US-033). Sans la règle des heures prévues au contrat, les heures peuvent sortir de la plage.
  */
 function landmarkOf(
   contract: Contract | undefined,
@@ -66,27 +67,46 @@ function landmarkOf(
   weeklyMaximum: number,
 ): Landmark {
   if (contract === undefined) return { landmark: 'hors du calcul', boundLabel: '' };
+  const minimum = remainingMinimumOf(contract);
+  const maximum = contract.weeklyMinutesMax;
+  if (minutes === minimum) return minimumLandmark('au minimum', contract);
+  if (minutes < minimum) return minimumLandmark('sous le minimum', contract);
+  if (minutes === maximum) return boundLandmark('au maximum de son contrat', maximum);
+  if (minutes > maximum) return boundLandmark('au-dessus du maximum de son contrat', maximum);
+  if (minutes === weeklyMaximum) return boundLandmark('au maximum hebdomadaire', minutes);
+  return rangeLandmark(contract);
+}
+
+function remainingMinimumOf(contract: Contract): number {
+  return Math.max(0, contract.weeklyMinutesMin - contract.absenceMinutes);
+}
+
+/** `au minimum de son contrat`, ou `au minimum restant…` quand une absence l'a abaissé. */
+function minimumLandmark(position: 'au minimum' | 'sous le minimum', contract: Contract): Landmark {
+  const minimum = durationLabel(remainingMinimumOf(contract));
   const absence = contract.absenceMinutes;
-  const remainingMinimum = Math.max(0, contract.weeklyMinutesMin - absence);
-  if (minutes === remainingMinimum) return minimumLandmark(remainingMinimum, absence);
-  if (minutes === contract.weeklyMinutesMax) {
-    return { landmark: 'au maximum de son contrat', boundLabel: durationLabel(minutes) };
-  }
-  if (minutes === weeklyMaximum) {
-    return { landmark: 'au maximum hebdomadaire', boundLabel: durationLabel(minutes) };
-  }
+  if (absence === 0) return { landmark: `${position} de son contrat`, boundLabel: minimum };
   return {
-    landmark: 'dans la plage de son contrat',
-    boundLabel: contractRange(contract.weeklyMinutesMin, contract.weeklyMinutesMax),
+    landmark: `${position} restant de son contrat`,
+    boundLabel: `${minimum}, après ${durationLabel(absence)} d’absence`,
   };
 }
 
-function minimumLandmark(remainingMinimum: number, absenceMinutes: number): Landmark {
-  if (absenceMinutes === 0) {
-    return { landmark: 'au minimum de son contrat', boundLabel: durationLabel(remainingMinimum) };
-  }
+function boundLandmark(landmark: string, minutes: number): Landmark {
+  return { landmark, boundLabel: durationLabel(minutes) };
+}
+
+/**
+ * Entre les bornes. Après une absence, la plage part du minimum restant ; celle du contrat reste
+ * nommée à part.
+ */
+function rangeLandmark(contract: Contract): Landmark {
+  const contractLabel = contractRange(contract.weeklyMinutesMin, contract.weeklyMinutesMax);
+  const absence = contract.absenceMinutes;
+  if (absence === 0) return { landmark: 'dans la plage de son contrat', boundLabel: contractLabel };
+  const remaining = contractRange(remainingMinimumOf(contract), contract.weeklyMinutesMax);
   return {
-    landmark: 'au minimum restant de son contrat',
-    boundLabel: `${durationLabel(remainingMinimum)}, après ${durationLabel(absenceMinutes)} d’absence`,
+    landmark: 'dans la plage restante de son contrat',
+    boundLabel: `${remaining}, après ${durationLabel(absence)} d’absence (contrat ${contractLabel})`,
   };
 }

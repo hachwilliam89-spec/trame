@@ -15,6 +15,7 @@ import {
   withAbsence,
   withContract,
   withRule,
+  withoutRule,
 } from './demo-week-changes.fixture';
 import { generationPair } from './generation-pair';
 import { hoursChanges } from './hours-changes';
@@ -107,6 +108,51 @@ describe('heures face au contrat (US-095)', () => {
         ['Léa Rousseau', '28 h → 35 h', 'au maximum hebdomadaire', '35 h'],
       ],
     );
+  });
+
+  it('situe les heures dans la plage restante après une absence, contrat nommé à part', () => {
+    const plan = planWithout(
+      { person: 'lucas', day: 0, slot: 'morning', position: 'receiver' },
+      { person: 'yanis', day: 0, slot: 'morning', position: 'forkliftDriver' },
+    );
+    const lucasAbsent = withAbsence(
+      demoGeneration('absences', DEMO_NEEDS, plan),
+      'lucas',
+      wholeDays(0),
+      420,
+    );
+    const bothAbsent = withAbsence(lucasAbsent, 'yanis', wholeDays(0, 1), 840);
+
+    expect(rows(bothAbsent)).toEqual([
+      [
+        'Lucas Girard',
+        '35 h → 28 h',
+        'dans la plage restante de son contrat',
+        '21–35 h, après 7 h d’absence (contrat 28–35 h)',
+      ],
+      [
+        'Yanis Morel',
+        '28 h → 21 h',
+        'dans la plage restante de son contrat',
+        '14–35 h, après 14 h d’absence (contrat 28–35 h)',
+      ],
+    ]);
+  });
+
+  it('situe des heures hors du contrat quand le volume contractuel n’est plus vérifié', () => {
+    const plan: Assignment[] = [
+      ...planWithout(
+        { person: 'theo', day: 3, slot: 'afternoon', position: 'orderPicker' },
+        { person: 'theo', day: 4, slot: 'afternoon', position: 'orderPicker' },
+      ),
+      { person: 'ines', day: 3, slot: 'afternoon', position: 'orderPicker' },
+    ];
+    const after = withoutRule(demoGeneration('libre', DEMO_NEEDS, plan), 'VOLUME_CONTRACTUEL');
+
+    expect(rows(after)).toEqual([
+      ['Inès Fabre', '21 h → 28 h', 'au-dessus du maximum de son contrat', '21 h'],
+      ['Théo Marchand', '21 h → 7 h', 'sous le minimum de son contrat', '14 h'],
+    ]);
   });
 
   it('ne montre que les salariés dont les heures changent', () => {

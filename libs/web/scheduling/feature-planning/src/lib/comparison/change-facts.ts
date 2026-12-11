@@ -1,7 +1,7 @@
 import type { ScheduleGenerationV1, SchedulingRuleV1 } from '@trame/shared/contracts/scheduling';
 import { durationLabel, shortDayLabel } from '../calendar';
 import type { AssignmentChanges } from './assignment-changes';
-import { ruleChanges, type RuleChange } from './changed-inputs';
+import { inputChanges, ruleChanges, type RuleChange } from './changed-inputs';
 import { exclusionReasonLabel } from './changed-people';
 import type { ComparedShift, GenerationPair } from './generation-pair';
 import { plannedMinutesOf } from './hours-changes';
@@ -65,8 +65,8 @@ export function gainedAssignmentFacts(compared: ComparedShift): string[] {
 }
 
 /**
- * « Aucune affectation ne change », et pourquoi quand une règle a changé : le moteur a vérifié
- * que le planning d'avant la respectait déjà.
+ * « Aucune affectation ne change », et pourquoi quand seules des règles ont changé : le moteur a
+ * alors vérifié le planning d'avant lui-même sous les nouvelles règles.
  */
 export function unchangedAssignmentsFact(
   pair: GenerationPair,
@@ -74,8 +74,22 @@ export function unchangedAssignmentsFact(
 ): string | undefined {
   if (changes.employees.length > 0) return undefined;
   const rules = ruleChanges(pair);
-  if (rules.length === 0) return 'Aucune affectation ne change';
+  if (!previousPlanningChecked(pair, rules)) return 'Aucune affectation ne change';
   return `Aucune affectation ne change : le planning d’avant respecte déjà ${respectedRules(rules)}, vérifié par le moteur`;
+}
+
+/**
+ * Le planning d'après ne recopie celui d'avant que si seules des règles diffèrent : une autre
+ * donnée, comme un créneau raccourci, change ce que les mêmes affectations représentent. Encore
+ * faut-il que le moteur l'ait prouvé, OPTIMAL ou FEASIBLE : un calcul arrêté ne prouve rien
+ * (ADR-0020).
+ */
+function previousPlanningChecked(pair: GenerationPair, rules: readonly RuleChange[]): boolean {
+  if (rules.length === 0) return false;
+  // `inputChanges` compte une ligne par règle changée : toute ligne de plus est une autre donnée.
+  if (inputChanges(pair).items.length > rules.length) return false;
+  const status = pair.after.generation.outcome?.result.status;
+  return status === 'OPTIMAL' || status === 'FEASIBLE';
 }
 
 function isFact(fact: string | undefined): fact is string {
