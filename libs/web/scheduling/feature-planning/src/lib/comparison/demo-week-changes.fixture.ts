@@ -237,6 +237,40 @@ export function cancelled(generation: ScheduleGenerationV1): ScheduleGenerationV
   return { ...generation, outcome: { ...outcome, result } };
 }
 
+/** Un planning trouvé sans preuve d'optimum : la limite de temps est atteinte (ADR-0020). */
+export function feasible(generation: ScheduleGenerationV1): ScheduleGenerationV1 {
+  const outcome = generation.outcome;
+  if (outcome === undefined || outcome.result.schedule === null) return generation;
+  const result = { status: 'FEASIBLE' as const, schedule: outcome.result.schedule };
+  return { ...generation, outcome: { ...outcome, result } };
+}
+
+/** Aucun planning : contradiction prouvée, ou délai atteint sans solution (ADR-0020). */
+export function withoutSchedule(
+  generation: ScheduleGenerationV1,
+  status: 'INFEASIBLE' | 'UNKNOWN',
+): ScheduleGenerationV1 {
+  const outcome = generation.outcome;
+  if (outcome === undefined) return generation;
+  return { ...generation, outcome: { ...outcome, result: { status, schedule: null } } };
+}
+
+/** Un calcul dont le moteur n'a pas rendu de résultat : en attente, en cours ou en échec. */
+export function unfinished(
+  generation: ScheduleGenerationV1,
+  status: 'QUEUED' | 'RUNNING' | 'FAILED',
+): ScheduleGenerationV1 {
+  const withoutOutcome: ScheduleGenerationV1 = { ...generation, status };
+  delete withoutOutcome.outcome;
+  if (status === 'FAILED') withoutOutcome.failure = 'PROCESSING_FAILED';
+  return withoutOutcome;
+}
+
+/** Le calcul a fini à cette heure de Paris, le jeudi 10 décembre : `calculatedAt(g, '14:25')`. */
+export function calculatedAt(generation: ScheduleGenerationV1, time: string): ScheduleGenerationV1 {
+  return { ...generation, finishedAt: new Date(`2026-12-10T${time}:00+01:00`).toISOString() };
+}
+
 function withEmployee(
   generation: ScheduleGenerationV1,
   person: Person,

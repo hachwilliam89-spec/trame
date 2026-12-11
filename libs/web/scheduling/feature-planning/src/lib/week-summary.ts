@@ -71,7 +71,8 @@ export function engineLabel(solveSeconds: number): string {
   return `Proposé par le moteur · ${solveDurationLabel(solveSeconds)}`;
 }
 
-function solveDurationLabel(solveSeconds: number): string {
+/** `1,8 s`, `moins de 0,1 s`, `1 min 5 s`. */
+export function solveDurationLabel(solveSeconds: number): string {
   if (solveSeconds < SHORTEST_SHOWN_SECONDS) return 'moins de 0,1 s';
   // Arrondir avant de décomposer : 59,96 s s'écrirait sinon « 60 s », et 119,9 s « 1 min 60 s ».
   const tenthsOfSecond = Math.round(solveSeconds * 10) / 10;
