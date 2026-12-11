@@ -1,3 +1,5 @@
+import type { ScheduleGenerationV1 } from '@trame/shared/contracts/scheduling';
+import type { PlanningCatalog } from '@trame/web/scheduling/data-access';
 import { assignmentChanges, type AssignmentChanges } from './assignment-changes';
 import {
   DEMO_CATALOG,
@@ -7,6 +9,7 @@ import {
   needsWith,
   personId,
   planWithout,
+  positionId,
   type Assignment,
   type Need,
 } from './demo-week.fixture';
@@ -176,6 +179,76 @@ describe('affectations : avant → après (US-095)', () => {
             }),
           }),
         ],
+      }),
+    ]);
+  });
+});
+
+describe('horaires d’une affectation qui change (US-095)', () => {
+  const NIGHT = '0190f0a0-0000-7000-8000-000000000013';
+  const nightCatalog = {
+    ...DEMO_CATALOG,
+    shiftTemplates: [{ id: NIGHT, label: 'Nuit' }],
+  } as unknown as PlanningCatalog;
+
+  function nightShift(id: string, date: string, startsAt: string, endsAt: string) {
+    return {
+      id,
+      date,
+      shiftTemplateId: NIGHT,
+      positionId: positionId('forkliftDriver'),
+      startsAt,
+      endsAt,
+      effectiveMinutes: 45,
+      requiredSkillIds: [],
+      requiredCount: 1,
+    };
+  }
+
+  // Le 29 mars 2026, Paris passe à l'heure d'été à 2 h : 02 h 45 n'existe pas ce jour-là, et le
+  // calcul a reçu un créneau qui commence à 3 h. Le lundi, première occurrence du créneau type,
+  // garde 02 h 45–03 h 30.
+  const SHIFTS = [
+    nightShift('lundi', '2026-03-23', '2026-03-23T01:45:00Z', '2026-03-23T02:30:00Z'),
+    nightShift('dimanche', '2026-03-29', '2026-03-29T01:00:00Z', '2026-03-29T01:30:00Z'),
+  ];
+
+  function marchGeneration(id: string, shiftIds: string[]): ScheduleGenerationV1 {
+    const assignments = shiftIds.map((shiftId) => ({ shiftId, employeeId: personId('camille') }));
+    return {
+      id,
+      siteId: '0190f0a0-0000-7000-8000-000000000001',
+      weekStartsOn: '2026-03-23',
+      status: 'SUCCEEDED',
+      problem: {
+        weekStartsOn: '2026-03-23',
+        timeZone: 'Europe/Paris',
+        shifts: SHIFTS,
+        employees: [],
+        rules: [],
+      },
+      outcome: {
+        result: { status: 'OPTIMAL', schedule: { assignments, shortfalls: [] } },
+        checkedRules: [],
+        solveSeconds: 0.4,
+      },
+    } as unknown as ScheduleGenerationV1;
+  }
+
+  it('montre les horaires de ce jour-là, même un jour de changement d’heure', () => {
+    const pair = generationPair(
+      marchGeneration('avant', ['lundi', 'dimanche']),
+      marchGeneration('après', ['lundi']),
+      nightCatalog,
+    );
+
+    const changes = assignmentChanges(pair);
+
+    expect(changes.employees[0]?.removed).toEqual([
+      expect.objectContaining({
+        dayLabel: 'Dimanche 29',
+        shiftLabel: 'Nuit',
+        hours: '03 h–03 h 30',
       }),
     ]);
   });

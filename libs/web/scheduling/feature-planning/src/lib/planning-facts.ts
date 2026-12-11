@@ -29,6 +29,11 @@ export interface PlannedShift {
   shift: ProblemShift;
   day: WeekDay;
   kind: ShiftKind;
+  /**
+   * `06 h–13 h 20` : les horaires de ce shift, ce jour-là, à l'heure locale du site. Un changement
+   * d'heure peut les écarter de ceux du créneau type, lus sur sa première occurrence.
+   */
+  hours: string;
   positionName: string;
   employeeIds: string[];
 }
@@ -121,7 +126,7 @@ function shiftKindsOf(problem: SchedulingProblemV1, catalog: PlanningCatalog): S
       shiftTemplateId: shift.shiftTemplateId,
       label,
       code: initialsOf(label),
-      hours: `${localTimeLabel(shift.startsAt, zone)}–${localTimeLabel(shift.endsAt, zone)}`,
+      hours: hoursOf(shift, zone),
       compactHours: `${compactTimeLabel(shift.startsAt, zone)}–${compactTimeLabel(shift.endsAt, zone)}`,
       tone: Math.min(index + 1, MAX_TONE),
     };
@@ -148,11 +153,16 @@ function plannedShifts(
       shift,
       day,
       kind,
+      hours: hoursOf(shift, generation.problem.timeZone),
       positionName: positionNames.get(shift.positionId) ?? 'Poste',
       employeeIds: employeesByShift.get(shift.id) ?? [],
     });
   }
   return planned.sort((left, right) => compareShifts(left, right, shiftKinds, positionOrder));
+}
+
+function hoursOf(shift: ProblemShift, timeZone: string): string {
+  return `${localTimeLabel(shift.startsAt, timeZone)}–${localTimeLabel(shift.endsAt, timeZone)}`;
 }
 
 function assigneesByShift(generation: ScheduleGenerationV1): Map<string, string[]> {

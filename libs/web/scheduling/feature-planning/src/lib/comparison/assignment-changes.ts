@@ -10,7 +10,7 @@ export interface ComparedAssignment {
   /** `Lundi 7`. */
   dayLabel: string;
   shiftLabel: string;
-  /** `06 h–13 h 20`, à l'heure du site. */
+  /** `06 h–13 h 20`, à l'heure du site, ce jour-là : un changement d'heure les décale. */
   hours: string;
   positionName: string;
   /** La couverture de ce poste sur ce créneau, avant → après. */
@@ -146,7 +146,7 @@ function comparedAssignment(compared: ComparedShift, planned: PlannedShift): Com
     date: planned.shift.date,
     dayLabel: `${planned.day.name} ${planned.day.dayOfMonth}`,
     shiftLabel: planned.kind.label,
-    hours: planned.kind.hours,
+    hours: planned.hours,
     positionName: planned.positionName,
     coverage: positionCoverage(compared),
   };
