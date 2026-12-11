@@ -10,25 +10,37 @@ const MINUTE_IN_MILLISECONDS = 60_000;
 
 /**
  * Les horaires d'un créneau type, comparés jour par jour : le créneau type les fixe pour tous
- * ses jours, une ligne suffit. Comparer le même jour évite de confondre un changement d'heure
- * avec une modification. Les horaires comprennent la pause et le temps effectif.
+ * ses postes et tous ses jours, une ligne suffit. Comparer le même jour évite de confondre un
+ * changement d'heure avec une modification ; le poste des cases n'y change rien. Les horaires
+ * comprennent la pause et le temps effectif.
  */
 export function slotHoursInputs(pair: GenerationPair): ChangedInput[] {
   const timeZone = pair.after.facts.timeZone;
+  const before = new Map<string, PlannedShift>();
+  const after = new Map<string, PlannedShift>();
+  for (const compared of pair.shifts) {
+    addSlotDay(before, compared.before);
+    addSlotDay(after, compared.after);
+  }
   const items: ChangedInput[] = [];
   const reported = new Set<string>();
-  for (const compared of pair.shifts) {
-    const before = compared.before;
-    const after = compared.after;
-    if (before === undefined || after === undefined) continue;
-    const templateId = after.shift.shiftTemplateId;
-    if (reported.has(templateId)) continue;
-    const item = slotHoursInput(before, after, timeZone);
+  for (const [slotDay, current] of after) {
+    const previous = before.get(slotDay);
+    const templateId = current.shift.shiftTemplateId;
+    if (previous === undefined || reported.has(templateId)) continue;
+    const item = slotHoursInput(previous, current, timeZone);
     if (item === undefined) continue;
     reported.add(templateId);
     items.push(item);
   }
   return items;
+}
+
+/** Une case par jour et créneau type suffit : ses postes en partagent les horaires. */
+function addSlotDay(slotDays: Map<string, PlannedShift>, planned: PlannedShift | undefined): void {
+  if (planned === undefined) return;
+  const slotDay = `${planned.shift.date}/${planned.shift.shiftTemplateId}`;
+  if (!slotDays.has(slotDay)) slotDays.set(slotDay, planned);
 }
 
 /**

@@ -69,6 +69,12 @@ interface RequirementChange {
   nature: RequirementNature;
 }
 
+/** Un poste dans un instantané : son nom, et les habilitations qu'il exige. */
+interface PositionRequirements {
+  positionName: string;
+  skillIds: Set<string>;
+}
+
 /** Ce qui diffère entre les deux problèmes ; rien n'est relu dans les données actuelles du site. */
 export function inputChanges(pair: GenerationPair): InputChanges {
   const items = [
@@ -135,26 +141,47 @@ function natureOf(before: number, after: number): ChangedInput['nature'] {
 }
 
 /**
- * Les habilitations qu'un poste exige, ajoutées ou retirées. Le poste les fixe pour tous ses
- * créneaux (`organization-planning.reader`) : une ligne par poste et par habilitation suffit.
+ * Les habilitations qu'un poste exige, ajoutées ou retirées, dès qu'il figure dans les deux
+ * instantanés, même à d'autres jours. Le poste les fixe pour tous ses créneaux
+ * (`organization-planning.reader`) : une ligne par poste et par habilitation suffit.
  */
 function requirementInputs(pair: GenerationPair): ChangedInput[] {
-  const items = new Map<string, ChangedInput>();
+  const before = new Map<string, PositionRequirements>();
+  const after = new Map<string, PositionRequirements>();
   for (const compared of pair.shifts) {
-    const before = compared.before;
-    const after = compared.after;
-    if (before === undefined || after === undefined) continue;
-    for (const change of requirementChanges(before, after)) {
-      const key = `${after.shift.positionId}/${change.skillId}/${change.nature}`;
-      if (!items.has(key)) items.set(key, requirementInput(pair, after, change));
+    addRequirements(before, compared.before);
+    addRequirements(after, compared.after);
+  }
+  const items: ChangedInput[] = [];
+  for (const [positionId, current] of after) {
+    const previous = before.get(positionId);
+    if (previous === undefined) continue;
+    for (const change of requirementChanges(previous.skillIds, current.skillIds)) {
+      items.push(requirementInput(pair, current.positionName, change));
     }
   }
-  return [...items.values()];
+  return items;
 }
 
-function requirementChanges(before: PlannedShift, after: PlannedShift): RequirementChange[] {
-  const required = new Set(after.shift.requiredSkillIds);
-  const previouslyRequired = new Set(before.shift.requiredSkillIds);
+/** Les exigences de toutes les cases du poste, quels que soient leurs jours. */
+function addRequirements(
+  positions: Map<string, PositionRequirements>,
+  planned: PlannedShift | undefined,
+): void {
+  if (planned === undefined) return;
+  const positionId = planned.shift.positionId;
+  const requirements = positions.get(positionId) ?? {
+    positionName: planned.positionName,
+    skillIds: new Set<string>(),
+  };
+  for (const skillId of planned.shift.requiredSkillIds) requirements.skillIds.add(skillId);
+  positions.set(positionId, requirements);
+}
+
+function requirementChanges(
+  previouslyRequired: ReadonlySet<string>,
+  required: ReadonlySet<string>,
+): RequirementChange[] {
   const changes: RequirementChange[] = [];
   for (const skillId of required) {
     if (!previouslyRequired.has(skillId)) changes.push({ skillId, nature: 'added' });
@@ -168,14 +195,14 @@ function requirementChanges(before: PlannedShift, after: PlannedShift): Requirem
 /** `Cariste, CACES R489 catégorie 3 : plus exigée par le poste`. */
 function requirementInput(
   pair: GenerationPair,
-  after: PlannedShift,
+  positionName: string,
   requirement: RequirementChange,
 ): ChangedInput {
   const texts = REQUIREMENT_TEXTS[requirement.nature];
   return {
     nature: requirement.nature,
     title: texts.title,
-    subject: `${after.positionName}, ${pair.after.facts.skillNameOf(requirement.skillId)}`,
+    subject: `${positionName}, ${pair.after.facts.skillNameOf(requirement.skillId)}`,
     change: texts.change,
     detail: '',
   };

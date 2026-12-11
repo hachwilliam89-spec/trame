@@ -272,6 +272,29 @@ describe('données modifiées entre deux calculs (US-095)', () => {
     ]);
   });
 
+  it('compare l’exigence d’un poste présent des deux côtés, même à d’autres jours', () => {
+    const before = demoGeneration(
+      'avant',
+      [{ day: 0, slot: 'morning', position: 'forkliftDriver', required: 1 }],
+      [],
+    );
+    const after = withRequiredSkills(
+      demoGeneration(
+        'après',
+        [{ day: 1, slot: 'morning', position: 'forkliftDriver', required: 1 }],
+        [],
+      ),
+      'forkliftDriver',
+      [],
+    );
+
+    expect(lines(compare(before, after).items)).toEqual([
+      ['Besoin supprimé', 'Cariste · lundi 7 matin : 1 → 0'],
+      ['Besoin ajouté', 'Cariste · mardi 8 matin : 0 → 1'],
+      ['Habilitation exigée retirée', 'Cariste, CACES R489 catégorie 3 : plus exigée par le poste'],
+    ]);
+  });
+
   it('montre les horaires changés d’un créneau type, pour tous ses jours', () => {
     const inputs = changesTo(withLongerSlot(demoGeneration('après'), 'morning', 60));
 
@@ -315,6 +338,22 @@ describe('données modifiées entre deux calculs (US-095)', () => {
     ]);
     expect(added.items.map((item) => [item.change, item.detail])).toEqual([
       ['sans pause → pause 09 h–09 h 20', '7 h 20 → 7 h effectives'],
+    ]);
+  });
+
+  it('compare les horaires d’un même jour et d’un même créneau type, quel que soit le poste', () => {
+    const mondayMorning = { day: 0, slot: 'morning', required: 1 } as const;
+    const before = demoGeneration('avant', [{ ...mondayMorning, position: 'forkliftDriver' }], []);
+    const after = withLongerSlot(
+      demoGeneration('après', [{ ...mondayMorning, position: 'orderPicker' }], []),
+      'morning',
+      60,
+    );
+
+    expect(lines(compare(before, after).items)).toEqual([
+      ['Besoin supprimé', 'Cariste · lundi 7 matin : 1 → 0'],
+      ['Besoin ajouté', 'Préparateur de commandes · lundi 7 matin : 0 → 1'],
+      ['Horaires modifiés', 'Matin : 06 h–13 h 20 → 06 h–14 h 20'],
     ]);
   });
 
