@@ -54,6 +54,21 @@ const POSITIONS = {
   receiver: { id: '0190f0a0-0000-7000-8000-000000000023', name: 'Réceptionnaire' },
 } as const;
 
+/** Le CACES R489 catégorie 3 des caristes ; celui d'Inès Fabre échoit le mercredi 9. */
+export const FORKLIFT_LICENCE = '0190f0a0-0000-7000-8000-000000000031';
+const INES_LICENCE_EXPIRES_ON = '2026-12-09';
+
+/** Les sept règles de démonstration et leurs valeurs (cadrage §6). */
+const RULES: ScheduleGenerationV1['problem']['rules'] = [
+  { id: 'HABILITATION_REQUISE' },
+  { id: 'UN_SEUL_SHIFT' },
+  { id: 'REPOS_QUOTIDIEN_MIN', minimumMinutes: 660 },
+  { id: 'DUREE_QUOTIDIENNE_MAX', maximumMinutes: 600 },
+  { id: 'DUREE_HEBDOMADAIRE_MAX', maximumMinutes: 2880 },
+  { id: 'VOLUME_CONTRACTUEL' },
+  { id: 'INDISPONIBILITE' },
+];
+
 const PEOPLE = {
   camille: { id: '0190f0a0-0000-7000-8000-000000000041', name: 'Camille Laurent', partTime: false },
   yanis: { id: '0190f0a0-0000-7000-8000-000000000042', name: 'Yanis Morel', partTime: false },
@@ -143,6 +158,10 @@ export function personId(person: Person): string {
   return PEOPLE[person].id;
 }
 
+export function templateId(slot: Slot): string {
+  return TEMPLATES[slot].id;
+}
+
 export function positionId(position: Position): string {
   return POSITIONS[position].id;
 }
@@ -172,11 +191,11 @@ export function demoGeneration(
       shifts: needs.map((current) => shiftOf(current, shiftIds.get(cellOf(current)) ?? label)),
       employees: Object.values(PEOPLE).map((person) => ({
         id: person.id,
-        qualifications: [],
+        qualifications: qualificationsOf(person.id),
         unavailabilities: [],
-        contract: person.partTime ? PART_TIME : FULL_TIME,
+        contract: { ...(person.partTime ? PART_TIME : FULL_TIME) },
       })),
-      rules: [{ id: 'DUREE_HEBDOMADAIRE_MAX', maximumMinutes: 2880 }, { id: 'VOLUME_CONTRACTUEL' }],
+      rules: RULES,
       objective: { mode: 'STANDARD' },
     },
     parameters: { timeLimitSeconds: 30, workers: 8, seed: 0 },
@@ -186,7 +205,7 @@ export function demoGeneration(
     finishedAt: '2026-12-10T13:02:00.000Z',
     outcome: {
       result: { status: 'OPTIMAL', schedule: { assignments, shortfalls: [] } },
-      checkedRules: ['DUREE_HEBDOMADAIRE_MAX', 'VOLUME_CONTRACTUEL'],
+      checkedRules: RULES.map((rule) => rule.id),
       solveSeconds: 1.8,
     },
   };
@@ -195,7 +214,7 @@ export function demoGeneration(
 export const DEMO_CATALOG = {
   site: { id: SITE, name: 'Entrepôt de démonstration' },
   positions: Object.values(POSITIONS),
-  skills: [],
+  skills: [{ id: FORKLIFT_LICENCE, name: 'CACES R489 catégorie 3' }],
   shiftTemplates: Object.values(TEMPLATES),
   employees: Object.values(PEOPLE).map((person) => {
     const [firstName, ...lastName] = person.name.split(' ');
@@ -214,12 +233,19 @@ function shiftOf(current: Need, id: string): ScheduleGenerationV1['problem']['sh
     startsAt: `${date}T${template.from}:00+01:00`,
     endsAt: `${date}T${template.to}:00+01:00`,
     effectiveMinutes: EFFECTIVE_MINUTES,
-    requiredSkillIds: [],
+    requiredSkillIds: current.position === 'forkliftDriver' ? [FORKLIFT_LICENCE] : [],
     requiredCount: current.required,
   };
 }
 
-function dateOf(day: number): string {
+function qualificationsOf(employeeId: string) {
+  const drivers: string[] = [PEOPLE.camille.id, PEOPLE.yanis.id, PEOPLE.ines.id];
+  if (!drivers.includes(employeeId)) return [];
+  const expiresOn = employeeId === PEOPLE.ines.id ? INES_LICENCE_EXPIRES_ON : null;
+  return [{ skillId: FORKLIFT_LICENCE, expiresOn }];
+}
+
+export function dateOf(day: number): string {
   return `2026-12-${String(FIRST_DAY_OF_MONTH + day).padStart(2, '0')}`;
 }
 

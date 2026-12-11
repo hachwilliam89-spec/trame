@@ -82,7 +82,7 @@ function absenceSummary(contract: SnapshotContract, absenceMinutes: number): str
 }
 
 /** `28–35 h`, ou `35 h` quand le minimum égale le maximum. */
-function contractRange(minimumMinutes: number, maximumMinutes: number): string {
+export function contractRange(minimumMinutes: number, maximumMinutes: number): string {
   if (minimumMinutes === maximumMinutes) return durationLabel(maximumMinutes);
   const minimum = durationLabel(minimumMinutes).replace(/ h$/, '');
   return `${minimum}–${durationLabel(maximumMinutes)}`;
