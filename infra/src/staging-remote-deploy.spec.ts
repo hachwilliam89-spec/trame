@@ -200,7 +200,8 @@ describe('envoi depuis GitHub (ci-ssh.sh)', () => {
       [
         '#!/usr/bin/env bash',
         `printf '%s\\n' "$@" >> '${record}'`,
-        `stat -c 'key-mode=%a' "$2" >> '${record}'`,
+        // GNU (CI) puis BSD (macOS, hook pre-push) : `stat -c` n'existe pas sous macOS.
+        `printf 'key-mode=%s\\n' "$(stat -c '%a' "$2" 2>/dev/null || stat -f '%Lp' "$2")" >> '${record}'`,
         'exit 3',
       ].join('\n'),
     );
