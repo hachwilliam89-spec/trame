@@ -138,9 +138,11 @@ une précision. Premier cas : le remplacement après absence, sur données ficti
 
 Améliorations d'infrastructure et d'outillage repérées, mais non exigées par une story en cours (AGENTS.md, « Mesure dans l'infrastructure »). Chacune attend un besoin qui la justifie, ou une décision de Kim.
 
-| Amélioration                                                                                             | Origine      | Déclencheur               |
-| -------------------------------------------------------------------------------------------------------- | ------------ | ------------------------- |
-| Réexaminer la non-journalisation des mots de passe du provisionnement si `pg_stat_statements` est chargé | Revue de #49 | Chargement de l'extension |
+| Amélioration                                                                                                                                                                                    | Origine                 | Déclencheur               |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- | ------------------------- |
+| Réexaminer la non-journalisation des mots de passe du provisionnement si `pg_stat_statements` est chargé                                                                                        | Revue de #49            | Chargement de l'extension |
+| Isoler des variables `GIT_*` les dépôts Git des tests (`merge-pr`, répétition du staging) : depuis un worktree lié, le hook pre-push leur transmet `GIT_DIR` et ils écrivent dans le vrai dépôt | Incident du 21 décembre | Décision de Kim           |
+| Typer les tests d'`infra` (`tsconfig.spec.json`), hors de `typecheck` : trois erreurs aujourd'hui                                                                                               | Vérification de #142    | Décision de Kim           |
 
 Réalisée : les navigateurs de la CI tournent dans l'image officielle de Playwright, épinglée par digest, sans installation apt (#55, après un troisième job annulé le 6 novembre).
 
