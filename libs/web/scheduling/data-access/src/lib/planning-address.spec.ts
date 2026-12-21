@@ -1,11 +1,14 @@
 import {
   PLANNING_RETURN_KEY,
   planningReturnAddress,
+  readComparisonAddress,
   readPlanningAddress,
   rememberPlanningReturn,
 } from './planning-address';
 
 const SITE = '01a1e8e7-7cc0-72a4-84fa-199455f5f690';
+const BEFORE = '019b0a10-0000-7000-8000-0000000000a1';
+const AFTER = '019b0a10-0000-7000-8000-0000000000b2';
 
 function memoryStorage(): Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> {
   const values = new Map<string, string>();
@@ -87,6 +90,48 @@ describe('retour au planning après la connexion', () => {
     expect(planningReturnAddress(storage)).toBe('/');
 
     storage.setItem(PLANNING_RETURN_KEY, '{');
+    expect(planningReturnAddress(storage)).toBe('/');
+  });
+});
+
+describe('adresse d’une comparaison', () => {
+  it('garde deux identifiants de génération, en minuscules', () => {
+    expect(readComparisonAddress(BEFORE.toUpperCase(), AFTER)).toEqual({
+      beforeId: BEFORE,
+      afterId: AFTER,
+    });
+  });
+
+  it.each([
+    ['sans génération d’avant', null, AFTER],
+    ['sans génération d’après', BEFORE, null],
+    ['avec un identifiant qui n’est pas un UUID', 'avant', AFTER],
+  ])('refuse une adresse %s', (_case, before, after) => {
+    expect(readComparisonAddress(before, after)).toBeUndefined();
+  });
+
+  it('retient la comparaison demandée avant la connexion, puis la rouvre au retour', () => {
+    const storage = memoryStorage();
+
+    rememberPlanningReturn(storage, '/planning/comparaison', `?avant=${BEFORE}&apres=${AFTER}`);
+
+    expect(planningReturnAddress(storage)).toBe(
+      `/planning/comparaison?avant=${BEFORE}&apres=${AFTER}`,
+    );
+    expect(storage.getItem(PLANNING_RETURN_KEY)).toBeNull();
+  });
+
+  it('oublie une comparaison à l’adresse invalide, et ne suit jamais une valeur stockée douteuse', () => {
+    const storage = memoryStorage();
+    storage.setItem(PLANNING_RETURN_KEY, JSON.stringify({ beforeId: BEFORE, afterId: AFTER }));
+
+    rememberPlanningReturn(storage, '/planning/comparaison', `?avant=${BEFORE}`);
+    expect(planningReturnAddress(storage)).toBe('/');
+
+    storage.setItem(
+      PLANNING_RETURN_KEY,
+      JSON.stringify({ beforeId: '//ailleurs.example', afterId: AFTER }),
+    );
     expect(planningReturnAddress(storage)).toBe('/');
   });
 });
