@@ -1,0 +1,154 @@
+/*
+ * Page de comparaison (US-095), d'après la maquette validée. Importée par la feuille de
+ * l'application (CSP `style-src 'self'`) ; chaque sélecteur est préfixé par la page.
+ */
+tr-comparison-page {
+  display: block;
+  color: var(--ink);
+}
+tr-comparison-page :where(h1, h2, p) {
+  margin: 0;
+}
+tr-comparison-page h1 {
+  font-size: clamp(23px, 3.1vw, 36px);
+  letter-spacing: -0.045em;
+  line-height: 1.1;
+}
+tr-comparison-page h2 {
+  font-size: 16px;
+  letter-spacing: -0.015em;
+}
+tr-comparison-page a {
+  color: var(--brand-warp);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+tr-comparison-page .visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* En-tête : la semaine, puis ce que désignent « avant » et « après » */
+tr-comparison-page .comparison-heading {
+  display: grid;
+  gap: 6px;
+  padding-bottom: 20px;
+  border-bottom: 2px solid var(--brand-warp);
+}
+tr-comparison-page .comparison-back {
+  justify-self: start;
+  margin-bottom: var(--space-2);
+}
+tr-comparison-page .comparison-eyebrow {
+  color: var(--muted);
+  letter-spacing: 0.1em;
+  font-size: 11px;
+  text-transform: uppercase;
+}
+tr-comparison-page .comparison-versions {
+  color: var(--muted);
+  font-size: 13px;
+}
+tr-comparison-page .comparison-versions b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* Verdict d'un calcul sans planning : en encre, car le moteur a répondu ; ce n'est pas une panne. */
+tr-comparison-page .comparison-verdict {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  padding: 12px 14px;
+  background: var(--surface);
+  border: 1px solid var(--ink);
+}
+tr-comparison-page .comparison-verdict-mark {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  background: var(--ink);
+  color: var(--surface);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+}
+tr-comparison-page .comparison-kept {
+  margin-top: var(--space-2);
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* La modification, puis les avertissements */
+tr-comparison-page .comparison-section {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-6);
+}
+tr-comparison-page .comparison-summary {
+  color: var(--muted);
+  font-size: 13px;
+}
+tr-comparison-page .comparison-inputs {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+tr-comparison-page .comparison-input {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding: 10px 12px;
+  background: var(--surface);
+  border-inline-start: 2px solid var(--line-strong);
+}
+tr-comparison-page .comparison-tag {
+  padding: 0 6px;
+  border: 1px solid var(--ink);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+tr-comparison-page .comparison-subject {
+  font-weight: 600;
+}
+tr-comparison-page .comparison-change {
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+tr-comparison-page .comparison-detail {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: 12px;
+}
+tr-comparison-page .comparison-warnings ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-inline-start: 19px;
+}
+tr-comparison-page .comparison-blocking {
+  margin-top: var(--space-4);
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* Refus, absence, panne : un titre, une phrase, une issue */
+tr-comparison-page .comparison-notice {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+  padding: var(--space-6) 0;
+}

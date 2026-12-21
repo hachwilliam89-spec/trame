@@ -1,6 +1,7 @@
 import { bootstrapApplication } from '@angular/platform-browser';
 import { KeycloakDriver, WebSession, loadWebConfiguration } from '@trame/web/auth/data-access';
 import {
+  ComparisonState,
   DiagnosticApi,
   DiagnosticState,
   PlanningApi,
@@ -20,7 +21,7 @@ async function startApplication(): Promise<void> {
   );
   // Le SDK valide le callback et nettoie l'URL avant le démarrage du routeur Angular.
   await session.initialize();
-  // Keycloak revient toujours ici. On restaure la page Planning demandée avant connexion.
+  // Keycloak revient toujours ici. On restaure le planning ou la comparaison demandés avant.
   if (location.pathname === '/oidc-callback') {
     history.replaceState(null, '', planningReturnAddress(browserStorage()));
   }
@@ -29,10 +30,9 @@ async function startApplication(): Promise<void> {
     browserStorage(),
     () => crypto.randomUUID(),
   );
-  const planning = new PlanningState(
-    new PlanningApi(() => session.token(), configuration.apiBasePath),
-    () => crypto.randomUUID(),
-  );
+  const planningApi = new PlanningApi(() => session.token(), configuration.apiBasePath);
+  const planning = new PlanningState(planningApi, () => crypto.randomUUID());
+  const comparison = new ComparisonState(planningApi);
   await bootstrapApplication(App, {
     ...appConfig,
     providers: [
@@ -40,6 +40,7 @@ async function startApplication(): Promise<void> {
       { provide: WebSession, useValue: session },
       { provide: DiagnosticState, useValue: diagnostic },
       { provide: PlanningState, useValue: planning },
+      { provide: ComparisonState, useValue: comparison },
     ],
   });
 }
