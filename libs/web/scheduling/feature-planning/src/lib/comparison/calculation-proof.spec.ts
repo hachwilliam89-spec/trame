@@ -1,6 +1,6 @@
 import type { ScheduleGenerationV1 } from '@trame/shared/contracts/scheduling';
 import { calculationProof } from './calculation-proof';
-import { DEMO_CATALOG, demoGeneration } from './demo-week.fixture';
+import { DEMO_CATALOG, dateOf, demoGeneration, templateId } from './demo-week.fixture';
 import {
   calculatedAt,
   cancelled,
@@ -94,7 +94,11 @@ describe('preuve du calcul (US-095)', () => {
 
     expect(proofs.map((proof) => [proof.status, proof.verdict, proof.durationLabel])).toEqual([
       ['INFEASIBLE', 'Aucun planning ne respecte les règles vérifiées avec ces données', '1,8 s'],
-      ['UNKNOWN', 'Délai de 30 s atteint sans solution', '1,8 s'],
+      [
+        'UNKNOWN',
+        'Délai atteint sans solution : en 30 s, le moteur n’a ni trouvé de planning, ni prouvé qu’il n’en existe pas',
+        '1,8 s',
+      ],
       ['CANCELLED', 'Le calcul a été annulé', '1,8 s'],
       ['RUNNING', 'Calcul en cours', ''],
       ['FAILED', 'Le calcul n’a pas pu aboutir', ''],
@@ -102,9 +106,14 @@ describe('preuve du calcul (US-095)', () => {
     expect(proofs.map((proof) => proof.rules.length)).toEqual([7, 7, 7, 0, 0]);
   });
 
-  it('nomme les avertissements du calcul et les salariés laissés hors du calcul', () => {
+  it('nomme les avertissements du calcul, un par créneau type, et les salariés hors du calcul', () => {
+    const shifts = BEFORE.problem.shifts;
+    const tuesdayMorning = shifts.findIndex(
+      (shift) => shift.date === dateOf(1) && shift.shiftTemplateId === templateId('morning'),
+    );
+    const warned = withLongShiftWarning(withLongShiftWarning(demoGeneration('après'), 0), 1);
     const after = withExcluded(
-      withLongShiftWarning(demoGeneration('après'), 0),
+      withLongShiftWarning(warned, tuesdayMorning),
       'julien',
       'ABSENCE_VALUATION_TO_DEFINE',
     );
@@ -112,7 +121,7 @@ describe('preuve du calcul (US-095)', () => {
     const proof = calculationProof(pairOf(after), 'after');
 
     expect(proof.warnings).toEqual([
-      'Cariste · lundi 7 matin : 8 h effectives pour 7 h au plus par jour, personne ne peut tenir ce créneau',
+      'Matin : 8 h effectives pour 7 h au plus par jour, personne ne peut tenir ce créneau (2 jours)',
     ]);
     expect(proof.excluded).toEqual(['Julien Faure : durée d’absence à définir']);
   });

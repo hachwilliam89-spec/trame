@@ -124,6 +124,11 @@ tr-planning-page .attempt.tone-warning {
   border-color: var(--warning);
   color: var(--warning);
 }
+tr-planning-page .attempt.tone-verdict {
+  background: var(--surface);
+  border-color: var(--ink);
+  color: var(--ink);
+}
 tr-planning-page .attempt.tone-error {
   background: var(--error-soft);
   border-color: var(--error);
