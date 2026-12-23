@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { WebSession } from '@trame/web/auth/data-access';
 import { provideRouter, Router } from '@angular/router';
-import { DiagnosticState, PlanningState } from '@trame/web/scheduling/data-access';
+import { ComparisonState, DiagnosticState, PlanningState } from '@trame/web/scheduling/data-access';
 import { App } from './app';
 import { appRoutes } from './app.routes';
 
@@ -33,6 +33,14 @@ describe('Premier parcours Guidé', () => {
   };
   const listSites = vi.fn();
   const openPlanning = vi.fn();
+  let comparison: {
+    phase: ReturnType<typeof signal<string>>;
+    generations: ReturnType<typeof signal<undefined>>;
+    catalog: ReturnType<typeof signal<undefined>>;
+    identify: ReturnType<typeof vi.fn>;
+    disconnect: ReturnType<typeof vi.fn>;
+    open: ReturnType<typeof vi.fn>;
+  };
   beforeEach(async () => {
     listSites.mockReset().mockResolvedValue([demoSite]);
     openPlanning.mockReset();
@@ -52,12 +60,21 @@ describe('Premier parcours Guidé', () => {
       start: vi.fn(async () => undefined),
       resume: vi.fn(async () => undefined),
     };
+    comparison = {
+      phase: signal('loading'),
+      generations: signal(undefined),
+      catalog: signal(undefined),
+      identify: vi.fn(async () => undefined),
+      disconnect: vi.fn(),
+      open: vi.fn(async () => undefined),
+    };
     await TestBed.configureTestingModule({
       imports: [App],
       providers: [
         provideRouter(appRoutes),
         { provide: WebSession, useValue: session },
         { provide: DiagnosticState, useValue: diagnostic },
+        { provide: ComparisonState, useValue: comparison },
         {
           provide: PlanningState,
           useValue: {
@@ -203,6 +220,35 @@ describe('Premier parcours Guidé', () => {
     logo.click();
     await fixture.whenStable();
     expect(element.querySelector('h1')?.textContent).toBe('Tester le moteur');
+  });
+
+  it('ouvre une comparaison par son adresse, et la lie au compte connecté (US-095)', async () => {
+    session.identity.set(identity);
+    session.status.set('authenticated');
+    const fixture = TestBed.createComponent(App);
+    const element = fixture.nativeElement as HTMLElement;
+    const router = TestBed.inject(Router);
+    const before = '019b0a10-0000-7000-8000-0000000000a1';
+    const after = '019b0a10-0000-7000-8000-0000000000b2';
+
+    await router.navigateByUrl(`/planning/comparaison?avant=${before}&apres=${after}`);
+    await fixture.whenStable();
+
+    expect(comparison.identify).toHaveBeenCalledWith(identity);
+    expect(comparison.open).toHaveBeenCalledWith({ beforeId: before, afterId: after });
+    expect(element.querySelector('[role="status"]')?.textContent?.trim()).toBe(
+      'Lecture des deux plannings…',
+    );
+    expect(element.querySelector('nav a[href="/planning"]')?.getAttribute('aria-current')).toBe(
+      'page',
+    );
+
+    comparison.phase.set('expired');
+    await fixture.whenStable();
+    expect(session.expire).toHaveBeenCalled();
+
+    element.querySelector<HTMLButtonElement>('footer button')?.click();
+    expect(comparison.disconnect).toHaveBeenCalled();
   });
 
   it('n’affiche aucun lien Planning à un employé', async () => {

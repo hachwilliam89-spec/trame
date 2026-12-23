@@ -4,7 +4,8 @@ import { attemptTimeLabel } from './calendar';
 
 /** Ce que l'écran dit du dernier calcul, et l'action qu'il propose. */
 export interface AttemptMessage {
-  tone: 'neutral' | 'warning' | 'error';
+  /** `verdict` : un calcul terminé sans planning, dit en encre ; ce n'est pas une panne. */
+  tone: 'neutral' | 'warning' | 'verdict' | 'error';
   text: string;
   action: 'generate' | 'resume' | undefined;
   actionLabel: string | undefined;
@@ -69,13 +70,13 @@ function attemptOutcome(attempt: ScheduleGenerationV1, kept: string): AttemptMes
     case 'INFEASIBLE':
       return failure(
         attempt,
-        'warning',
+        'verdict',
         'Aucun planning ne respecte les règles pour cette semaine.' + kept,
       );
     case 'UNKNOWN':
-      return failure(attempt, 'warning', 'Délai atteint sans solution.' + kept);
+      return failure(attempt, 'verdict', 'Délai atteint sans solution.' + kept);
     case 'CANCELLED':
-      return failure(attempt, 'warning', 'Le calcul a été annulé.' + kept);
+      return failure(attempt, 'verdict', 'Le calcul a été annulé.' + kept);
     default:
       return failure(attempt, 'error', 'Le résultat du calcul est indisponible.' + kept);
   }

@@ -74,9 +74,9 @@ describe('comparaison de deux générations (US-095)', () => {
     expect(comparison).toEqual({
       kind: 'withoutPlanning',
       verdicts: [
-        'Calcul de 14 h 25 : aucun planning ne respecte les règles vérifiées avec ces données',
+        'Calcul de 14 h 25 : aucun planning ne respecte les règles vérifiées avec ces données. Terminé en 1,8 s.',
       ],
-      keptPlanning: 'Le planning d’avant, calculé à 14 h 02, reste affiché',
+      keptPlanning: 'Le planning d’avant, calculé à 14 h 02, reste affiché.',
       inputs: {
         items: [
           expect.objectContaining({
@@ -102,8 +102,10 @@ describe('comparaison de deux générations (US-095)', () => {
     );
 
     expect(verdicts).toEqual([
-      ['Calcul de 14 h 25 : délai de 30 s atteint sans solution'],
-      ['Calcul de 14 h 25 : le calcul a été annulé'],
+      [
+        'Calcul de 14 h 25 : délai atteint sans solution. En 30 s, le moteur n’a ni trouvé de planning, ni prouvé qu’il n’en existe pas.',
+      ],
+      ['Calcul annulé à 14 h 25.'],
     ]);
   });
 
@@ -117,15 +119,15 @@ describe('comparaison de deux générations (US-095)', () => {
     expect(onlyBefore).toMatchObject({
       kind: 'withoutPlanning',
       verdicts: [
-        'Calcul de 14 h 02 : aucun planning ne respecte les règles vérifiées avec ces données',
+        'Calcul de 14 h 02 : aucun planning ne respecte les règles vérifiées avec ces données. Terminé en 1,8 s.',
       ],
       keptPlanning: undefined,
     });
     expect(neither).toMatchObject({
       kind: 'withoutPlanning',
       verdicts: [
-        'Calcul de 14 h 25 : aucun planning ne respecte les règles vérifiées avec ces données',
-        'Calcul de 14 h 02 : aucun planning ne respecte les règles vérifiées avec ces données',
+        'Calcul de 14 h 25 : aucun planning ne respecte les règles vérifiées avec ces données. Terminé en 1,8 s.',
+        'Calcul de 14 h 02 : aucun planning ne respecte les règles vérifiées avec ces données. Terminé en 1,8 s.',
       ],
       keptPlanning: undefined,
     });
@@ -141,12 +143,17 @@ describe('comparaison de deux générations (US-095)', () => {
     expect(compareGenerations(BEFORE, nextWeek, DEMO_CATALOG)).toEqual({
       kind: 'refused',
       reason: 'Ces deux calculs ne portent pas sur la même semaine',
+      detail:
+        'L’un porte sur la semaine 50, l’autre sur la semaine 51. Seuls deux calculs de la même semaine et du même site se comparent.',
+      openLabel: 'Ouvrir le planning de la semaine 51',
       siteId: BEFORE.siteId,
       weekStartsOn: '2026-12-14',
     });
     expect(compareGenerations(BEFORE, otherSite, DEMO_CATALOG)).toEqual({
       kind: 'refused',
       reason: 'Ces deux calculs ne portent pas sur le même site',
+      detail: 'Seuls deux calculs de la même semaine et du même site se comparent.',
+      openLabel: 'Ouvrir le planning de la semaine 50',
       siteId: '0190f0a0-0000-7000-8000-000000000002',
       weekStartsOn: BEFORE.weekStartsOn,
     });

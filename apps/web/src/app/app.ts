@@ -11,6 +11,7 @@ import { WebSession } from '@trame/web/auth/data-access';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import {
   canManagePlanning,
+  ComparisonState,
   DiagnosticState,
   PlanningState,
   rememberPlanningReturn,
@@ -30,6 +31,7 @@ export class App {
   protected readonly theme = inject(ThemePreference).theme;
   private readonly diagnostic = inject(DiagnosticState);
   private readonly planning = inject(PlanningState);
+  private readonly comparison = inject(ComparisonState);
   protected readonly actionError = signal('');
   protected readonly canOpenPlanning = computed(() => canManagePlanning(this.session.identity()));
   protected readonly roleLabel = computed(() => {
@@ -43,9 +45,13 @@ export class App {
       const identity = this.session.identity();
       void this.diagnostic.identify(identity);
       void this.planning.identify(identity);
+      void this.comparison.identify(identity);
     });
     effect(() => {
       if (this.planning.phase() === 'expired') this.session.expire();
+    });
+    effect(() => {
+      if (this.comparison.phase() === 'expired') this.session.expire();
     });
     effect(() => {
       if (this.diagnostic.phase() === 'expired') this.session.expire();
@@ -53,6 +59,7 @@ export class App {
     inject(DestroyRef).onDestroy(() => {
       this.diagnostic.disconnect();
       this.planning.disconnect();
+      this.comparison.disconnect();
     });
   }
   protected async login(): Promise<void> {
@@ -67,6 +74,7 @@ export class App {
   protected async logout(): Promise<void> {
     this.diagnostic.disconnect();
     this.planning.disconnect();
+    this.comparison.disconnect();
     this.actionError.set('');
     try {
       await this.session.logout();

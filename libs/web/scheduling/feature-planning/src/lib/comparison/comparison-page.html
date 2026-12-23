@@ -1,0 +1,90 @@
+@if (address() === undefined) {
+<ng-container [ngTemplateOutlet]="notFound" />
+} @else { @switch (comparison.phase()) { @case ('ready') { @if (page(); as page) {
+<header class="comparison-heading">
+  <a class="comparison-back" routerLink="/planning" [queryParams]="page.heading.backQuery"
+    ><span aria-hidden="true">‹ </span>{{ page.heading.backLabel }}</a
+  >
+  <p class="comparison-eyebrow">{{ page.heading.eyebrow }}</p>
+  <h1>Ce qui a changé</h1>
+  <p class="comparison-versions">
+    <b>Avant</b> : {{ page.heading.beforeLabel }} · <b>Après</b> : {{ page.heading.afterLabel }}
+  </p>
+</header>
+@for (verdict of page.verdicts; track $index) {
+<p class="comparison-verdict">
+  <span class="comparison-verdict-mark" aria-hidden="true">!</span>
+  <span class="comparison-verdict-text">{{ verdict }}</span>
+</p>
+} @if (page.keptPlanning; as keptPlanning) {
+<p class="comparison-kept">{{ keptPlanning }}</p>
+}
+<section class="comparison-section" aria-labelledby="comparison-modification">
+  <h2 id="comparison-modification">La modification</h2>
+  <p class="comparison-summary">{{ page.inputs.summary }}</p>
+  @if (page.inputs.items.length > 0) {
+  <ul class="comparison-inputs">
+    @for (item of page.inputs.items; track $index) {
+    <li [class]="'comparison-input nature-' + item.nature">
+      <span class="comparison-tag">{{ item.title }}</span>
+      <span class="comparison-subject">{{ item.subject }}</span>
+      <tr-readable-change class="comparison-change" [text]="item.change" />
+      @if (item.detail) {
+      <tr-readable-change class="comparison-detail" [text]="item.detail" />
+      }
+    </li>
+    }
+  </ul>
+  }
+</section>
+@if (page.warnings.length > 0) {
+<section class="comparison-section comparison-warnings" aria-labelledby="comparison-warnings">
+  <h2 id="comparison-warnings">Avertissements du calcul</h2>
+  <ul>
+    @for (warning of page.warnings; track $index) {
+    <li>{{ warning }}</li>
+    }
+  </ul>
+</section>
+} @if (page.blockingNote; as blockingNote) {
+<p class="comparison-blocking">{{ blockingNote }}</p>
+} } } @case ('refused') { @if (refusal(); as refusal) {
+<section class="comparison-notice">
+  <h1>{{ refusal.reason }}</h1>
+  <p>{{ refusal.detail }}</p>
+  <a routerLink="/planning" [queryParams]="{ site: refusal.siteId, semaine: refusal.weekStartsOn }"
+    >{{ refusal.openLabel }}</a
+  >
+</section>
+} } @case ('missing') {
+<ng-container [ngTemplateOutlet]="notFound" />
+} @case ('forbidden') {
+<section class="comparison-notice">
+  <h1>Vous n’avez pas accès à la comparaison</h1>
+  <p>La comparaison est réservée aux managers du site.</p>
+</section>
+} @case ('unavailable') {
+<section class="comparison-notice">
+  <h1>Comparaison indisponible</h1>
+  <p>La comparaison n’a pas pu être chargée.</p>
+  <button type="button" class="action" (click)="reload()">Réessayer</button>
+</section>
+} @case ('expired') {
+<section class="comparison-notice">
+  <h1>Session expirée</h1>
+  <p>Reconnectez-vous pour retrouver la comparaison.</p>
+</section>
+} @default {
+<section class="comparison-notice" aria-busy="true">
+  <p role="status">Lecture des deux plannings…</p>
+</section>
+} } }
+
+<!-- Une génération introuvable ou d'un autre espace : le même message (pas d'indice sur l'existence). -->
+<ng-template #notFound>
+  <section class="comparison-notice">
+    <h1>Comparaison introuvable</h1>
+    <p>Ce calcul n’existe pas ou n’appartient pas à votre espace.</p>
+    <a routerLink="/planning">Revenir au planning</a>
+  </section>
+</ng-template>

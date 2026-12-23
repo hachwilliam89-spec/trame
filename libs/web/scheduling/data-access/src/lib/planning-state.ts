@@ -99,7 +99,7 @@ export class PlanningState {
     this.clear('loading');
     try {
       const [catalog, week] = await Promise.all([
-        this.readCatalog(siteId, operation.signal),
+        readPlanningCatalog(this.api, siteId, operation.signal),
         this.api.week(siteId, weekStartsOn, operation.signal),
       ]);
       if (!this.current(operation)) return;
@@ -193,17 +193,6 @@ export class PlanningState {
     if (hasSchedule(generation)) this.scheduleState.set(generation);
   }
 
-  private async readCatalog(siteId: string, signal: AbortSignal): Promise<PlanningCatalog> {
-    const [site, positions, skills, shiftTemplates, employees] = await Promise.all([
-      this.api.site(siteId, signal),
-      this.api.positions(siteId, signal),
-      this.api.skills(signal),
-      this.api.shiftTemplates(siteId, signal),
-      this.api.employees(siteId, signal),
-    ]);
-    return { site, positions, skills, shiftTemplates, employees };
-  }
-
   /** La même clé tant que la réponse au lancement de cette semaine n'est pas arrivée. */
   private pendingFor(siteId: string, weekStartsOn: string): PendingStart {
     const pending = this.pending;
@@ -281,6 +270,22 @@ function phaseOf(error: unknown): PlanningPhase {
     404: 'missing',
   };
   return phases[error.status] ?? 'unavailable';
+}
+
+/** Les libellés du site, lus ensemble : l'écran Planning et la comparaison les partagent. */
+export async function readPlanningCatalog(
+  api: PlanningGateway,
+  siteId: string,
+  signal: AbortSignal,
+): Promise<PlanningCatalog> {
+  const [site, positions, skills, shiftTemplates, employees] = await Promise.all([
+    api.site(siteId, signal),
+    api.positions(siteId, signal),
+    api.skills(signal),
+    api.shiftTemplates(siteId, signal),
+    api.employees(siteId, signal),
+  ]);
+  return { site, positions, skills, shiftTemplates, employees };
 }
 
 export function planningAccountScope(identity: WebIdentity | undefined): string | undefined {

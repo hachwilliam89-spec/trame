@@ -2,12 +2,13 @@ import type { ScheduleGenerationV1 } from '@trame/shared/contracts/scheduling';
 import { attemptTimeLabel, durationLabel, localTimeLabel } from '../calendar';
 import { ruleView, type CheckedRuleView } from '../rules-view';
 import { solveDurationLabel } from '../week-summary';
-import { datedSlotLabel, ruleChanges } from './changed-inputs';
+import { ruleChanges } from './changed-inputs';
 import { exclusionReasonLabel } from './changed-people';
 import type { GenerationPair, PairedGeneration } from './generation-pair';
 
 type Side = 'before' | 'after';
 type GenerationStatus = ScheduleGenerationV1['status'];
+type Warning = NonNullable<ScheduleGenerationV1['warnings']>[number];
 
 /** Une règle vérifiée par le calcul, marquée quand sa valeur diffère de l'autre calcul. */
 export interface ProofRule extends CheckedRuleView {
@@ -38,6 +39,10 @@ export interface CalculationProof {
 }
 
 const SHORT_ID_LENGTH = 8;
+
+/** UNKNOWN ne prouve rien : ni planning trouvé, ni impossibilité (ADR-0020). */
+export const UNKNOWN_EXPLANATION =
+  'le moteur n’a ni trouvé de planning, ni prouvé qu’il n’en existe pas';
 
 /** L'objectif du moteur (`model.py`) : pourvoir le plus de places sous les règles vérifiées. */
 const OPTIMAL_SCOPE = 'Aucun planning qui respecte les règles vérifiées ne pourvoit plus de places';
@@ -91,7 +96,7 @@ function scopeOf(pair: GenerationPair, generation: ScheduleGenerationV1): string
     case 'INFEASIBLE':
       return 'Aucun planning ne respecte les règles vérifiées avec ces données';
     case 'UNKNOWN':
-      return `Délai de ${limit} atteint sans solution`;
+      return `Délai atteint sans solution : en ${limit}, ${UNKNOWN_EXPLANATION}`;
     case 'CANCELLED':
       return 'Le calcul a été annulé';
   }
@@ -148,20 +153,40 @@ function proofRules(pair: GenerationPair, generation: ScheduleGenerationV1): Pro
   return rules;
 }
 
-/** `Cariste · lundi 7 matin : 8 h effectives pour 7 h au plus par jour, personne…`. */
+/** Les avertissements d'un même créneau type, avec les jours où il revient. */
+interface SlotWarnings {
+  slotLabel: string;
+  warning: Warning;
+  dates: Set<string>;
+}
+
+/**
+ * Un avertissement par créneau type : un créneau trop long l'est chaque jour, pour chaque poste.
+ * Les durées entrent dans la clé, car un changement d'heure peut allonger une seule nuit.
+ */
 function warningLabels(side: PairedGeneration): string[] {
-  const labels: string[] = [];
+  const slots = new Map<string, SlotWarnings>();
   for (const warning of side.generation.warnings ?? []) {
     const planned = side.facts.shifts.find((candidate) => candidate.shift.id === warning.shiftId);
-    const slot =
-      planned === undefined ? 'Un créneau' : `${planned.positionName} · ${datedSlotLabel(planned)}`;
-    const effective = durationLabel(warning.effectiveMinutes);
-    const maximum = durationLabel(warning.maximumMinutes);
-    labels.push(
-      `${slot} : ${effective} effectives pour ${maximum} au plus par jour, personne ne peut tenir ce créneau`,
-    );
+    const slotId = planned?.shift.shiftTemplateId ?? warning.shiftId;
+    const key = `${slotId}/${warning.effectiveMinutes}/${warning.maximumMinutes}`;
+    const slot = slots.get(key) ?? {
+      slotLabel: planned?.kind.label ?? 'Un créneau',
+      warning,
+      dates: new Set<string>(),
+    };
+    slot.dates.add(planned?.shift.date ?? warning.shiftId);
+    slots.set(key, slot);
   }
-  return labels;
+  return Array.from(slots.values(), slotWarningLabel);
+}
+
+/** `Matin : 8 h effectives pour 7 h au plus par jour, personne ne peut tenir ce créneau (2 jours)`. */
+function slotWarningLabel(slot: SlotWarnings): string {
+  const effective = durationLabel(slot.warning.effectiveMinutes);
+  const maximum = durationLabel(slot.warning.maximumMinutes);
+  const days = slot.dates.size === 1 ? '1 jour' : `${slot.dates.size} jours`;
+  return `${slot.slotLabel} : ${effective} effectives pour ${maximum} au plus par jour, personne ne peut tenir ce créneau (${days})`;
 }
 
 function finishedAtOf(generation: ScheduleGenerationV1): string {

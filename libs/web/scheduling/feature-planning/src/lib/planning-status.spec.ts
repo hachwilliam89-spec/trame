@@ -47,7 +47,7 @@ describe('message sur le dernier calcul', () => {
 
   it('dit qu’aucun planning ne respecte les règles, sans en proposer', () => {
     expect(attemptMessage(attempt('SUCCEEDED', 'INFEASIBLE'), 'idle', false)).toMatchObject({
-      tone: 'warning',
+      tone: 'verdict',
       text: 'Calcul du mardi 24 novembre à 20 h 05 : aucun planning ne respecte les règles pour cette semaine.',
       action: 'generate',
       actionLabel: 'Relancer le calcul',
@@ -56,7 +56,7 @@ describe('message sur le dernier calcul', () => {
 
   it('propose de relancer quand le délai est atteint, en gardant le planning précédent', () => {
     expect(attemptMessage(attempt('SUCCEEDED', 'UNKNOWN'), 'idle', true)).toMatchObject({
-      tone: 'warning',
+      tone: 'verdict',
       text: 'Calcul du mardi 24 novembre à 20 h 05 : délai atteint sans solution. Le planning affiché reste celui du calcul précédent.',
       action: 'generate',
       actionLabel: 'Relancer le calcul',
@@ -65,7 +65,7 @@ describe('message sur le dernier calcul', () => {
 
   it('BDD : date l’échec du dernier calcul quand le planning précédent reste affiché', () => {
     expect(attemptMessage(attempt('SUCCEEDED', 'CANCELLED'), 'idle', true)).toMatchObject({
-      tone: 'warning',
+      tone: 'verdict',
       text: 'Calcul du mardi 24 novembre à 20 h 05 : le calcul a été annulé. Le planning affiché reste celui du calcul précédent.',
     });
   });

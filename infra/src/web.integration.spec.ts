@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { chromium, firefox, webkit, type Browser, type Page } from 'playwright';
 import AxeBuilder from '@axe-core/playwright';
 import { compose, type ComposeOptions } from './lib/compose';
@@ -211,10 +212,28 @@ describe('Front Guidé construit et chaîne réelle', () => {
   }
 
   /**
-   * Lance ou relance le calcul de la semaine, puis attend la relecture de cette génération : le
-   * planning d'un navigateur précédent est déjà affiché, il ne prouve rien.
+   * Ouvre une adresse de l'application en manager. Keycloak garde sa session dans le contexte du
+   * navigateur : après une première connexion, il renvoie à l'adresse sans montrer le formulaire.
    */
-  async function generateWeek(page: Page): Promise<void> {
+  async function openAsManager(page: Page, path: string): Promise<void> {
+    await page.goto(web.origin + path);
+    await page.getByRole('button', { name: 'Se connecter', exact: true }).click();
+    const form = page.locator('#username');
+    const signedIn = page.getByRole('button', { name: 'Se déconnecter', exact: true });
+    await form.or(signedIn).waitFor();
+    if (await form.isVisible()) {
+      await form.fill('dev-manager');
+      await page.locator('#password').fill('trame-local-only');
+      await page.locator('#kc-login').click();
+    }
+    await page.waitForURL((url) => url.origin === web.origin && url.pathname + url.search === path);
+  }
+
+  /**
+   * Lance ou relance le calcul de la semaine, puis attend la relecture de cette génération : le
+   * planning d'un navigateur précédent est déjà affiché, il ne prouve rien. Rend son identifiant.
+   */
+  async function generateWeek(page: Page): Promise<string> {
     const started = page.waitForResponse(
       (response) =>
         response.request().method() === 'POST' &&
@@ -240,6 +259,7 @@ describe('Front Guidé construit et chaîne réelle', () => {
         );
       });
     await page.getByText('Planning proposé.', { exact: true }).waitFor();
+    return id;
   }
 
   for (const [name, browserType] of [
@@ -296,6 +316,65 @@ describe('Front Guidé construit et chaîne réelle', () => {
         await browser.close();
       }
     }, 90_000);
+  }
+
+  for (const [name, browserType] of [
+    ['Chromium', chromium],
+    ['Firefox', firefox],
+    ['WebKit', webkit],
+  ] as const) {
+    it(`${name} : comparaison ouverte par son adresse, puis introuvable, accessibilité (US-095)`, async () => {
+      const browser: Browser = await launchTestBrowser(browserType);
+      const page = await (await browser.newContext()).newPage();
+      const errors: string[] = [];
+      page.on('pageerror', (error) => errors.push(error.message));
+      try {
+        await openPlanningAsManager(page);
+        const beforeId = await generateWeek(page);
+        // Le bouton « Relancer » de US-094 n'existe pas encore : le lancement de l'écran Planning
+        // reçoit la référence que ce bouton enverra, et l'API calcule au plus près (US-065).
+        const startAddress = '**/api/v1/schedule-generations';
+        await page.route(startAddress, async (route) => {
+          const request = route.request();
+          if (request.method() === 'POST') {
+            const body = request.postDataJSON() as Record<string, unknown>;
+            await route.continue({
+              postData: JSON.stringify({ ...body, referenceGenerationId: beforeId }),
+            });
+            return;
+          }
+          await route.continue();
+        });
+        const afterId = await generateWeek(page);
+        await page.unroute(startAddress);
+
+        const compared = new URLSearchParams({ avant: beforeId, apres: afterId });
+        await openAsManager(page, `/planning/comparaison?${compared.toString()}`);
+        await page.getByRole('heading', { name: 'Ce qui a changé', exact: true }).waitFor();
+        expect(await page.locator('.comparison-versions').innerText()).toMatch(
+          /lancé au plus près du planning d’avant$/,
+        );
+        expect(await page.locator('.comparison-summary').innerText()).toBe(
+          'Mêmes données pour les deux calculs',
+        );
+        await noViolations(page);
+        await page.emulateMedia({ colorScheme: 'dark' });
+        await noViolations(page);
+        await page.setViewportSize({ width: 320, height: 900 });
+        expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(
+          false,
+        );
+
+        // Une génération inconnue : le même message qu'une génération d'un autre espace.
+        const unknown = new URLSearchParams({ avant: beforeId, apres: randomUUID() });
+        await openAsManager(page, `/planning/comparaison?${unknown.toString()}`);
+        await page.getByRole('heading', { name: 'Comparaison introuvable', exact: true }).waitFor();
+        await noViolations(page);
+        expect(errors).toEqual([]);
+      } finally {
+        await browser.close();
+      }
+    }, 120_000);
   }
 
   it('ouvre le planning depuis la navigation mobile et montre la vue Jour par défaut', async () => {

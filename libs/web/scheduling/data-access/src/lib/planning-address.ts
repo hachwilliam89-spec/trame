@@ -4,10 +4,17 @@ export interface PlanningAddress {
   weekStartsOn: string;
 }
 
-/** Clé de `sessionStorage` : le planning à rouvrir au retour de la connexion. */
+/** Les deux générations que l'adresse `/planning/comparaison?avant=…&apres=…` oppose. */
+export interface ComparisonAddress {
+  beforeId: string;
+  afterId: string;
+}
+
+/** Clé de `sessionStorage` : le planning ou la comparaison à rouvrir au retour de la connexion. */
 export const PLANNING_RETURN_KEY = 'trame.retour-planning';
 
 const PLANNING_PATH = '/planning';
+const COMPARISON_PATH = '/planning/comparaison';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const MONDAY = 1;
@@ -23,55 +30,91 @@ export function readPlanningAddress(
   return { siteId: site.toLowerCase(), weekStartsOn: week };
 }
 
+/** Deux UUID de génération ; leur site et leur semaine sont vérifiés à la lecture (US-095). */
+export function readComparisonAddress(
+  before: string | null,
+  after: string | null,
+): ComparisonAddress | undefined {
+  if (before === null || after === null || !UUID.test(before) || !UUID.test(after)) {
+    return undefined;
+  }
+  return { beforeId: before.toLowerCase(), afterId: after.toLowerCase() };
+}
+
 /**
- * Avant la connexion : retient le choix du planning ou l'adresse d'une semaine valide. Keycloak
- * revient toujours sur `/oidc-callback`, qui perdrait sinon l'adresse demandée.
+ * Avant la connexion : retient le choix du planning, l'adresse d'une semaine valide ou celle d'une
+ * comparaison. Keycloak revient toujours sur `/oidc-callback`, qui perdrait sinon l'adresse.
  */
 export function rememberPlanningReturn(
   storage: ReturnStorage,
   pathname: string,
   search: string,
 ): void {
-  if (pathname !== PLANNING_PATH) {
+  const value = returnValueOf(pathname, new URLSearchParams(search));
+  if (value === undefined) {
     storage.removeItem(PLANNING_RETURN_KEY);
     return;
   }
-  const query = new URLSearchParams(search);
-  if (!query.has('site') && !query.has('semaine')) {
-    storage.setItem(PLANNING_RETURN_KEY, PLANNING_PATH);
-    return;
-  }
-  const address = readPlanningAddress(query.get('site'), query.get('semaine'));
-  if (address === undefined) {
-    storage.removeItem(PLANNING_RETURN_KEY);
-    return;
-  }
-  storage.setItem(PLANNING_RETURN_KEY, JSON.stringify(address));
+  storage.setItem(PLANNING_RETURN_KEY, value);
 }
 
-/** Au retour de la connexion : l'adresse interne du planning retenu, sinon l'accueil. */
+/** Au retour de la connexion : l'adresse interne retenue, sinon l'accueil. */
 export function planningReturnAddress(storage: ReturnStorage): string {
   const stored = storage.getItem(PLANNING_RETURN_KEY);
   storage.removeItem(PLANNING_RETURN_KEY);
   if (stored === PLANNING_PATH) return PLANNING_PATH;
-  const address = parseStoredAddress(stored);
-  if (address === undefined) return '/';
-  const query = new URLSearchParams({ site: address.siteId, semaine: address.weekStartsOn });
+  const value = parseStoredValue(stored);
+  const comparison = comparisonAddressOf(value);
+  if (comparison !== undefined) {
+    const query = new URLSearchParams({ avant: comparison.beforeId, apres: comparison.afterId });
+    return `${COMPARISON_PATH}?${query.toString()}`;
+  }
+  const planning = planningAddressOf(value);
+  if (planning === undefined) return '/';
+  const query = new URLSearchParams({ site: planning.siteId, semaine: planning.weekStartsOn });
   return `${PLANNING_PATH}?${query.toString()}`;
 }
 
-/** La valeur stockée est revalidée : elle ne sert jamais telle quelle à construire l'adresse. */
-function parseStoredAddress(stored: string | null): PlanningAddress | undefined {
+/** La valeur à retenir pour cette adresse ; `undefined` quand il n'y a rien à rouvrir. */
+function returnValueOf(pathname: string, query: URLSearchParams): string | undefined {
+  if (pathname === COMPARISON_PATH) {
+    const comparison = readComparisonAddress(query.get('avant'), query.get('apres'));
+    return comparison === undefined ? undefined : JSON.stringify(comparison);
+  }
+  if (pathname !== PLANNING_PATH) return undefined;
+  if (!query.has('site') && !query.has('semaine')) return PLANNING_PATH;
+  const planning = readPlanningAddress(query.get('site'), query.get('semaine'));
+  return planning === undefined ? undefined : JSON.stringify(planning);
+}
+
+function parseStoredValue(stored: string | null): Record<string, unknown> | undefined {
   if (stored === null) return undefined;
   try {
     const value: unknown = JSON.parse(stored);
     if (typeof value !== 'object' || value === null) return undefined;
-    const { siteId, weekStartsOn } = value as Record<string, unknown>;
-    if (typeof siteId !== 'string' || typeof weekStartsOn !== 'string') return undefined;
-    return readPlanningAddress(siteId, weekStartsOn);
+    return value as Record<string, unknown>;
   } catch {
     return undefined;
   }
+}
+
+/** La valeur stockée est revalidée : elle ne sert jamais telle quelle à construire l'adresse. */
+function comparisonAddressOf(
+  value: Record<string, unknown> | undefined,
+): ComparisonAddress | undefined {
+  if (value === undefined) return undefined;
+  const { beforeId, afterId } = value;
+  if (typeof beforeId !== 'string' || typeof afterId !== 'string') return undefined;
+  return readComparisonAddress(beforeId, afterId);
+}
+
+function planningAddressOf(
+  value: Record<string, unknown> | undefined,
+): PlanningAddress | undefined {
+  if (value === undefined) return undefined;
+  const { siteId, weekStartsOn } = value;
+  if (typeof siteId !== 'string' || typeof weekStartsOn !== 'string') return undefined;
+  return readPlanningAddress(siteId, weekStartsOn);
 }
 
 function isMonday(isoDate: string): boolean {

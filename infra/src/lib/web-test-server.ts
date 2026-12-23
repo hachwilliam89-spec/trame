@@ -78,7 +78,8 @@ async function serveAsset(
     );
     return;
   }
-  const relative = ['/', '/oidc-callback', '/planning'].includes(path)
+  // Les routes de l'application, servies par `index.html` comme le fait nginx (`try_files`).
+  const relative = ['/', '/oidc-callback', '/planning', '/planning/comparaison'].includes(path)
     ? '/index.html'
     : decodeURIComponent(path);
   const file = resolve(root, '.' + relative);
