@@ -30,20 +30,16 @@
     >
     places pourvues après
   </p>
+  @let placesDelta = results.summary.after.assignedPlaces - results.summary.before.assignedPlaces;
   <p class="comparison-meta">
     Avant : {{ results.summary.before.assignedPlaces }} sur {{ results.summary.before.requiredPlaces
-    }} @if (results.summary.after.assignedPlaces > results.summary.before.assignedPlaces) {
-    <span class="comparison-delta">
-      · +{{ results.summary.after.assignedPlaces - results.summary.before.assignedPlaces }} places
-      pourvues
-    </span>
-    } @else if (results.summary.after.assignedPlaces < results.summary.before.assignedPlaces) {
+    }} @if (placesDelta !== 0) {
     <span
       class="comparison-delta"
       [class.comparison-gap]="results.summary.after.missingPlaces > results.summary.before.missingPlaces"
     >
-      · {{ results.summary.after.assignedPlaces - results.summary.before.assignedPlaces }} places
-      pourvues
+      · {{ placesDelta > 0 ? '+' : '' }}{{ placesDelta }} {{ placesDelta === 1 || placesDelta === -1
+      ? 'place pourvue' : 'places pourvues' }}
     </span>
     }
   </p>
@@ -66,9 +62,12 @@
     <div>
       <dt>Affectations</dt>
       <dd>
-        {{ results.summary.assignments.removed }} retirées · {{ results.summary.assignments.added }}
-        ajoutées · {{ results.summary.assignments.moved }} déplacées · {{
-        results.summary.assignments.unchanged }} inchangées
+        {{ results.summary.assignments.removed }} retirée{{ results.summary.assignments.removed ===
+        1 ? '' : 's' }} · {{ results.summary.assignments.added }} ajoutée{{
+        results.summary.assignments.added === 1 ? '' : 's' }} · {{ results.summary.assignments.moved
+        }} déplacée{{ results.summary.assignments.moved === 1 ? '' : 's' }} · {{
+        results.summary.assignments.unchanged }} inchangée{{ results.summary.assignments.unchanged
+        === 1 ? '' : 's' }}
       </dd>
     </div>
   </dl>
