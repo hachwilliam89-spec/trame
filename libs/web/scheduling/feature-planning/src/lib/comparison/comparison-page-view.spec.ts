@@ -1,8 +1,16 @@
 import { comparisonHeading, comparisonPageModel } from './comparison-page-view';
-import { DEMO_CATALOG, demoGeneration } from './demo-week.fixture';
+import {
+  DEMO_CATALOG,
+  DEMO_NEEDS,
+  demoGeneration,
+  needsWith,
+  planWithout,
+} from './demo-week.fixture';
 import {
   calculatedAt,
   recalculatedFrom,
+  wholeDays,
+  withAbsence,
   withLongShiftWarning,
   withRule,
   withoutSchedule,
@@ -40,6 +48,38 @@ describe('en-tête de la comparaison (US-095)', () => {
 });
 
 describe('page de comparaison, prête à afficher (US-095)', () => {
+  it('BDD : une absence, le poste touché, le salarié, le manque et les deux preuves', () => {
+    const after = withAbsence(
+      demoGeneration(
+        'absence',
+        DEMO_NEEDS,
+        planWithout({ person: 'yanis', day: 0, slot: 'morning', position: 'forkliftDriver' }),
+      ),
+      'yanis',
+      wholeDays(0),
+      420,
+    );
+
+    const page = comparisonPageModel(BEFORE, recalculatedFrom(after, BEFORE), DEMO_CATALOG);
+
+    expect(page).toMatchObject({
+      headline:
+        'Yanis Morel est absent lundi. Lundi matin, poste Cariste : 2 sur 2 avant, 1 sur 2 après.',
+      results: {
+        summary: {
+          before: { assignedPlaces: 50, requiredPlaces: 51 },
+          after: { assignedPlaces: 49, requiredPlaces: 51 },
+        },
+        employees: [{ name: 'Yanis Morel', hours: { hoursLabel: '28 h → 21 h' } }],
+        shortfalls: [
+          { slotLabel: 'Lundi matin', summary: 'nouveau manque' },
+          { slotLabel: 'Samedi matin', summary: 'manque déjà présent' },
+        ],
+      },
+      proof: { before: { status: 'OPTIMAL' }, after: { status: 'OPTIMAL' } },
+    });
+  });
+
   it('BDD : aucun planning après : verdict, planning d’avant, avertissements, sans cause avancée', () => {
     const stricter = withRule(demoGeneration('20 h'), {
       id: 'DUREE_HEBDOMADAIRE_MAX',
@@ -61,9 +101,15 @@ describe('page de comparaison, prête à afficher (US-095)', () => {
       ],
       keptPlanning: 'Le planning d’avant, calculé à 14 h 02, reste affiché.',
       blockingNote: 'Trame n’indique pas encore quelle donnée bloque.',
-      warnings: [
-        'Matin : 8 h effectives pour 7 h au plus par jour, personne ne peut tenir ce créneau (1 jour)',
-      ],
+      results: undefined,
+      proof: {
+        after: {
+          status: 'INFEASIBLE',
+          warnings: [
+            'Matin : 8 h effectives pour 7 h au plus par jour, personne ne peut tenir ce créneau (1 jour)',
+          ],
+        },
+      },
       inputs: { summary: '1 donnée diffère' },
     });
   });
@@ -79,7 +125,7 @@ describe('page de comparaison, prête à afficher (US-095)', () => {
     expect(page?.blockingNote).toBeUndefined();
   });
 
-  it('avec deux plannings, sans verdict d’échec : la modification seule, en attendant le reste', () => {
+  it('BDD : un repos plus strict sans changement d’affectation', () => {
     const after = withRule(demoGeneration('repos'), {
       id: 'REPOS_QUOTIDIEN_MIN',
       minimumMinutes: 720,
@@ -91,9 +137,74 @@ describe('page de comparaison, prête à afficher (US-095)', () => {
       verdicts: [],
       keptPlanning: undefined,
       blockingNote: undefined,
-      warnings: [],
       inputs: { summary: '1 donnée diffère' },
+      headline: 'Le repos quotidien minimal passe à 12 h. Aucune affectation ne change.',
+      results: { unchangedAssignments: expect.stringContaining('Aucune affectation ne change') },
     });
+  });
+
+  it('BDD : un besoin réduit comble le manque et laisse les 50 affectations inchangées', () => {
+    const after = demoGeneration(
+      'besoin réduit',
+      needsWith({ day: 5, slot: 'morning', position: 'forkliftDriver', required: 2 }),
+    );
+
+    const page = comparisonPageModel(BEFORE, after, DEMO_CATALOG);
+
+    expect(page?.headline).toContain('Le besoin passe de 3 à 2 pour le poste Cariste');
+    expect(page?.headline).toContain(
+      'Aucune affectation ne change. Les 2 places sont désormais pourvues',
+    );
+    expect(page?.results?.unchanged).toHaveLength(50);
+    expect(page?.results?.shortfalls).toEqual([]);
+  });
+
+  it('BDD : une durée hebdomadaire plus stricte affecte quatre créneaux', () => {
+    const plan = planWithout(
+      { person: 'hugo', day: 0, slot: 'afternoon', position: 'orderPicker' },
+      { person: 'mehdi', day: 3, slot: 'afternoon', position: 'orderPicker' },
+      { person: 'lucas', day: 4, slot: 'morning', position: 'receiver' },
+      { person: 'sarah', day: 5, slot: 'morning', position: 'orderPicker' },
+    );
+    const after = withRule(demoGeneration('30 h', DEMO_NEEDS, plan), {
+      id: 'DUREE_HEBDOMADAIRE_MAX',
+      maximumMinutes: 1800,
+    });
+
+    const page = comparisonPageModel(BEFORE, after, DEMO_CATALOG);
+
+    expect(page?.headline).toBe(
+      'La durée hebdomadaire maximale passe à 30 h. 4 affectations sont retirées.',
+    );
+    expect(page?.results?.employees).toHaveLength(4);
+    expect(page?.results?.shortfalls.at(-1)?.positionLines).toEqual([
+      'Cariste : 1 place manquait déjà',
+      'Préparateur de commandes : 1 nouvelle place non pourvue',
+    ]);
+  });
+
+  it('BDD : mêmes données, même planning', () => {
+    const page = comparisonPageModel(BEFORE, demoGeneration('même'), DEMO_CATALOG);
+
+    expect(page?.headline).toBe(
+      'Mêmes données pour les deux calculs. Aucune affectation ne change.',
+    );
+    expect(page?.results?.employees).toEqual([]);
+  });
+
+  it('BDD : plusieurs données changent, l’en-tête ne désigne aucune cause', () => {
+    const needs = needsWith({ day: 5, slot: 'morning', position: 'forkliftDriver', required: 2 });
+    const after = withRule(demoGeneration('repos et besoin', needs), {
+      id: 'REPOS_QUOTIDIEN_MIN',
+      minimumMinutes: 720,
+    });
+
+    const page = comparisonPageModel(BEFORE, after, DEMO_CATALOG);
+
+    expect(page?.headline).toMatch(
+      /^Plusieurs données ont changé\. Aucune affectation ne change\./,
+    );
+    expect(page?.results?.summary.after.requiredPlaces).toBe(50);
   });
 
   it('ne prépare aucune page pour deux semaines : le refus a son propre écran', () => {

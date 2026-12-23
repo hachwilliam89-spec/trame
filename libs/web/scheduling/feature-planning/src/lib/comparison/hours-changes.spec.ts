@@ -56,6 +56,8 @@ describe('heures face au contrat (US-095)', () => {
         hoursLabel: '28 h → 21 h',
         landmark: 'au minimum restant de son contrat',
         boundLabel: '21 h, après 7 h d’absence',
+        contractLabel: '28–35 h',
+        remainingMinimumLabel: '21 h',
       },
     ]);
   });

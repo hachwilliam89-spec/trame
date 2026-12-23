@@ -18,6 +18,8 @@ export interface ChangedInput {
   change: string;
   /** `d’après le planning de 14 h 02` ; vide sans précision. */
   detail: string;
+  /** Formulation de la donnée dans l’en-tête quand elle est seule à changer. */
+  headline?: string;
 }
 
 export interface InputChanges {
@@ -122,6 +124,7 @@ function needInputs(pair: GenerationPair): ChangedInput[] {
       subject: `${named.positionName} · ${datedSlotLabel(named)}`,
       change: `${before} → ${after}`,
       detail: '',
+      headline: `Le besoin passe de ${before} à ${after} pour le poste ${named.positionName}, ${datedSlotLabel(named)}.`,
     });
   }
   return items;
@@ -229,7 +232,22 @@ function ruleInput(change: RuleChange): ChangedInput {
     };
   }
   const values = `${valueLabel(change.before)} → ${valueLabel(change.after)}`;
-  return { nature: 'changed', title: 'Règle modifiée', subject, change: values, detail: '' };
+  return {
+    nature: 'changed',
+    title: 'Règle modifiée',
+    subject,
+    change: values,
+    detail: '',
+    headline: ruleHeadline(change.after),
+  };
+}
+
+function ruleHeadline(rule: SchedulingRuleV1): string {
+  const subject =
+    rule.id === 'REPOS_QUOTIDIEN_MIN'
+      ? 'Le repos quotidien minimal'
+      : `La ${RULE_NAMES[rule.id].toLocaleLowerCase('fr')}`;
+  return `${subject} passe à ${valueLabel(rule)}.`;
 }
 
 function sameRule(

@@ -91,6 +91,7 @@ describe('données modifiées entre deux calculs (US-095)', () => {
         nature: 'added',
         title: 'Absence ajoutée',
         subject: 'Yanis Morel, absent le lun. 7 (journée)',
+        headline: 'Yanis Morel est absent lundi.',
         change: '7 h retranchées de son minimum',
         detail: 'd’après le planning de 14 h 02',
       },
@@ -155,10 +156,12 @@ describe('données modifiées entre deux calculs (US-095)', () => {
     expect(afterRenaming).toEqual({
       ...current,
       subject: 'Yanis Morel-Petit, absent le lun. 7 (journée)',
+      headline: 'Yanis Morel-Petit est absent lundi.',
     });
     expect(afterLeaving).toEqual({
       ...current,
       subject: 'Salarié retiré du site, absent le lun. 7 (journée)',
+      headline: 'Salarié retiré du site est absent lundi.',
     });
   });
 

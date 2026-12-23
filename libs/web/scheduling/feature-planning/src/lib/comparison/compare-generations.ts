@@ -14,8 +14,10 @@ import { inputChanges, type InputChanges } from './changed-inputs';
 import { comparisonSummary, type ComparisonSummary } from './comparison-summary';
 import {
   changedPositions,
+  coverageWeek,
   remainingShortfalls,
   slotShortfalls,
+  type CoverageDay,
   type PositionCoverage,
   type SlotShortfall,
 } from './coverage-changes';
@@ -64,6 +66,7 @@ export interface PlanningComparison {
   unchangedAssignments: string | undefined;
   /** Les postes dont la couverture change, case par case. */
   coverage: PositionCoverage[];
+  coverageWeek: CoverageDay[];
   /** Les places encore non pourvues, par créneau : nouvelles ou déjà présentes. */
   shortfalls: SlotShortfall[];
   inputs: InputChanges;
@@ -105,6 +108,7 @@ export function compareGenerations(
     assignments,
     unchangedAssignments: unchangedAssignmentsFact(pair, assignments),
     coverage: changedPositions(pair),
+    coverageWeek: coverageWeek(pair),
     shortfalls: slotShortfalls(remainingShortfalls(pair)),
     inputs: inputChanges(pair),
     hours: hoursChanges(pair),

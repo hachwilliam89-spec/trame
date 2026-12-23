@@ -7,6 +7,9 @@
   >
   <p class="comparison-eyebrow">{{ page.heading.eyebrow }}</p>
   <h1>Ce qui a changé</h1>
+  @if (page.headline; as headline) {
+  <p class="comparison-headline"><tr-readable-change [text]="headline" /></p>
+  }
   <p class="comparison-versions">
     <b>Avant</b> : {{ page.heading.beforeLabel }} · <b>Après</b> : {{ page.heading.afterLabel }}
   </p>
@@ -18,6 +21,58 @@
 </p>
 } @if (page.keptPlanning; as keptPlanning) {
 <p class="comparison-kept">{{ keptPlanning }}</p>
+} @if (page.results; as results) {
+<section class="comparison-totals" aria-label="Résultat de la comparaison">
+  <p>
+    <strong
+      >{{ results.summary.after.assignedPlaces }} sur {{ results.summary.after.requiredPlaces
+      }}</strong
+    >
+    places pourvues après
+  </p>
+  <p class="comparison-meta">
+    Avant : {{ results.summary.before.assignedPlaces }} sur {{ results.summary.before.requiredPlaces
+    }} @if (results.summary.after.assignedPlaces > results.summary.before.assignedPlaces) {
+    <span class="comparison-delta">
+      · +{{ results.summary.after.assignedPlaces - results.summary.before.assignedPlaces }} places
+      pourvues
+    </span>
+    } @else if (results.summary.after.assignedPlaces < results.summary.before.assignedPlaces) {
+    <span
+      class="comparison-delta"
+      [class.comparison-gap]="results.summary.after.missingPlaces > results.summary.before.missingPlaces"
+    >
+      · {{ results.summary.after.assignedPlaces - results.summary.before.assignedPlaces }} places
+      pourvues
+    </span>
+    }
+  </p>
+  <p class="comparison-proof-verdict">{{ page.proof.after.verdict }}</p>
+  <dl class="comparison-measures">
+    <div>
+      <dt>Places non pourvues</dt>
+      <dd>
+        Avant : {{ results.summary.before.missingPlaces }} · Après : {{
+        results.summary.after.missingPlaces }}
+      </dd>
+    </div>
+    <div>
+      <dt>Heures planifiées</dt>
+      <dd>
+        Avant : {{ results.summary.before.plannedHoursLabel }} · Après : {{
+        results.summary.after.plannedHoursLabel }}
+      </dd>
+    </div>
+    <div>
+      <dt>Affectations</dt>
+      <dd>
+        {{ results.summary.assignments.removed }} retirées · {{ results.summary.assignments.added }}
+        ajoutées · {{ results.summary.assignments.moved }} déplacées · {{
+        results.summary.assignments.unchanged }} inchangées
+      </dd>
+    </div>
+  </dl>
+</section>
 }
 <section class="comparison-section" aria-labelledby="comparison-modification">
   <h2 id="comparison-modification">La modification</h2>
@@ -37,18 +92,179 @@
   </ul>
   }
 </section>
-@if (page.warnings.length > 0) {
-<section class="comparison-section comparison-warnings" aria-labelledby="comparison-warnings">
-  <h2 id="comparison-warnings">Avertissements du calcul</h2>
-  <ul>
-    @for (warning of page.warnings; track $index) {
-    <li>{{ warning }}</li>
+@if (page.blockingNote; as blockingNote) {
+<p class="comparison-blocking">{{ blockingNote }}</p>
+} @if (page.results; as results) {
+<section class="comparison-section" aria-labelledby="comparison-employees">
+  <h2 id="comparison-employees">Salariés concernés</h2>
+  @if (results.unchangedAssignments; as unchangedAssignments) {
+  <p>{{ unchangedAssignments }}</p>
+  } @for (employee of results.employees; track employee.employeeId) {
+  <article class="comparison-person">
+    <h3>{{ employee.name }}</h3>
+    @if (employee.hours; as hours) {
+    <p>
+      <tr-readable-change [text]="hours.hoursLabel" /> · {{ hours.landmark }} @if (hours.boundLabel)
+      { ({{ hours.boundLabel }}) }
+    </p>
+    @if (hours.contractLabel; as contractLabel) {
+    <p class="comparison-meta">
+      Contrat : {{ contractLabel }} · Minimum restant : {{ hours.remainingMinimumLabel }}
+    </p>
+    } } @if (employee.assignments; as changes) {
+    <ul class="comparison-assignments">
+      @for (assignment of changes.removed; track assignment.key) {
+      <li>
+        <ng-container
+          [ngTemplateOutlet]="assignmentDetails"
+          [ngTemplateOutletContext]="{ $implicit: assignment, label: 'Retirée' }"
+        />
+      </li>
+      } @for (assignment of changes.added; track assignment.key) {
+      <li>
+        <ng-container
+          [ngTemplateOutlet]="assignmentDetails"
+          [ngTemplateOutletContext]="{ $implicit: assignment, label: 'Ajoutée' }"
+        />
+      </li>
+      } @for (move of changes.moved; track move.from.key) {
+      <li>
+        <p><strong>Déplacée</strong></p>
+        <ng-container
+          [ngTemplateOutlet]="assignmentDetails"
+          [ngTemplateOutletContext]="{ $implicit: move.from, label: 'Départ' }"
+        />
+        <ng-container
+          [ngTemplateOutlet]="assignmentDetails"
+          [ngTemplateOutletContext]="{ $implicit: move.to, label: 'Arrivée' }"
+        />
+      </li>
+      }
+    </ul>
+    }
+  </article>
+  } @if (results.unchanged.length > 0) {
+  <details class="comparison-unchanged">
+    <summary>Afficher les affectations inchangées ({{ results.unchanged.length }})</summary>
+    <ul>
+      @for (assignment of results.unchanged; track assignment.key) {
+      <li>
+        {{ assignment.name }} · {{ assignment.label }} @if (assignment.hoursChanged) {
+        <strong>· Horaires changés</strong> }
+      </li>
+      }
+    </ul>
+  </details>
+  }
+</section>
+<section class="comparison-section" aria-labelledby="comparison-coverage">
+  <h2 id="comparison-coverage">Couverture de la semaine</h2>
+  <div class="comparison-week">
+    @for (day of results.coverageWeek; track day.date) {
+    <div class="comparison-day">
+      <h3>{{ day.label }}</h3>
+      @for (slot of day.slots; track slot.shiftTemplateId) {
+      <div
+        class="comparison-slot"
+        [class.comparison-gap]="slot.after.assigned < slot.after.required"
+        [class.comparison-slot-changed]="slot.hasChange"
+      >
+        <p><strong>{{ slot.label }}</strong></p>
+        <p>Après : {{ slot.after.assigned }} sur {{ slot.after.required }}</p>
+        @if (slot.hasChange) {
+        <p class="comparison-meta">
+          Avant : {{ slot.before.assigned }} sur {{ slot.before.required }}
+        </p>
+        } @for (position of slot.positions; track position.key) {
+        <p class="comparison-position">
+          <strong>{{ position.positionName }}</strong>
+          <span>
+            Avant : {{ position.before.assigned }} sur {{ position.before.required }} · Après : {{
+            position.after.assigned }} sur {{ position.after.required }}
+          </span>
+        </p>
+        }
+      </div>
+      } @empty {
+      <p class="comparison-meta">Aucun besoin</p>
+      }
+    </div>
+    }
+  </div>
+  <h3>Places non pourvues</h3>
+  @if (results.shortfalls.length === 0) {
+  <p>Aucune place non pourvue.</p>
+  } @else {
+  <ul class="comparison-shortfalls">
+    @for (slot of results.shortfalls; track slot.date + '/' + slot.shiftTemplateId) {
+    <li>
+      <strong>{{ slot.slotLabel }}</strong>@if (slot.summary; as summary) { : {{ summary }} } @if
+      (slot.positionLines.length > 0) {
+      <ul>
+        @for (line of slot.positionLines; track $index) {
+        <li>{{ line }}</li>
+        }
+      </ul>
+      }
+    </li>
     }
   </ul>
+  <p class="comparison-meta">Trame n’indique pas encore pourquoi une place reste non pourvue.</p>
+  }
 </section>
-} @if (page.blockingNote; as blockingNote) {
-<p class="comparison-blocking">{{ blockingNote }}</p>
-} } } @case ('refused') { @if (refusal(); as refusal) {
+}
+<section class="comparison-section" aria-labelledby="comparison-proof">
+  <h2 id="comparison-proof">Preuve du calcul</h2>
+  <div class="comparison-proof-columns">
+    @for (column of [{ label: 'Avant', proof: page.proof.before }, { label: 'Après', proof:
+    page.proof.after }]; track column.label) {
+    <article class="comparison-proof">
+      <h3>{{ column.label }} · <span class="comparison-status">{{ column.proof.status }}</span></h3>
+      <p>{{ column.proof.scope }}.</p>
+      <dl>
+        <dt>Mode</dt>
+        <dd>{{ column.proof.modeLabel }}</dd>
+        <dt>Horodatage</dt>
+        <dd>{{ column.proof.finishedLabel }}</dd>
+        @if (column.proof.durationLabel) {
+        <dt>Durée</dt>
+        <dd>{{ column.proof.durationLabel }}</dd>
+        }
+        <dt>Identifiant</dt>
+        <dd><code>{{ column.proof.shortId }}</code></dd>
+      </dl>
+      @if (column.proof.rules.length > 0) {
+      <h4>Règles vérifiées</h4>
+      <ul>
+        @for (rule of column.proof.rules; track rule.label) {
+        <li>
+          {{ rule.label }} @if (rule.changed) { <strong>· Valeur modifiée</strong> } @if
+          (rule.reference) { <span class="comparison-meta">· {{ rule.reference }}</span> }
+        </li>
+        }
+      </ul>
+      } @if (column.proof.warnings.length > 0) {
+      <div class="comparison-warnings">
+        <h4>Avertissements du calcul</h4>
+        <ul>
+          @for (warning of column.proof.warnings; track $index) {
+          <li>{{ warning }}</li>
+          }
+        </ul>
+      </div>
+      } @if (column.proof.excluded.length > 0) {
+      <h4>Salariés hors du calcul</h4>
+      <ul>
+        @for (excluded of column.proof.excluded; track $index) {
+        <li>{{ excluded }}</li>
+        }
+      </ul>
+      }
+    </article>
+    }
+  </div>
+</section>
+} } @case ('refused') { @if (refusal(); as refusal) {
 <section class="comparison-notice">
   <h1>{{ refusal.reason }}</h1>
   <p>{{ refusal.detail }}</p>
@@ -79,6 +295,34 @@
   <p role="status">Lecture des deux plannings…</p>
 </section>
 } } }
+
+<ng-template #assignmentDetails let-assignment let-label="label">
+  <div class="comparison-assignment">
+    <div>
+      <p>
+        <strong>{{ label }}</strong> · {{ assignment.dayLabel }} · {{ assignment.shiftLabel }} · {{
+        assignment.positionName }}
+      </p>
+      <p class="comparison-meta">{{ assignment.hours }}</p>
+      @if (assignment.facts.length > 0) {
+      <ul>
+        @for (fact of assignment.facts; track $index) {
+        <li>{{ fact }}</li>
+        }
+      </ul>
+      }
+    </div>
+    <div>
+      <p><tr-readable-change [text]="assignment.coverage.label" /></p>
+      @let missing = assignment.coverage.after.required - assignment.coverage.after.assigned; @if
+      (missing > 0) {
+      <p class="comparison-meta">
+        {{ missing }} {{ missing === 1 ? 'place non pourvue' : 'places non pourvues' }}
+      </p>
+      }
+    </div>
+  </div>
+</ng-template>
 
 <!-- Une génération introuvable ou d'un autre espace : le même message (pas d'indice sur l'existence). -->
 <ng-template #notFound>

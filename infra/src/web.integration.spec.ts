@@ -323,7 +323,7 @@ describe('Front Guidé construit et chaîne réelle', () => {
     ['Firefox', firefox],
     ['WebKit', webkit],
   ] as const) {
-    it(`${name} : comparaison ouverte par son adresse, puis introuvable, accessibilité (US-095)`, async () => {
+    it(`${name} : comparaison ouverte depuis le planning, puis introuvable, accessibilité (US-095)`, async () => {
       const browser: Browser = await launchTestBrowser(browserType);
       const page = await (await browser.newContext()).newPage();
       const errors: string[] = [];
@@ -349,13 +349,27 @@ describe('Front Guidé construit et chaîne réelle', () => {
         await page.unroute(startAddress);
 
         const compared = new URLSearchParams({ avant: beforeId, apres: afterId });
-        await openAsManager(page, `/planning/comparaison?${compared.toString()}`);
+        const link = page.getByRole('link', { name: 'Voir ce qui a changé', exact: true });
+        expect(await link.getAttribute('href')).toBe(
+          `/planning/comparaison?${compared.toString()}`,
+        );
+        await link.click();
+        await page.waitForURL(
+          (url) => url.pathname + url.search === `/planning/comparaison?${compared.toString()}`,
+        );
         await page.getByRole('heading', { name: 'Ce qui a changé', exact: true }).waitFor();
         expect(await page.locator('.comparison-versions').innerText()).toMatch(
           /lancé au plus près du planning d’avant$/,
         );
         expect(await page.locator('.comparison-summary').innerText()).toBe(
           'Mêmes données pour les deux calculs',
+        );
+        await page.getByRole('heading', { name: 'Preuve du calcul', exact: true }).waitFor();
+        await page
+          .getByRole('heading', { name: 'Couverture de la semaine', exact: true })
+          .waitFor();
+        expect(await page.locator('.comparison-headline').innerText()).toContain(
+          'Aucune affectation ne change.',
         );
         await noViolations(page);
         await page.emulateMedia({ colorScheme: 'dark' });

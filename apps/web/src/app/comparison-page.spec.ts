@@ -194,6 +194,18 @@ describe('Page de comparaison (US-095)', () => {
     expect(page.querySelector('.comparison-verdict')).toBeNull();
   });
 
+  it('affiche le bilan, la couverture de la semaine et la preuve de chaque calcul', async () => {
+    const { page } = await render();
+
+    expect(text(page.querySelector('.comparison-headline'))).toBe(
+      'Le repos quotidien minimal passe à 12 h. Aucune affectation ne change.',
+    );
+    expect(text(page.querySelector('.comparison-totals'))).toContain('places pourvues après');
+    expect(page.querySelectorAll('.comparison-day')).toHaveLength(7);
+    expect(page.querySelectorAll('.comparison-proof')).toHaveLength(2);
+    expect(text(page.querySelector('.comparison-proof-columns'))).toContain('Valeur modifiée');
+  });
+
   it('BDD : aucun planning après : le verdict d’abord, en encre, et le planning d’avant reste affiché', async () => {
     comparison.generations.set({
       before,
@@ -227,6 +239,8 @@ describe('Page de comparaison (US-095)', () => {
       'Trame n’indique pas encore quelle donnée bloque.',
     );
     expect(text(page)).not.toContain('places pourvues');
+    expect(page.querySelector('.comparison-week')).toBeNull();
+    expect(text(page.querySelector('.comparison-proof-columns'))).toContain('Après · INFEASIBLE');
   });
 
   it('BDD : deux semaines différentes : la comparaison est refusée, la semaine est proposée', async () => {
