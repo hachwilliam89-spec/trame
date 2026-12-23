@@ -352,7 +352,7 @@ describe('Front Guidé construit et chaîne réelle', () => {
         await openAsManager(page, `/planning/comparaison?${compared.toString()}`);
         await page.getByRole('heading', { name: 'Ce qui a changé', exact: true }).waitFor();
         expect(await page.locator('.comparison-versions').innerText()).toMatch(
-          /qui change le moins possible le planning d’avant$/,
+          /lancé au plus près du planning d’avant$/,
         );
         expect(await page.locator('.comparison-summary').innerText()).toBe(
           'Mêmes données pour les deux calculs',

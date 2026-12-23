@@ -171,7 +171,7 @@ describe('Page de comparaison (US-095)', () => {
       'Semaine 48 · 23–29 novembre 2026 · Entrepôt de démonstration',
     );
     expect(text(page.querySelector('.comparison-versions'))).toBe(
-      'Avant : planning calculé à 14 h 02 · Après : nouveau calcul à 14 h 09, qui change le moins possible le planning d’avant',
+      'Avant : planning calculé à 14 h 02 · Après : nouveau calcul à 14 h 09, lancé au plus près du planning d’avant',
     );
     expect(linkNamed(page, 'Planning de la semaine 48').getAttribute('href')).toBe(
       `/planning?site=${SITE}&semaine=2026-11-23`,

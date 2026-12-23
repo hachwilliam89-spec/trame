@@ -3,7 +3,7 @@ import type { PlanningCatalog } from '@trame/web/scheduling/data-access';
 import { isoWeekNumber, weekRangeLabel } from '../calendar';
 import { calculationTimeLabel } from './calculation-proof';
 import type { InputChanges } from './changed-inputs';
-import { compareGenerations } from './compare-generations';
+import { compareGenerations, hasPlanning } from './compare-generations';
 
 /** Ce que l'en-tête dit des deux calculs : la semaine, puis ce que désignent « avant » et « après ». */
 export interface ComparisonHeading {
@@ -14,7 +14,7 @@ export interface ComparisonHeading {
   eyebrow: string;
   /** `planning calculé à 14 h 02`. */
   beforeLabel: string;
-  /** `nouveau calcul à 14 h 09, qui change le moins possible le planning d’avant`. */
+  /** `nouveau calcul à 14 h 09, lancé au plus près du planning d’avant`. */
   afterLabel: string;
 }
 
@@ -39,15 +39,17 @@ export function comparisonHeading(
   catalog: PlanningCatalog,
 ): ComparisonHeading {
   const week = isoWeekNumber(after.weekStartsOn);
+  const beforeTime = calculationTimeLabel(before);
+  const beforeLabel = hasPlanning(before)
+    ? `planning calculé à ${beforeTime}`
+    : `calcul de ${beforeTime}`;
   const nearest =
-    after.referenceGenerationId === before.id
-      ? ', qui change le moins possible le planning d’avant'
-      : '';
+    after.referenceGenerationId === before.id ? ', lancé au plus près du planning d’avant' : '';
   return {
     backLabel: `Planning de la semaine ${week}`,
     backQuery: { site: after.siteId, semaine: after.weekStartsOn },
     eyebrow: `Semaine ${week} · ${weekRangeLabel(after.weekStartsOn)} · ${catalog.site.name}`,
-    beforeLabel: `planning calculé à ${calculationTimeLabel(before)}`,
+    beforeLabel,
     afterLabel: `nouveau calcul à ${calculationTimeLabel(after)}${nearest}`,
   };
 }

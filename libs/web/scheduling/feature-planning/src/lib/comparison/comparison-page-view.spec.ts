@@ -19,8 +19,15 @@ describe('en-tête de la comparaison (US-095)', () => {
       backQuery: { site: BEFORE.siteId, semaine: '2026-12-07' },
       eyebrow: 'Semaine 50 · 7–13 décembre 2026 · Entrepôt de démonstration',
       beforeLabel: 'planning calculé à 14 h 02',
-      afterLabel: 'nouveau calcul à 14 h 09, qui change le moins possible le planning d’avant',
+      afterLabel: 'nouveau calcul à 14 h 09, lancé au plus près du planning d’avant',
     });
+  });
+
+  it('dit « calcul » pour la génération d’avant quand elle n’a pas produit de planning', () => {
+    const before = withoutSchedule(BEFORE, 'INFEASIBLE');
+    const after = calculatedAt(demoGeneration('après'), '14:09');
+
+    expect(comparisonHeading(before, after, DEMO_CATALOG).beforeLabel).toBe('calcul de 14 h 02');
   });
 
   it('ne prête pas à un calcul complet de rester au plus près du planning d’avant', () => {
@@ -46,6 +53,9 @@ describe('page de comparaison, prête à afficher (US-095)', () => {
     const page = comparisonPageModel(BEFORE, recalculatedFrom(after, BEFORE), DEMO_CATALOG);
 
     expect(page).toMatchObject({
+      heading: {
+        afterLabel: 'nouveau calcul à 14 h 25, lancé au plus près du planning d’avant',
+      },
       verdicts: [
         'Calcul de 14 h 25 : aucun planning ne respecte les règles vérifiées avec ces données. Terminé en 1,8 s.',
       ],

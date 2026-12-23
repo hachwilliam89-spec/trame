@@ -141,7 +141,7 @@ export function comparisonRefusal(
  * Un planning n'existe qu'à l'issue OPTIMAL ou FEASIBLE, comme sur l'écran Planning : celui d'un
  * calcul annulé n'est pas affiché (ADR-0020).
  */
-function hasPlanning(generation: ScheduleGenerationV1): boolean {
+export function hasPlanning(generation: ScheduleGenerationV1): boolean {
   const status = generation.outcome?.result.status;
   return status === 'OPTIMAL' || status === 'FEASIBLE';
 }
