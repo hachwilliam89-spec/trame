@@ -48,3 +48,8 @@ overrides:
   # la version 8, module ES, par le `require` de Node 26, et n'en utilise que parse, parseFragment,
   # serialize et serializeOuter, inchangés.
   'parse5@>=7.0.0 <8.1.1': 8.1.1
+  # GHSA-42h4-gpjh-8xhf et GHSA-67qx-9g9r-35qr : les deux versions de css-select
+  # tirent des branches différentes de domutils. Les deux passent sur la version corrigée.
+  'domutils@>=1.3.0 <4.1.0': 4.1.0
+  # GHSA-mc5p-3gj7-h877 : les outils de développement utilisent encore es-toolkit 1.52.
+  'es-toolkit@>=1.26.0 <1.53.1': 1.53.1
