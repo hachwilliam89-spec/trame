@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import type { GridChanges } from './planning-versions';
 import type { PlanningView } from './planning-view';
 
 /**
@@ -13,4 +14,5 @@ import type { PlanningView } from './planning-view';
 })
 export class WeekCoverage {
   readonly view = input.required<PlanningView>();
+  readonly changes = input<GridChanges>();
 }

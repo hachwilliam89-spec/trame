@@ -144,6 +144,7 @@ describe('Page Planning', () => {
     phase: ReturnType<typeof signal<string>>;
     catalog: ReturnType<typeof signal<PlanningCatalog | undefined>>;
     latestAttempt: ReturnType<typeof signal<ScheduleGenerationV1 | null>>;
+    readGeneration: ReturnType<typeof vi.fn>;
     latestSchedule: ReturnType<typeof signal<ScheduleGenerationV1 | null>>;
     request: ReturnType<typeof signal<string>>;
     open: ReturnType<typeof vi.fn>;
@@ -161,6 +162,7 @@ describe('Page Planning', () => {
       phase: signal('ready'),
       catalog: signal<PlanningCatalog | undefined>(catalog),
       latestAttempt: signal<ScheduleGenerationV1 | null>(shown),
+      readGeneration: vi.fn(async () => shown),
       latestSchedule: signal<ScheduleGenerationV1 | null>(shown),
       request: signal('idle'),
       open: vi.fn(async () => undefined),
@@ -204,6 +206,60 @@ describe('Page Planning', () => {
     return button;
   }
 
+  it('BDD : Avant et Après changent la grille, les heures et le calcul sans relancer le moteur', async () => {
+    const after = generation('B', 'OPTIMAL');
+    const result = after.outcome?.result;
+    if (result?.status !== 'OPTIMAL') throw new Error('Planning attendu');
+    result.schedule.assignments.shift();
+    planning.latestSchedule.set({
+      ...after,
+      referenceGenerationId: 'A',
+      finishedAt: '2026-11-24T19:09:00.000Z',
+    });
+    const page = await render();
+    const beforeButton = buttonNamed(page, 'button', 'Avant');
+    const afterButton = buttonNamed(page, 'button', 'Après');
+    expect(afterButton.getAttribute('aria-pressed')).toBe('true');
+    expect(text(page.querySelector('.week-facts'))).toContain('14 h');
+    expect(text(rowOf(page, 'Nadia'))).toContain('Retirée');
+    expect(text(page)).toContain('Calcul de 20 h 09');
+    expect(text(page.querySelector('.week-facts'))).toContain('−7 h');
+    buttonNamed(page, '.employee-link', 'Nadia Guérin').click();
+    await TestBed.inject(ApplicationRef).whenStable();
+    buttonNamed(page, '.view-switch button', 'Jour').click();
+    beforeButton.click();
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(buttonNamed(page, '.employee-link', 'Nadia Guérin').getAttribute('aria-expanded')).toBe(
+      'false',
+    );
+    expect(beforeButton.getAttribute('aria-pressed')).toBe('true');
+    expect(text(page.querySelector('.week-facts'))).toContain('21 h');
+    expect(text(rowOf(page, 'Nadia'))).toContain('Retirée à 20 h 09');
+    expect(text(page)).toContain('Calcul de 20 h 05');
+    expect(text(page.querySelector('.day-switch'))).toContain('1 modif.');
+    afterButton.click();
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(text(page.querySelector('.week-facts'))).toContain('14 h');
+    expect(planning.readGeneration).toHaveBeenCalledTimes(1);
+    expect(planning.generate).not.toHaveBeenCalled();
+  });
+
+  it('conserve le planning sans bascule si la référence est inaccessible ou hors semaine', async () => {
+    planning.latestSchedule.set({ ...generation('B', 'OPTIMAL'), referenceGenerationId: 'A' });
+    planning.readGeneration.mockRejectedValueOnce(new Error('404'));
+    const page = await render();
+    expect(page.querySelector('.week-grid')).not.toBeNull();
+    expect(text(page)).toContain('Planning d’avant indisponible');
+    planning.readGeneration.mockResolvedValueOnce({
+      ...generation('A', 'OPTIMAL'),
+      weekStartsOn: '2026-11-30',
+    });
+    planning.latestSchedule.set({ ...generation('C', 'OPTIMAL'), referenceGenerationId: 'A' });
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(page.querySelector('.version-switch')).toBeNull();
+    expect(text(page)).toContain('Planning d’avant indisponible');
+  });
+
   it('BDD : le lien de comparaison vise le planning affiché et sa référence', async () => {
     planning.latestSchedule.set({ ...generation('B', 'OPTIMAL'), referenceGenerationId: 'A' });
     planning.latestAttempt.set(generation('C', 'INFEASIBLE'));
@@ -239,7 +295,7 @@ describe('Page Planning', () => {
     const nadiaShifts = Array.from(nadia?.querySelectorAll('button.shift') ?? []).map(text);
     expect(nadiaShifts).toEqual(['06–13:20 RÉC', '13:30–20:50']);
     expect(nadia?.querySelector('button.shift')?.getAttribute('aria-label')).toBe(
-      'Nadia Guérin, Lundi 23, Matin, 06 h–13 h 20, Réceptionnaire',
+      '06–13:20 RÉC, Nadia Guérin, Lundi 23, Matin, Réceptionnaire',
     );
     expect(text(nadia?.querySelector('.weekly-hours strong'))).toBe('14 h');
     expect(text(nadia?.querySelector('.weekly-hours .meta'))).toBe('Contrat 14–21 h');

@@ -13,6 +13,7 @@ export interface WeekSummary {
   missingDetail: string | undefined;
   /** `350 h` : travail effectif de toutes les affectations. */
   plannedHoursLabel: string;
+  plannedMinutes: number;
   /** Règles que le moteur a vérifiées pour ce planning : six pour une génération d'avant US-033. */
   checkedRulesCount: number;
   /** `7 règles`, `1 règle`. */
@@ -47,6 +48,7 @@ export function weekSummary(
     missingPlaces,
     missingDetail: missingDetail(coverage.gaps),
     plannedHoursLabel: durationLabel(plannedMinutes),
+    plannedMinutes,
     checkedRulesCount,
     checkedRulesLabel: `${checkedRulesCount} règle${checkedRulesCount > 1 ? 's' : ''}`,
     engineLabel: outcome === undefined ? undefined : engineLabel(outcome.solveSeconds),

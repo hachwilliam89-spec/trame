@@ -2,7 +2,7 @@ import type { ScheduleGenerationV1 } from '@trame/shared/contracts/scheduling';
 import { durationLabel, localTimeLabel } from '../calendar';
 import type { PlannedShift } from '../planning-facts';
 import type { ChangedInput } from './changed-inputs';
-import type { GenerationPair } from './generation-pair';
+import type { ComparedShift, GenerationPair } from './generation-pair';
 
 type Pause = NonNullable<ScheduleGenerationV1['problem']['shifts'][number]['breaks']>[number];
 
@@ -152,4 +152,13 @@ function pauseMinutes(pauses: readonly Pause[]): number {
 
 function minutesLabel(minutes: number): string {
   return minutes < 60 ? `${minutes} min` : durationLabel(minutes);
+}
+
+export function assignmentHoursChanged({ before, after }: ComparedShift): boolean {
+  if (!before || !after) return false;
+  return (
+    before.hours !== after.hours ||
+    before.shift.effectiveMinutes !== after.shift.effectiveMinutes ||
+    pausesChanged(before.shift.breaks, after.shift.breaks)
+  );
 }

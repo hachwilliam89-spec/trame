@@ -33,9 +33,6 @@ export interface GenerationPair {
   nameOf(employeeId: string): string;
 }
 
-/** Un salarié de l'instantané que le site ne connaît plus : il reste compté, sans nom. */
-const REMOVED_EMPLOYEE = 'Salarié retiré du site';
-
 export function generationPair(
   before: ScheduleGenerationV1,
   after: ScheduleGenerationV1,
@@ -43,17 +40,11 @@ export function generationPair(
 ): GenerationPair {
   const beforeFacts = planningFacts(before, catalog);
   const afterFacts = planningFacts(after, catalog);
-  const names = new Map(
-    catalog.employees.map((employee) => [
-      employee.id,
-      `${employee.firstName} ${employee.lastName}`,
-    ]),
-  );
   return {
     before: { generation: before, facts: beforeFacts },
     after: { generation: after, facts: afterFacts },
     shifts: comparedShifts(beforeFacts, afterFacts),
-    nameOf: (employeeId) => names.get(employeeId) ?? REMOVED_EMPLOYEE,
+    nameOf: afterFacts.nameOf,
   };
 }
 

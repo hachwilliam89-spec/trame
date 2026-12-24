@@ -8,11 +8,13 @@ import {
   computed,
   inject,
   input,
+  linkedSignal,
   signal,
   viewChild,
 } from '@angular/core';
 import { foundLabel, matchesEmployee } from './employee-search';
 import type { DisplayedDay, PlanningView } from './planning-view';
+import type { GridChanges } from './planning-versions';
 import type { TeamGroup } from './team-groups';
 import type { TeamCell, TeamRow } from './team-view';
 import { WeekCoverage } from './week-coverage';
@@ -46,10 +48,15 @@ interface SelectedCell {
 })
 export class TeamGrid {
   readonly view = input.required<PlanningView>();
+  readonly changes = input<GridChanges>();
+  readonly before = input(false);
 
   private readonly injector = inject(Injector);
   private readonly narrow = signal(false);
-  private readonly selectedCell = signal<SelectedCell | undefined>(undefined);
+  private readonly selectedCell = linkedSignal<SelectedCell | undefined>(() => {
+    this.view();
+    return undefined;
+  });
   private readonly chosenDay = signal<string | undefined>(undefined);
   private readonly closeButton = viewChild<ElementRef<HTMLButtonElement>>('closeButton');
   private readonly searchField = viewChild<ElementRef<HTMLInputElement>>('searchField');
@@ -57,15 +64,20 @@ export class TeamGrid {
 
   protected readonly mode = signal<GridMode>('week');
   protected readonly query = signal('');
-  protected readonly openEmployeeId = signal<string | undefined>(undefined);
+  protected readonly openEmployeeId = linkedSignal<string | undefined>(() => {
+    this.view();
+    return undefined;
+  });
   protected readonly canShowWeek = computed(() => !this.narrow());
   /** Sur écran étroit, la semaine s'affiche jour par jour. */
   protected readonly shownMode = computed<GridMode>(() => {
     const mode = this.mode();
     return mode === 'week' && this.narrow() ? 'day' : mode;
   });
-  protected readonly dayChoices = computed(() => this.view().days.filter((day) => day.hasNeeds));
-  protected readonly shownDay = computed(() => {
+  protected readonly dayChoices = computed(() =>
+    this.view().days.filter((day) => day.hasNeeds || this.changes()?.days.has(day.date)),
+  );
+  protected readonly shownDay = computed<DisplayedDay | undefined>(() => {
     const choices = this.dayChoices();
     const chosen = choices.find((day) => day.date === this.chosenDay());
     return chosen ?? choices[0];
@@ -149,7 +161,8 @@ export class TeamGrid {
   }
 
   protected cellLabel(row: TeamRow, day: DisplayedDay, cell: TeamCell): string {
-    return `${row.name}, ${day.name} ${day.dayOfMonth}, ${cell.shiftLabel}, ${cell.hours}, ${cell.positionName}`;
+    const visible = cell.roleTag ? `${cell.compactHours} ${cell.roleTag}` : cell.compactHours;
+    return `${visible}, ${row.name}, ${day.name} ${day.dayOfMonth}, ${cell.shiftLabel}, ${cell.positionName}`;
   }
 
   protected toggleEmployee(row: TeamRow, trigger: EventTarget | null): void {

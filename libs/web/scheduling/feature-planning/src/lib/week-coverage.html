@@ -12,12 +12,17 @@
   </thead>
   @for (day of view().coverageByDay; track day.date) {
   <tbody>
-    @for (row of day.rows; track row.shiftTemplateId + row.positionName) {
+    @for (row of day.rows; track row.shiftTemplateId + row.positionId) {
     <tr [class.understaffed]="row.missing > 0">
       <td>{{ row.dayLabel }}</td>
       <td>{{ row.shiftLabel }}</td>
       <td>{{ row.positionName }}</td>
-      <td>{{ row.ratioLabel }}</td>
+      <td>
+        {{ row.ratioLabel }} @if (changes()?.positions.has(row.date + '/' + row.shiftTemplateId +
+        '/' + row.positionId)) {
+        <small class="change-count">Modifié</small>
+        }
+      </td>
     </tr>
     }
   </tbody>

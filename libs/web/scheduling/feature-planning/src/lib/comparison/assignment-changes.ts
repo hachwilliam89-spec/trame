@@ -5,7 +5,7 @@ import {
   lostAssignmentFacts,
   type FactIndex,
 } from './change-facts';
-import { pausesChanged } from './changed-slot-hours';
+import { assignmentHoursChanged } from './changed-slot-hours';
 import { positionCoverage, type PositionCoverage } from './coverage-changes';
 import type { ComparedShift, GenerationPair } from './generation-pair';
 
@@ -125,11 +125,7 @@ function recordLost(
   rank: number,
 ): void {
   const after = compared.after;
-  const hoursChanged =
-    after !== undefined &&
-    (before.hours !== after.hours ||
-      before.shift.effectiveMinutes !== after.shift.effectiveMinutes ||
-      pausesChanged(before.shift.breaks, after.shift.breaks));
+  const hoursChanged = assignmentHoursChanged(compared);
   for (const employeeId of before.employeeIds) {
     const tally = tallyOf(tallying.tallies, employeeId);
     if (after?.employeeIds.includes(employeeId)) {

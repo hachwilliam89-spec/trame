@@ -236,6 +236,7 @@ describe('modèle d’affichage du planning', () => {
       missingPlaces: 1,
       missingDetail: 'sam. matin',
       plannedHoursLabel: '35 h',
+      plannedMinutes: 2100,
       checkedRulesCount: 4,
       checkedRulesLabel: '4 règles',
       engineLabel: 'Proposé par le moteur · 0,2 s',

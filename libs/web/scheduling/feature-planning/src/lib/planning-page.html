@@ -35,7 +35,7 @@
     <h1>{{ heading.rangeLabel }}</h1>
     @if (view(); as view) {
     <p class="week-status">
-      @if (view.summary.engineLabel; as engineLabel) {
+      @if (engine() ?? view.summary.engineLabel; as engineLabel) {
       <span class="engine-pill">{{ engineLabel }}</span>
       } @else {
       <strong>Planning proposé</strong>
@@ -57,11 +57,36 @@
   </button>
   }
 </header>
-} @if (view(); as view) {
-<dl class="week-facts" aria-label="Chiffres de la semaine">
+} @if (view(); as view) { @if (changes()) {
+<div class="version-switch view-switch" role="group" aria-label="Version du planning">
+  <button type="button" [attr.aria-pressed]="showBefore()" (click)="showBefore.set(true)">
+    Avant
+  </button>
+  <button type="button" [attr.aria-pressed]="!showBefore()" (click)="showBefore.set(false)">
+    Après
+  </button>
+</div>
+<p role="status" class="visually-hidden">
+  {{ showBefore() ? 'Avant' : 'Après' }} · {{ engine() }} · {{ view.summary.assignedPlaces }} sur {{
+  view.summary.requiredPlaces }}
+</p>
+} @else if (reference.error()) {
+<p class="meta" role="status">
+  Planning d’avant indisponible.
+  <button type="button" class="quiet-button" (click)="reference.reload()">Réessayer</button>
+</p>
+}
+<dl class="week-facts" [class.degraded]="deltas()?.degraded" aria-label="Chiffres de la semaine">
   <div>
     <dt>Places pourvues</dt>
-    <dd>{{ view.summary.assignedPlaces }}<small> / {{ view.summary.requiredPlaces }}</small></dd>
+    <dd>
+      {{ view.summary.assignedPlaces }}<small> / {{ view.summary.requiredPlaces }}</small> @if
+      (deltas()?.assigned; as delta) {
+      <small class="version-delta"
+        ><span class="visually-hidden">Écart avec le planning d’avant : </span>{{ delta }}</small
+      >
+      }
+    </dd>
   </div>
   <div>
     <dt>Couverture</dt>
@@ -72,12 +97,22 @@
     <dd>
       {{ view.summary.missingPlaces }}@if (view.summary.missingDetail; as detail) {<small>
         · {{ detail }}</small
-      >}
+      >} @if (deltas()?.missing; as delta) {
+      <small class="version-delta"
+        ><span class="visually-hidden">Écart avec le planning d’avant : </span>{{ delta }}</small
+      >
+      }
     </dd>
   </div>
   <div>
     <dt>Heures planifiées</dt>
-    <dd>{{ view.summary.plannedHoursLabel }}</dd>
+    <dd>
+      {{ view.summary.plannedHoursLabel }} @if (deltas()?.hours; as delta) {
+      <small class="version-delta"
+        ><span class="visually-hidden">Écart avec le planning d’avant : </span>{{ delta }}</small
+      >
+      }
+    </dd>
   </div>
   <div>
     <dt>Contraintes du moteur respectées</dt>
@@ -112,7 +147,7 @@
 >
 } @if (view(); as view) {
 <section class="team" aria-labelledby="planning-team-title">
-  <tr-team-grid [view]="view" />
+  <tr-team-grid [view]="view" [changes]="changes()" [before]="showBefore()" />
   @for (excluded of view.excluded; track $index) {
   <p class="meta excluded">Hors du calcul : {{ excluded.name }}, {{ excluded.reason }}.</p>
   }

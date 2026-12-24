@@ -348,6 +348,22 @@ describe('Front Guidé construit et chaîne réelle', () => {
         const afterId = await generateWeek(page);
         await page.unroute(startAddress);
 
+        const before = page.getByRole('button', { name: 'Avant', exact: true });
+        const after = page.getByRole('button', { name: 'Après', exact: true });
+        expect(await after.getAttribute('aria-pressed')).toBe('true');
+        await before.press('Space');
+        expect(await before.getAttribute('aria-pressed')).toBe('true');
+        await noViolations(page);
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await page.setViewportSize({ width: 320, height: 900 });
+        await page.locator('.day-switch').waitFor();
+        await after.click();
+        expect(await after.getAttribute('aria-pressed')).toBe('true');
+        expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(
+          false,
+        );
+        await page.setViewportSize({ width: 1280, height: 900 });
+
         const compared = new URLSearchParams({ avant: beforeId, apres: afterId });
         const link = page.getByRole('link', { name: 'Voir ce qui a changé', exact: true });
         expect(await link.getAttribute('href')).toBe(

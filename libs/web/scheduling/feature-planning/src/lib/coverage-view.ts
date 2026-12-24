@@ -12,6 +12,7 @@ export interface CoverageRow {
   /** Travail effectif d'une affectation à ce créneau. */
   effectiveMinutes: number;
   hours: string;
+  positionId: string;
   positionName: string;
   required: number;
   assigned: number;
@@ -56,6 +57,7 @@ export function coverageRows(facts: PlanningFacts): CoverageRow[] {
       shiftLabel: planned.kind.label,
       effectiveMinutes: planned.shift.effectiveMinutes,
       hours: planned.kind.hours,
+      positionId: planned.shift.positionId,
       positionName: planned.positionName,
       required,
       assigned,
