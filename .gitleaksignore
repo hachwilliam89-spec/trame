@@ -11,3 +11,8 @@
 # Clé de liste fictive d'un test du panneau (US-094), relevée dans la relecture de la PR 149.
 # Ce n'est pas un secret ; la donnée a été corrigée ensuite, seul ce commit de la PR la contient.
 28b7faf3c9ccf52b6337377b5659edf6b4e6294b:libs/web/scheduling/feature-planning/src/lib/scenario/modification-lines.spec.ts:generic-api-key:79
+#
+# Deux clés d'entrée fictives d'un test (US-021, PR 152), des UUID inventés pour ce fichier.
+# Ce ne sont pas des secrets ; les données ont été remplacées ensuite, seul ce commit les contient.
+f89d80f79a62b828bc18847260507444b50ab991:apps/api/src/app/demo/access/enter-demo.spec.ts:generic-api-key:9
+f89d80f79a62b828bc18847260507444b50ab991:apps/api/src/app/demo/access/enter-demo.spec.ts:generic-api-key:10
