@@ -84,8 +84,8 @@ function pauseChange(
   after: readonly Pause[] | undefined,
   timeZone: string,
 ): string | undefined {
-  if (before === undefined || after === undefined) return undefined;
-  if (samePauses(before, after)) return undefined;
+  if (before === undefined || after === undefined || !pausesChanged(before, after))
+    return undefined;
   return `${pausesLabel(before, timeZone)} → ${pausesLabel(after, timeZone)}`;
 }
 
@@ -104,6 +104,13 @@ function pauseNote(
   const minutes = pauseMinutes(after);
   if (minutes === 0) return '';
   return `pause de ${minutesLabel(minutes)}`;
+}
+
+export function pausesChanged(
+  before: readonly Pause[] | undefined,
+  after: readonly Pause[] | undefined,
+): boolean {
+  return before !== undefined && after !== undefined && !samePauses(before, after);
 }
 
 /** Deux instants égaux s'écrivent parfois avec des décalages différents : on compare l'instant. */

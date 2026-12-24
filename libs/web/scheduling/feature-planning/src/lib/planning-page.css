@@ -673,3 +673,11 @@ tr-planning-page .no-match {
     flex: 1 1 100%;
   }
 }
+
+tr-planning-page .planning-comparison-link {
+  display: inline-block;
+  margin-top: var(--space-2);
+  color: var(--brand-warp);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

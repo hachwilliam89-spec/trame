@@ -54,6 +54,22 @@ export interface SlotShortfall {
   positionLines: string[];
 }
 
+export interface CoverageSlot {
+  shiftTemplateId: string;
+  label: string;
+  before: CoverageCount;
+  after: CoverageCount;
+  /** Les postes modifiés ou encore en manque, avec leurs deux chiffres. */
+  positions: PositionCoverage[];
+  hasChange: boolean;
+}
+
+export interface CoverageDay {
+  date: string;
+  label: string;
+  slots: CoverageSlot[];
+}
+
 interface SlotGroup {
   date: string;
   shiftTemplateId: string;
@@ -126,6 +142,40 @@ export function slotShortfalls(shortfalls: readonly RemainingShortfall[]): SlotS
     groups.set(key, group);
   }
   return [...groups.values()].map(describeSlot);
+}
+
+/** Les cases de la semaine dans l’ordre du site, avec un total par jour et créneau. */
+export function coverageWeek(pair: GenerationPair): CoverageDay[] {
+  const slotsByDate = new Map<string, Map<string, CoverageSlot>>();
+  for (const shift of pair.shifts) {
+    const position = positionCoverage(shift);
+    const slots = slotsByDate.get(position.date) ?? new Map<string, CoverageSlot>();
+    const slot = slots.get(position.shiftTemplateId) ?? {
+      shiftTemplateId: position.shiftTemplateId,
+      label: shift.named.kind.label,
+      before: { assigned: 0, required: 0 },
+      after: { assigned: 0, required: 0 },
+      positions: [],
+      hasChange: false,
+    };
+    addCoverage(slot.before, position.before);
+    addCoverage(slot.after, position.after);
+    const changed = !sameCount(position.before, position.after);
+    slot.hasChange ||= changed;
+    if (changed || missingOf(position.after) > 0) slot.positions.push(position);
+    slots.set(position.shiftTemplateId, slot);
+    slotsByDate.set(position.date, slots);
+  }
+  return pair.after.facts.days.map((day) => ({
+    date: day.date,
+    label: `${day.name} ${day.dayOfMonth}`,
+    slots: [...(slotsByDate.get(day.date)?.values() ?? [])],
+  }));
+}
+
+function addCoverage(total: CoverageCount, position: CoverageCount): void {
+  total.assigned += Math.min(position.assigned, position.required);
+  total.required += position.required;
 }
 
 function countOf(planned: PlannedShift | undefined): CoverageCount {

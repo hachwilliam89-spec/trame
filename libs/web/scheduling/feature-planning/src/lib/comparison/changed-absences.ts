@@ -69,13 +69,38 @@ function absenceInput(
   if (unchanged) return undefined;
   const kind = ABSENCE_KINDS[absenceKind(periodsBefore, periodsAfter)];
   const name = pair.nameOf(employee.id);
+  const headline =
+    kind.nature === 'added' ? addedAbsenceHeadline(pair.after, name, periodsAfter) : undefined;
   return {
     nature: kind.nature,
     title: kind.title,
     subject: absenceSubject(name, periodsBefore, periodsAfter, pair.after.facts.timeZone),
     change: valuedMinutesChange(minutesBefore, minutesAfter),
     detail: valuationDetail(pair, valuationBefore, valuationAfter),
+    ...(headline === undefined ? {} : { headline }),
   };
+}
+
+function addedAbsenceHeadline(
+  side: PairedGeneration,
+  name: string,
+  periods: readonly Period[],
+): string | undefined {
+  const [period] = periods;
+  if (periods.length !== 1 || period === undefined) return undefined;
+  const timeZone = side.facts.timeZone;
+  const start = localDateOf(period.startsAt, timeZone);
+  const end = localDateOf(period.endsAt, timeZone);
+  if (start !== previousDay(end)) return undefined;
+  if (
+    localMinutesOfDay(period.startsAt, timeZone) !== 0 ||
+    localMinutesOfDay(period.endsAt, timeZone) !== 0
+  ) {
+    return undefined;
+  }
+  const day = side.facts.days.find((candidate) => candidate.date === start);
+  if (day === undefined) return undefined;
+  return `${name} est absent ${day.name.toLocaleLowerCase('fr')}.`;
 }
 
 /** Mêmes périodes : seule la valorisation change. */

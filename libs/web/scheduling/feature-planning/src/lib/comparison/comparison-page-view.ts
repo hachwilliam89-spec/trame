@@ -3,7 +3,17 @@ import type { PlanningCatalog } from '@trame/web/scheduling/data-access';
 import { isoWeekNumber, weekRangeLabel } from '../calendar';
 import { calculationTimeLabel } from './calculation-proof';
 import type { InputChanges } from './changed-inputs';
-import { compareGenerations, hasPlanning } from './compare-generations';
+import {
+  compareGenerations,
+  hasPlanning,
+  type PlanningComparison,
+  type ProofColumns,
+} from './compare-generations';
+import type { EmployeeAssignmentChanges, UnchangedAssignment } from './assignment-changes';
+import { comparisonHeadline } from './comparison-headline';
+import type { ComparisonSummary } from './comparison-summary';
+import type { CoverageDay, SlotShortfall } from './coverage-changes';
+import type { HoursChange } from './hours-changes';
 
 /** Ce que l'en-tête dit des deux calculs : la semaine, puis ce que désignent « avant » et « après ». */
 export interface ComparisonHeading {
@@ -18,7 +28,7 @@ export interface ComparisonHeading {
   afterLabel: string;
 }
 
-/** La page prête à afficher ; la 2b de US-095 y ajoutera le contenu des deux plannings. */
+/** La page prête à afficher, que les deux calculs aient rendu un planning ou non. */
 export interface ComparisonPageModel {
   heading: ComparisonHeading;
   /** Les verdicts des calculs sans planning, celui d'après d'abord. */
@@ -26,9 +36,26 @@ export interface ComparisonPageModel {
   keptPlanning: string | undefined;
   /** Seulement quand aucun planning n'est possible : Trame ne dit pas encore pourquoi. */
   blockingNote: string | undefined;
-  /** Les avertissements du calcul d'après, relevés au lancement. */
-  warnings: string[];
+  headline: string | undefined;
   inputs: InputChanges;
+  proof: ProofColumns;
+  results: ComparisonResults | undefined;
+}
+
+interface EmployeeComparison {
+  employeeId: string;
+  name: string;
+  assignments: EmployeeAssignmentChanges | undefined;
+  hours: HoursChange | undefined;
+}
+
+interface ComparisonResults {
+  summary: ComparisonSummary;
+  employees: EmployeeComparison[];
+  unchangedAssignments: string | undefined;
+  unchanged: UnchangedAssignment[];
+  coverageWeek: CoverageDay[];
+  shortfalls: SlotShortfall[];
 }
 
 const BLOCKING_NOTE = 'Trame n’indique pas encore quelle donnée bloque.';
@@ -69,8 +96,17 @@ export function comparisonPageModel(
       verdicts: [],
       keptPlanning: undefined,
       blockingNote: undefined,
-      warnings: [],
+      headline: comparisonHeadline(comparison),
       inputs: comparison.inputs,
+      proof: comparison.proof,
+      results: {
+        summary: comparison.summary,
+        employees: employeeComparisons(comparison),
+        unchangedAssignments: comparison.unchangedAssignments,
+        unchanged: comparison.assignments.unchanged,
+        coverageWeek: comparison.coverageWeek,
+        shortfalls: comparison.shortfalls,
+      },
     };
   }
   const isInfeasible = after.outcome?.result.status === 'INFEASIBLE';
@@ -79,7 +115,22 @@ export function comparisonPageModel(
     verdicts: comparison.verdicts,
     keptPlanning: comparison.keptPlanning,
     blockingNote: isInfeasible ? BLOCKING_NOTE : undefined,
-    warnings: comparison.proof.after.warnings,
+    headline: undefined,
     inputs: comparison.inputs,
+    proof: comparison.proof,
+    results: undefined,
   };
+}
+
+function employeeComparisons(comparison: PlanningComparison): EmployeeComparison[] {
+  const assignments = new Map(
+    comparison.assignments.employees.map((employee) => [employee.employeeId, employee]),
+  );
+  const hours = new Map(comparison.hours.map((employee) => [employee.employeeId, employee]));
+  return [...new Set([...assignments.keys(), ...hours.keys()])].map((employeeId) => ({
+    employeeId,
+    name: assignments.get(employeeId)?.name ?? hours.get(employeeId)?.name ?? '',
+    assignments: assignments.get(employeeId),
+    hours: hours.get(employeeId),
+  }));
 }

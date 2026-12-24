@@ -103,7 +103,14 @@
   <button type="button" class="action" (click)="act()">{{ message().actionLabel }}</button>
   }
 </div>
-@if (view(); as view) {
+@if (comparisonQuery(); as comparisonQuery) {
+<a
+  class="planning-comparison-link"
+  routerLink="/planning/comparaison"
+  [queryParams]="comparisonQuery"
+  >Voir ce qui a changé</a
+>
+} @if (view(); as view) {
 <section class="team" aria-labelledby="planning-team-title">
   <tr-team-grid [view]="view" />
   @for (excluded of view.excluded; track $index) {

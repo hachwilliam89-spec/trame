@@ -106,6 +106,42 @@ describe('affectations : avant → après (US-095)', () => {
     expect(totals(changes)).toEqual({ removed: 0, added: 0, moved: 0, unchanged: 50 });
   });
 
+  it('signale un horaire modifié sans transformer une pause inconnue en changement', () => {
+    const before = demoGeneration('avant');
+    const [first, second, ...rest] = before.problem.shifts;
+    assert.isDefined(first);
+    assert.isDefined(second);
+    const unknownPause = { ...second };
+    delete unknownPause.breaks;
+    const after = {
+      ...before,
+      id: demoGeneration('après').id,
+      problem: {
+        ...before.problem,
+        shifts: [
+          {
+            ...first,
+            endsAt: new Date(Date.parse(first.endsAt) + 60 * 60_000).toISOString(),
+            effectiveMinutes: first.effectiveMinutes + 60,
+          },
+          unknownPause,
+          ...rest,
+        ],
+      },
+    };
+
+    const changes = assignmentChanges(generationPair(before, after, DEMO_CATALOG));
+
+    expect(changes.unchanged).toHaveLength(50);
+    const flagged = changes.unchanged.filter((assignment) => assignment.hoursChanged);
+    expect(flagged.length).toBeGreaterThan(0);
+    expect(
+      flagged.every((assignment) =>
+        assignment.key.startsWith(`${first.date}/${first.shiftTemplateId}/${first.positionId}/`),
+      ),
+    ).toBe(true);
+  });
+
   it('apparie dans l’ordre des jours une affectation perdue et une gagnée par le même salarié', () => {
     const lost: Assignment[] = [
       { person: 'julien', day: 1, slot: 'morning', position: 'orderPicker' },

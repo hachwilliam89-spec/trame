@@ -16,6 +16,8 @@ export interface HoursChange {
   landmark: string;
   /** `21 h, après 7 h d’absence`, `21–35 h, après 7 h d’absence (contrat 28–35 h)`. */
   boundLabel: string;
+  contractLabel: string | undefined;
+  remainingMinimumLabel: string | undefined;
 }
 
 interface Landmark {
@@ -35,11 +37,18 @@ export function hoursChanges(pair: GenerationPair): HoursChange[] {
     const minutesBefore = before.get(employeeId) ?? 0;
     const minutesAfter = after.get(employeeId) ?? 0;
     if (minutesBefore === minutesAfter) continue;
+    const contract = contracts.get(employeeId);
     changes.push({
       employeeId,
       name: pair.nameOf(employeeId),
       hoursLabel: `${durationLabel(minutesBefore)} → ${durationLabel(minutesAfter)}`,
-      ...landmarkOf(contracts.get(employeeId), minutesAfter, pair.after.facts.weeklyScaleMinutes),
+      ...landmarkOf(contract, minutesAfter, pair.after.facts.weeklyScaleMinutes),
+      contractLabel:
+        contract === undefined
+          ? undefined
+          : contractRange(contract.weeklyMinutesMin, contract.weeklyMinutesMax),
+      remainingMinimumLabel:
+        contract === undefined ? undefined : durationLabel(remainingMinimumOf(contract)),
     });
   }
   return changes.sort((left, right) => left.name.localeCompare(right.name, 'fr'));

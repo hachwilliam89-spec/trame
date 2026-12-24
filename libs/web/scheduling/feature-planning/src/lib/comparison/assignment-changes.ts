@@ -5,6 +5,7 @@ import {
   lostAssignmentFacts,
   type FactIndex,
 } from './change-facts';
+import { pausesChanged } from './changed-slot-hours';
 import { positionCoverage, type PositionCoverage } from './coverage-changes';
 import type { ComparedShift, GenerationPair } from './generation-pair';
 
@@ -40,6 +41,13 @@ export interface EmployeeAssignmentChanges {
   unchangedCount: number;
 }
 
+export interface UnchangedAssignment {
+  key: string;
+  name: string;
+  label: string;
+  hoursChanged: boolean;
+}
+
 export interface AssignmentChanges {
   /** Les salariés dont au moins une affectation change, dans l'ordre de leur premier changement. */
   employees: EmployeeAssignmentChanges[];
@@ -48,6 +56,7 @@ export interface AssignmentChanges {
   movedCount: number;
   /** Toutes les affectations identiques des deux côtés, salariés sans changement compris. */
   unchangedCount: number;
+  unchanged: UnchangedAssignment[];
 }
 
 /** Ce qu'un salarié perd et gagne, dans l'ordre des cases de la semaine. */
@@ -63,6 +72,8 @@ interface EmployeeTally {
 interface Tallying {
   tallies: Map<string, EmployeeTally>;
   facts: FactIndex;
+  kept: UnchangedAssignment[];
+  nameOf: GenerationPair['nameOf'];
 }
 
 interface RankedChanges {
@@ -75,14 +86,17 @@ interface RankedChanges {
  * même des deux côtés quand le salarié tient le même poste, le même jour, sur le même créneau.
  */
 export function assignmentChanges(pair: GenerationPair): AssignmentChanges {
-  const tallying: Tallying = { tallies: new Map(), facts: factIndex(pair) };
+  const tallying: Tallying = {
+    tallies: new Map(),
+    facts: factIndex(pair),
+    kept: [],
+    nameOf: pair.nameOf,
+  };
   pair.shifts.forEach((compared, rank) => {
     recordShift(tallying, compared, rank);
   });
   const ranked: RankedChanges[] = [];
-  let unchangedCount = 0;
   for (const [employeeId, tally] of tallying.tallies) {
-    unchangedCount += tally.unchanged;
     if (tally.lost.length === 0 && tally.gained.length === 0) continue;
     const changes = employeeChanges(employeeId, pair.nameOf(employeeId), tally);
     ranked.push({ changes, firstChange: tally.firstChange });
@@ -93,7 +107,8 @@ export function assignmentChanges(pair: GenerationPair): AssignmentChanges {
     removedCount: countOf(employees, (employee) => employee.removed.length),
     addedCount: countOf(employees, (employee) => employee.added.length),
     movedCount: countOf(employees, (employee) => employee.moved.length),
-    unchangedCount,
+    unchangedCount: tallying.kept.length,
+    unchanged: tallying.kept,
   };
 }
 
@@ -109,11 +124,22 @@ function recordLost(
   before: PlannedShift,
   rank: number,
 ): void {
-  const afterIds = compared.after?.employeeIds ?? [];
+  const after = compared.after;
+  const hoursChanged =
+    after !== undefined &&
+    (before.hours !== after.hours ||
+      before.shift.effectiveMinutes !== after.shift.effectiveMinutes ||
+      pausesChanged(before.shift.breaks, after.shift.breaks));
   for (const employeeId of before.employeeIds) {
     const tally = tallyOf(tallying.tallies, employeeId);
-    if (afterIds.includes(employeeId)) {
+    if (after?.employeeIds.includes(employeeId)) {
       tally.unchanged += 1;
+      tallying.kept.push({
+        key: `${compared.key}/${employeeId}`,
+        name: tallying.nameOf(employeeId),
+        label: `${after.day.name} ${after.day.dayOfMonth} · ${after.kind.label} · ${after.positionName}`,
+        hoursChanged,
+      });
       continue;
     }
     const facts = lostAssignmentFacts(tallying.facts, employeeId, compared);

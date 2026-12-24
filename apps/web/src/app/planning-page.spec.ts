@@ -204,6 +204,21 @@ describe('Page Planning', () => {
     return button;
   }
 
+  it('BDD : le lien de comparaison vise le planning affiché et sa référence', async () => {
+    planning.latestSchedule.set({ ...generation('B', 'OPTIMAL'), referenceGenerationId: 'A' });
+    planning.latestAttempt.set(generation('C', 'INFEASIBLE'));
+
+    const page = await render();
+    const link = Array.from(page.querySelectorAll('a')).find(
+      (candidate) => candidate.textContent?.trim() === 'Voir ce qui a changé',
+    );
+
+    expect(link?.getAttribute('href')).toBe('/planning/comparaison?avant=A&apres=B');
+    planning.latestSchedule.set(generation('D', 'OPTIMAL'));
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(page.textContent).not.toContain('Voir ce qui a changé');
+  });
+
   it('ouvre la semaine de l’adresse et titre la page avec le site, le numéro et les dates', async () => {
     const page = await render();
 

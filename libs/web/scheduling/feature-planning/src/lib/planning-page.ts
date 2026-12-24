@@ -55,6 +55,11 @@ export class PlanningPage {
     const catalog = this.planning.catalog();
     return schedule === null || catalog === undefined ? undefined : planningView(schedule, catalog);
   });
+  protected readonly comparisonQuery = computed(() => {
+    const schedule = this.planning.latestSchedule();
+    if (schedule?.referenceGenerationId === undefined) return undefined;
+    return { avant: schedule.referenceGenerationId, apres: schedule.id };
+  });
   protected readonly message = computed(() =>
     attemptMessage(
       this.planning.latestAttempt(),
