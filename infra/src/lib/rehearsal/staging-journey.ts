@@ -84,7 +84,10 @@ export async function signInForTheFirstTime(
   credentials: AccountCredentials,
 ): Promise<RequiredAction[]> {
   await page.goto(applicationUrl);
-  await page.getByRole('button', { name: 'Se connecter', exact: true }).click();
+  // Démonstration ouverte, l'accueil propose aussi « Se connecter » en tête : on prend celui de la
+  // section du diagnostic, toujours présent.
+  const signInSection = page.locator('#diagnostic-start');
+  await signInSection.getByRole('button', { name: 'Se connecter', exact: true }).click();
   await page.locator('#username').fill(credentials.username);
   await page.locator('#password').fill(credentials.temporaryPassword);
   await submitAndWaitForNextPage(page, () => page.locator('#kc-login').click());
