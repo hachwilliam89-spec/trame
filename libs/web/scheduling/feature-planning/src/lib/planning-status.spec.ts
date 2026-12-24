@@ -1,4 +1,5 @@
 import type { ScheduleGenerationV1 } from '@trame/shared/contracts/scheduling';
+import { retryTimeLabel } from '@trame/web/auth/data-access';
 import { attemptMessage } from './planning-status';
 
 // Mardi 24 novembre 2026 : demandé à 20 h 04, terminé à 20 h 05, heure de Paris.
@@ -29,6 +30,30 @@ describe('message sur le dernier calcul', () => {
       action: 'generate',
       actionLabel: 'Générer le planning',
     });
+  });
+
+  it('dit quand relancer après un quota de la démonstration, sans bouton (US-021)', () => {
+    const retryAt = '2026-12-24T12:12:00.000Z';
+    const limit = { kind: 'quota', retryAfterSeconds: 720, retryAt } as const;
+
+    expect(attemptMessage(attempt('SUCCEEDED', 'OPTIMAL'), 'limited', true, limit)).toEqual({
+      tone: 'warning',
+      text: `Vous avez atteint la limite de calculs par heure. Prochain calcul possible à ${retryTimeLabel(retryAt)}.`,
+      action: undefined,
+      actionLabel: undefined,
+    });
+  });
+
+  it.each([
+    ['capacity', 'Le moteur est très demandé'],
+    ['in-progress', 'Un calcul est déjà en cours'],
+  ] as const)('laisse réessayer après un refus « %s » (US-021)', (kind, text) => {
+    const limit = { kind, retryAfterSeconds: 60, retryAt: undefined };
+
+    const message = attemptMessage(null, 'limited', false, limit);
+
+    expect(message.text).toContain(text);
+    expect(message).toMatchObject({ action: 'generate', actionLabel: 'Réessayer' });
   });
 
   it('suit le calcul en cours sans action possible', () => {

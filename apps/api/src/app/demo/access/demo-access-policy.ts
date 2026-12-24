@@ -14,6 +14,7 @@ export const DEMO_ROUTES: ReadonlySet<string> = new Set([
   'GET /api/v1/sites/:siteId',
   'GET /api/v1/sites/:siteId/positions',
   'GET /api/v1/sites/:siteId/shift-templates',
+  'GET /api/v1/skills',
   'GET /api/v1/employees',
   'GET /api/v1/absences',
   'GET /api/v1/absence-valuations',

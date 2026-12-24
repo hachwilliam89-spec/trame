@@ -8,9 +8,11 @@
 @import '@fontsource/ibm-plex-mono/latin-500.css';
 @import '../../../libs/web/brand/src/tokens.css';
 @import './landing.css';
+@import './app/demo/demo.css';
 @import '../../../libs/web/scheduling/feature-diagnostic/src/lib/diagnostic-page.css';
 @import '../../../libs/web/scheduling/feature-diagnostic/src/lib/assignment-weave.css';
 @import '../../../libs/web/scheduling/feature-planning/src/lib/planning-page.css';
+@import '../../../libs/web/scheduling/feature-planning/src/lib/first-calculation.css';
 @import '../../../libs/web/scheduling/feature-planning/src/lib/scenario/scenario-panel.css';
 @import '../../../libs/web/scheduling/feature-planning/src/lib/scenario/scenario-forms.css';
 @import '../../../libs/web/scheduling/feature-planning/src/lib/comparison/comparison-page.css';

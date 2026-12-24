@@ -16,6 +16,7 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { isDemoVisitor, WebSession } from '@trame/web/auth/data-access';
 import {
   absenceModifications,
   comparisonGap,
@@ -27,6 +28,7 @@ import {
   type AnyModification,
 } from '@trame/web/scheduling/data-access';
 import { isoWeekNumber, shiftedWeek, weekRangeLabel } from './calendar';
+import { FirstCalculation } from './first-calculation';
 import { attemptMessage } from './planning-status';
 import { planningView } from './planning-view';
 import { gridChanges, versionLabel, weekDeltas } from './planning-versions';
@@ -47,13 +49,14 @@ import { TeamGrid } from './team-grid';
  */
 @Component({
   selector: 'tr-planning-page',
-  imports: [PlanningWeekPicker, RouterLink, ScenarioPanel, TeamGrid],
+  imports: [FirstCalculation, PlanningWeekPicker, RouterLink, ScenarioPanel, TeamGrid],
   templateUrl: './planning-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PlanningPage {
   protected readonly planning = inject(PlanningState);
   private readonly scenario = inject(ScenarioState);
+  private readonly session = inject(WebSession);
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
@@ -167,10 +170,12 @@ export class PlanningPage {
         this.planning.latestAttempt(),
         this.planning.request(),
         this.planning.latestSchedule() !== null,
+        this.planning.limit(),
       ),
       hasSchedule: this.planning.latestSchedule() !== null,
       isCalculating: this.planning.isCalculating(),
       isSaving: this.scenario.saving(),
+      isOverQuota: this.planning.limit()?.kind === 'quota',
       // Des besoins illisibles ne sont pas des besoins absents : l'API tranchera.
       hasNeeds: needs === undefined || needs.saved().size > 0,
       modificationCount: this.modifications().length,
@@ -191,6 +196,18 @@ export class PlanningPage {
     return facts.message;
   });
   protected readonly isCalculating = this.planning.isCalculating;
+  /** Un visiteur arrive pendant le calcul de son premier planning : l'écran l'explique (US-021). */
+  protected readonly firstCalculation = computed(() => {
+    const catalog = this.planning.catalog();
+    const isWaiting = this.isCalculating() && this.planning.latestSchedule() === null;
+    const isFollowed = this.message().action === undefined;
+    if (!isDemoVisitor(this.session.identity()) || !isWaiting || !isFollowed) return undefined;
+    if (catalog === undefined) return undefined;
+    return {
+      employeeCount: catalog.employees.length,
+      positionCount: catalog.positions.length,
+    };
+  });
   protected readonly isSaving = computed(() => this.runFacts().isSaving);
   /** Le bouton de la page suit les mêmes conditions que celui du panneau ; il reste en place pendant un enregistrement. */
   protected readonly showsPageAction = computed(() => this.run().canRun || this.isSaving());

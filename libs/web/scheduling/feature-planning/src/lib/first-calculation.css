@@ -1,0 +1,18 @@
+tr-first-calculation {
+  display: block;
+  padding: var(--space-6);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+tr-first-calculation p {
+  max-width: 62ch;
+}
+tr-first-calculation h2 + p {
+  margin-top: var(--space-3);
+}
+@media (max-width: 650px) {
+  tr-first-calculation {
+    padding: var(--space-5) 18px;
+  }
+}

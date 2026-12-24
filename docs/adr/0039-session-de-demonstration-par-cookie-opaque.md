@@ -10,7 +10,9 @@
   - Un visiteur n'accède qu'aux routes de la liste `DEMO_ROUTES`. Toute autre route répond 403, y compris si elle est ajoutée plus tard ; un test parcourt toutes les routes de l'API.
   - L'entrée et toute écriture faite avec le cookie exigent un en-tête `Origin` égal à `DEMO_ORIGIN`. Sans cette variable, la démonstration est fermée et les cookies déjà posés ne donnent aucun accès.
   - L'en-tête `Idempotency-Key` de l'entrée est un UUID v4. Répétée dans les dix minutes, la clé rend la même démonstration avec un nouveau jeton ; ensuite, elle est refusée (409).
+  - Côté front (PR C), `isDemoOpen` dans `config.json` affiche « Essayer la démo » ; l'image web le tient de `WEB_DEMO_OPEN`, fermé par défaut. Le visiteur est identifié par sa session, sans jeton : ses requêtes partent avec le cookie et sans `Authorization`. Un compte connecté passe avant une démonstration.
 - **Conséquences** :
+  - (−) `DEMO_ORIGIN` (API) et `WEB_DEMO_OPEN` (front) s'ouvrent et se ferment ensemble.
   - (+) Un script de la page ne peut pas lire le jeton, et une session se révoque en base.
   - (+) Les contextes métier ignorent la démonstration : l'accès est assemblé dans `apps/api`.
   - (−) Chaque requête d'un visiteur lit sa session en base.

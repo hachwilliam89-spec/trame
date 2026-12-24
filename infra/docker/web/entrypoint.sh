@@ -21,9 +21,16 @@ case "$origin" in
 '*) invalid ;;
 esac
 
+# Doit suivre DEMO_ORIGIN de l'API : l'accueil ne propose la démonstration que si elle est ouverte.
+is_demo_open=${WEB_DEMO_OPEN:-false}
+case "$is_demo_open" in
+  true|false) ;;
+  *) invalid ;;
+esac
+
 runtime_directory=${WEB_RUNTIME_DIR:-/tmp/trame}
 mkdir -p "$runtime_directory"
 umask 077
-printf '{"apiBasePath":"/api/v1","authServerUrl":"%s","realm":"%s","clientId":"%s"}\n' \
-  "$origin" "$WEB_AUTH_REALM" "$WEB_AUTH_CLIENT_ID" > "$runtime_directory/config.json"
+printf '{"apiBasePath":"/api/v1","authServerUrl":"%s","realm":"%s","clientId":"%s","isDemoOpen":%s}\n' \
+  "$origin" "$WEB_AUTH_REALM" "$WEB_AUTH_CLIENT_ID" "$is_demo_open" > "$runtime_directory/config.json"
 exec "$@"

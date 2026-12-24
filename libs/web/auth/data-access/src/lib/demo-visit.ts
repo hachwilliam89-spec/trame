@@ -1,0 +1,120 @@
+import { computed, signal } from '@angular/core';
+import type { DemoSessionV1 } from '@trame/shared/contracts/demo';
+import { DemoHttpError } from './demo-api';
+import type { DemoRefusal } from './demo-refusal';
+import type { WebSession } from './session';
+
+export interface DemoGateway {
+  /** La démonstration de ce navigateur, s'il en a une. */
+  current(): Promise<DemoSessionV1 | undefined>;
+  enter(key: string): Promise<DemoSessionV1>;
+  reset(key: string): Promise<DemoSessionV1>;
+}
+
+/** Pourquoi l'entrée ou le retour au scénario initial n'a pas abouti. */
+export type DemoFailure = DemoRefusal | { kind: 'too-many-entries' | 'unavailable' };
+
+/** La visite sans compte : entrer, retrouver sa démonstration, revenir au scénario initial. */
+export class DemoVisit {
+  private readonly sessionState = signal<DemoSessionV1 | undefined>(undefined);
+  private readonly busyState = signal<'entering' | 'resetting' | undefined>(undefined);
+  private readonly failureState = signal<DemoFailure | undefined>(undefined);
+
+  /** La démonstration ouverte ; vide pour un compte, et après la fin. */
+  readonly session = computed(() => (this.hasEnded() ? undefined : this.sessionState()));
+  readonly hasEnded = computed(
+    () => this.sessionState() !== undefined && this.web.status() === 'expired',
+  );
+  readonly busy = this.busyState.asReadonly();
+  readonly failure = this.failureState.asReadonly();
+
+  /** Gardées tant que la réponse n'est pas connue : réessayer ne crée pas un second entrepôt. */
+  private entryKey?: string;
+  private resetKey?: string;
+
+  constructor(
+    private readonly api: DemoGateway,
+    private readonly web: WebSession,
+    private readonly keys: () => string,
+    readonly isOpen: boolean,
+  ) {}
+
+  /** Au chargement de la page. Un compte connecté passe avant une démonstration. */
+  async restore(): Promise<void> {
+    if (!this.isOpen || this.web.status() === 'authenticated') return;
+    try {
+      const session = await this.api.current();
+      if (session !== undefined) this.welcome(session);
+    } catch {
+      // L'accueil reste utilisable : « Essayer la démo » retrouvera la même session.
+    }
+  }
+
+  async enter(): Promise<DemoSessionV1 | undefined> {
+    if (this.busy() !== undefined) return undefined;
+    this.begin('entering');
+    this.entryKey ??= this.keys();
+    try {
+      const session = await this.api.enter(this.entryKey);
+      this.entryKey = undefined;
+      this.welcome(session);
+      return session;
+    } catch (error) {
+      // 409 : cette tentative est trop ancienne pour être reprise.
+      if (statusOf(error) === 409) this.entryKey = undefined;
+      this.failureState.set(entryFailureOf(error));
+      return undefined;
+    } finally {
+      this.busyState.set(undefined);
+    }
+  }
+
+  async reset(): Promise<DemoSessionV1 | undefined> {
+    if (this.busy() !== undefined || this.session() === undefined) return undefined;
+    this.begin('resetting');
+    this.resetKey ??= this.keys();
+    try {
+      const session = await this.api.reset(this.resetKey);
+      this.resetKey = undefined;
+      this.welcome(session);
+      return session;
+    } catch (error) {
+      const status = statusOf(error);
+      if (status === 401 || status === 404) this.web.expire();
+      else this.failureState.set(failureOf(error));
+      return undefined;
+    } finally {
+      this.busyState.set(undefined);
+    }
+  }
+
+  forgetFailure(): void {
+    this.failureState.set(undefined);
+  }
+
+  private begin(operation: 'entering' | 'resetting'): void {
+    this.failureState.set(undefined);
+    this.busyState.set(operation);
+  }
+
+  private welcome(session: DemoSessionV1): void {
+    this.sessionState.set(session);
+    this.web.welcomeVisitor(session.siteId);
+  }
+}
+
+/** Sans refus de l'API, un 429 vient de la limite par adresse IP, posée devant elle. */
+function entryFailureOf(error: unknown): DemoFailure {
+  const failure = failureOf(error);
+  const isProxyLimit = failure.kind === 'unavailable' && statusOf(error) === 429;
+  return isProxyLimit ? { kind: 'too-many-entries' } : failure;
+}
+
+function failureOf(error: unknown): DemoFailure {
+  const refusal = error instanceof DemoHttpError ? error.refusal : undefined;
+  return refusal ?? { kind: 'unavailable' };
+}
+
+function statusOf(error: unknown): number | undefined {
+  return error instanceof DemoHttpError ? error.status : undefined;
+}

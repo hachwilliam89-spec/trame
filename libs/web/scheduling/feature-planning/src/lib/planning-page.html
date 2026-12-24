@@ -145,7 +145,13 @@
         }
       </ul>
     </div>
-    }
+    } @if (firstCalculation(); as first) {
+    <tr-first-calculation
+      role="status"
+      [employeeCount]="first.employeeCount"
+      [positionCount]="first.positionCount"
+    />
+    } @else {
     <!-- Panneau ouvert, il annonce lui-même le décompte et l'issue : une seule annonce à la fois. -->
     <div [class]="'attempt tone-' + message().tone" [attr.role]="panelOpen() ? null : 'status'">
       <p>{{ message().text }}</p>
@@ -157,7 +163,7 @@
       <p>{{ run().note }}</p>
       } }
     </div>
-    @if (comparisonQuery(); as comparisonQuery) {
+    } @if (comparisonQuery(); as comparisonQuery) {
     <a
       class="planning-comparison-link"
       routerLink="/planning/comparaison"

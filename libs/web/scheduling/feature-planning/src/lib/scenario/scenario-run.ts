@@ -7,6 +7,8 @@ export interface RunFacts {
   hasSchedule: boolean;
   isCalculating: boolean;
   isSaving: boolean;
+  /** Vrai tant que le quota de calculs de la démonstration est épuisé (US-021). */
+  isOverQuota: boolean;
   /** Vrai si la semaine a au moins un besoin enregistré. */
   hasNeeds: boolean;
   modificationCount: number;
@@ -74,6 +76,7 @@ function ongoingRun(message: AttemptMessage): ScenarioRun {
 
 function runBlocker(facts: RunFacts): string | undefined {
   if (facts.isSaving) return 'Enregistrement en cours…';
+  if (facts.isOverQuota) return 'Le bouton reviendra dès que la limite sera levée.';
   if (!facts.hasNeeds) return NO_NEEDS;
   if (facts.hasSchedule && facts.modificationCount === 0) {
     return 'Modifiez une donnée pour relancer le moteur.';

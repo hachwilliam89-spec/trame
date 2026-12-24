@@ -14,7 +14,15 @@ import {
   templateId,
 } from '../comparison/demo-week.fixture';
 import { LEGAL_PARAMETERS } from './scenario-parameters.fixture';
-import { lockedRuleLabels, needDays, needGroups, refusalNotice, ruleRows } from './scenario-view';
+import { retryTimeLabel } from '@trame/web/auth/data-access';
+import {
+  limitNotice,
+  lockedRuleLabels,
+  needDays,
+  needGroups,
+  refusalNotice,
+  ruleRows,
+} from './scenario-view';
 
 const SATURDAY = dateOf(5);
 const problem = demoGeneration('A').problem;
@@ -127,5 +135,16 @@ describe('Présentation du scénario modifiable (US-094)', () => {
     const refusal = { reason: 'refused' as const, values: new Map([['REPOS_QUOTIDIEN_MIN', 60]]) };
 
     expect(refusalNotice('rule', refusal, DEMO_CATALOG).actionLabel).toBeUndefined();
+  });
+
+  it('dit à quelle heure réessayer quand la limite de modifications est atteinte (US-021)', () => {
+    const retryAt = '2026-12-24T12:12:00.000Z';
+
+    expect(limitNotice('Cariste : 3', retryAt)).toEqual({
+      title: 'Vous avez atteint la limite de modifications par heure.',
+      text: `Celle-ci n’est pas enregistrée (Cariste : 3). Réessayez à ${retryTimeLabel(retryAt)}.`,
+      actionLabel: 'Réessayer',
+    });
+    expect(limitNotice('Cariste : 3', undefined).text).toContain('Réessayez plus tard.');
   });
 });

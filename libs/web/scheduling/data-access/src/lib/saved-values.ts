@@ -14,11 +14,14 @@ export interface ValueStore<Source extends { revision: number }> {
 
 /**
  * Pourquoi des valeurs n'ont pas été enregistrées. `conflict` : la table a changé ailleurs, elle a
- * été relue ; `refused` : l'API refuse la valeur ; `failed` : panne, à réessayer.
+ * été relue ; `refused` : l'API refuse la valeur ; `limited` : quota de la démonstration atteint ;
+ * `failed` : panne, à réessayer.
  */
 export interface SaveRefusal {
-  reason: 'conflict' | 'refused' | 'failed';
+  reason: 'conflict' | 'refused' | 'limited' | 'failed';
   values: ScenarioValues;
+  /** Instant ISO 8601 où le quota laisse réessayer. */
+  retryAt?: string;
 }
 
 export type SaveFailure = SaveRefusal['reason'] | 'expired';
@@ -87,12 +90,13 @@ export class SavedValues<Source extends { revision: number }> {
       this.sourceState.set(source);
       this.draftState.update((draft) => chosenSince(sent, draft));
     } catch (error) {
-      if (!this.abandoned.aborted) await this.keepRefused(failureOf(error));
+      if (!this.abandoned.aborted) await this.keepRefused(error);
     }
   }
 
   /** Met de côté les valeurs non enregistrées : l'écran revient à ce que l'API a confirmé. */
-  private async keepRefused(failure: SaveFailure): Promise<void> {
+  private async keepRefused(error: unknown): Promise<void> {
+    const failure = failureOf(error);
     const reason = failure === 'conflict' ? await this.readAgain() : failure;
     if (this.abandoned.aborted) return;
     const unsaved = new Map([...(this.refusal()?.values ?? NO_VALUES), ...this.draftState()]);
@@ -103,7 +107,7 @@ export class SavedValues<Source extends { revision: number }> {
     }
     // Une réponse perdue peut cacher un enregistrement réussi : rien à remettre dans ce cas.
     const values = differentFrom(this.saved(), unsaved);
-    this.refusalState.set(values.size > 0 ? { reason, values } : undefined);
+    this.refusalState.set(values.size > 0 ? { reason, values, ...retryOf(error) } : undefined);
   }
 
   private async readAgain(): Promise<SaveFailure> {
@@ -141,6 +145,13 @@ export function failureOf(error: unknown): SaveFailure {
   if (!(error instanceof PlanningHttpError)) return 'failed';
   if (error.status === 401) return 'expired';
   if (error.status === 409) return 'conflict';
+  if (error.refusal?.kind === 'quota') return 'limited';
   const canRetry = error.status === 408 || error.status === 429 || error.status >= 500;
   return canRetry ? 'failed' : 'refused';
+}
+
+/** L'heure où réessayer, si l'écriture a échoué sur un quota. */
+export function retryOf(error: unknown): Pick<SaveRefusal, 'retryAt'> {
+  const retryAt = error instanceof PlanningHttpError ? error.refusal?.retryAt : undefined;
+  return retryAt === undefined ? {} : { retryAt };
 }
