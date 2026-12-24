@@ -54,6 +54,28 @@ export class PrismaDemoSessions implements DemoSessions {
     }
   }
 
+  async findById(sessionId: string): Promise<DemoSession | undefined> {
+    const session = await this.database.client.demoSession.findUnique({ where: { id: sessionId } });
+    return session === null ? undefined : toDemoSession(session);
+  }
+
+  async wasLastResetWith(sessionId: string, resetKeyHash: string): Promise<boolean> {
+    const where = { id: sessionId, lastResetKeyHash: resetKeyHash };
+    return (await this.database.client.demoSession.count({ where })) === 1;
+  }
+
+  async moveTo(session: DemoSession, resetKeyHash: string): Promise<void> {
+    await this.database.client.demoSession.update({
+      where: { id: session.id },
+      data: {
+        organizationId: session.organizationId,
+        siteId: session.siteId,
+        weekStartsOn: plainDateToDate(session.weekStartsOn),
+        lastResetKeyHash: resetKeyHash,
+      },
+    });
+  }
+
   async addToken(sessionId: string, tokenHash: string): Promise<void> {
     await this.database.client.demoSessionToken.create({ data: { sessionId, tokenHash } });
   }

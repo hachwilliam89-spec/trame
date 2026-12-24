@@ -28,17 +28,24 @@ import { DEMO_VISITOR_ROLE } from './demo-actor-resolver';
 import { readSessionCookie, writeSessionCookie } from './demo-session-cookie';
 import type { DemoSession, DemoSessions } from './demo-sessions';
 import { EnterDemo, EntryRetryExpiredError } from './enter-demo';
+import { DemoSessionEndedError, ResetDemo } from './reset-demo';
 
 export const DEMO_SESSIONS = Symbol('DEMO_SESSIONS');
 
 /** Entrée en démonstration sans compte, et session du visiteur (US-021, ADR-0039). */
 @Controller('demo/session')
-@UseInterceptors(new ErrorMappingInterceptor([{ error: EntryRetryExpiredError, status: 409 }]))
+@UseInterceptors(
+  new ErrorMappingInterceptor([
+    { error: EntryRetryExpiredError, status: 409 },
+    { error: DemoSessionEndedError, status: 404 },
+  ]),
+)
 export class DemoSessionController {
   private readonly logger = new Logger(DemoSessionController.name);
 
   constructor(
     private readonly enterDemo: EnterDemo,
+    private readonly resetDemo: ResetDemo,
     @Inject(DEMO_SESSIONS) private readonly sessions: DemoSessions,
     @Inject(CLOCK) private readonly clock: Clock,
     private readonly config: ConfigService<Env, true>,
@@ -55,7 +62,7 @@ export class DemoSessionController {
   ): Promise<DemoSessionV1> {
     this.checkEntryIsOpenTo(request);
     const { session, newToken } = await this.enterDemo.execute({
-      entryKey: entryKeyOf(key),
+      entryKey: demoKeyOf(key),
       currentToken: readSessionCookie(request),
     });
     if (newToken !== undefined) {
@@ -73,6 +80,22 @@ export class DemoSessionController {
     if (session === undefined) {
       throw new NotFoundException();
     }
+    return toDemoSessionV1(session);
+  }
+
+  /** Remplace l'entrepôt du visiteur par une copie neuve. Sa session et ses quotas continuent. */
+  @Post('reset')
+  @RequireRoles(DEMO_VISITOR_ROLE)
+  @HttpCode(200)
+  async reset(
+    @CurrentActor() actor: Actor,
+    @Headers('idempotency-key') key: unknown,
+  ): Promise<DemoSessionV1> {
+    const session = await this.resetDemo.execute({
+      sessionId: actor.userId,
+      resetKey: demoKeyOf(key),
+    });
+    this.logger.log({ event: 'demo_reset', demoSessionId: session.id });
     return toDemoSessionV1(session);
   }
 
@@ -95,7 +118,7 @@ export class DemoSessionController {
  * Un UUID v4 obligatoire, plutôt qu'une clé libre : deux visiteurs qui enverraient la même clé
  * simple partageraient une session.
  */
-function entryKeyOf(key: unknown): string {
+function demoKeyOf(key: unknown): string {
   const parsed = z.uuidv4().safeParse(key);
   if (!parsed.success) {
     throw invalidRequest([

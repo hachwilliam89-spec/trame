@@ -47,3 +47,4 @@ export type {
   WeekAbsencesSnapshot,
   WeekAbsencesSnapshotReader,
 } from './lib/ports/week-absences-snapshot.reader';
+export { PurgeStaffData, type StaffDataEraser } from './lib/purge/purge-organization-data';

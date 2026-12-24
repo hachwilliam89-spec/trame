@@ -5,11 +5,13 @@ import { assembleDemoPreparationSteps } from '../demo-planning-steps';
 import type { DemoUnitOfWork } from '../load-demo-warehouse';
 import { prismaDemoPreparationRepositories } from '../prisma-demo-repositories';
 import { runLockedForDemo } from '../prisma-demo-unit-of-work';
-import type { DemoEntrySteps } from './enter-demo';
+import type { DemoResetSteps } from './reset-demo';
 import { PrismaDemoSessions } from './prisma-demo-sessions';
+import { PrismaDemoCapacity, PrismaDemoUsages } from './prisma-demo-usages';
+import { PrismaRetiredOrganizations } from './prisma-retired-organizations';
 
-/** La préparation et la session du visiteur dans une même transaction PostgreSQL. */
-export class PrismaDemoEntryUnitOfWork implements DemoUnitOfWork<DemoEntrySteps> {
+/** Entrée ou réinitialisation d'un visiteur, dans une même transaction PostgreSQL. */
+export class PrismaDemoEntryUnitOfWork implements DemoUnitOfWork<DemoResetSteps> {
   constructor(
     private readonly prisma: PrismaService,
     private readonly clock: Clock,
@@ -18,13 +20,16 @@ export class PrismaDemoEntryUnitOfWork implements DemoUnitOfWork<DemoEntrySteps>
 
   run<Result>(
     organizationId: string,
-    work: (steps: DemoEntrySteps) => Promise<Result>,
+    work: (steps: DemoResetSteps) => Promise<Result>,
   ): Promise<Result> {
     return runLockedForDemo(this.prisma, organizationId, (database) => {
       const repositories = prismaDemoPreparationRepositories(database);
       return work({
         ...assembleDemoPreparationSteps(repositories, this.clock, this.ids),
         sessions: new PrismaDemoSessions(database),
+        usages: new PrismaDemoUsages(database, this.ids),
+        capacity: new PrismaDemoCapacity(database),
+        retiredOrganizations: new PrismaRetiredOrganizations(database),
       });
     });
   }

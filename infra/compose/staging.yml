@@ -159,6 +159,26 @@ services:
       # utilisateurs d'un même site partagent une adresse.
       - traefik.http.middlewares.trame-staging-ratelimit.ratelimit.average=20
       - traefik.http.middlewares.trame-staging-ratelimit.ratelimit.burst=50
+      # Entrées en démonstration (US-021) : par adresse IP, cinq d'un coup puis cinq par heure, donc
+      # jamais plus de dix sur une heure. Traefik garde l'adresse, Trame ne l'enregistre pas.
+      - traefik.http.routers.trame-staging-demo-entry.rule=Host(`staging.trame.wkhach.dev`) && Path(`/api/v1/demo/session`) && Method(`POST`)
+      - traefik.http.routers.trame-staging-demo-entry.entrypoints=websecure
+      - traefik.http.routers.trame-staging-demo-entry.priority=300
+      - traefik.http.routers.trame-staging-demo-entry.service=trame-staging-web
+      - traefik.http.routers.trame-staging-demo-entry.middlewares=trame-staging-ratelimit,trame-staging-demo-entry
+      - traefik.http.middlewares.trame-staging-demo-entry.ratelimit.average=5
+      - traefik.http.middlewares.trame-staging-demo-entry.ratelimit.period=1h
+      - traefik.http.middlewares.trame-staging-demo-entry.ratelimit.burst=5
+      # Toute autre écriture, quel que soit le compte ou la session (US-092). À mesurer, comme les
+      # quotas de l'API : une personne qui modifie le scénario à la main reste loin en dessous.
+      - traefik.http.routers.trame-staging-writes.rule=Host(`staging.trame.wkhach.dev`) && PathPrefix(`/api/`) && !Method(`GET`) && !Method(`HEAD`)
+      - traefik.http.routers.trame-staging-writes.entrypoints=websecure
+      - traefik.http.routers.trame-staging-writes.priority=200
+      - traefik.http.routers.trame-staging-writes.service=trame-staging-web
+      - traefik.http.routers.trame-staging-writes.middlewares=trame-staging-ratelimit,trame-staging-writes
+      - traefik.http.middlewares.trame-staging-writes.ratelimit.average=30
+      - traefik.http.middlewares.trame-staging-writes.ratelimit.period=1m
+      - traefik.http.middlewares.trame-staging-writes.ratelimit.burst=40
       - traefik.http.services.trame-staging-web.loadbalancer.server.port=8080
 
 networks:

@@ -148,12 +148,46 @@ describe('stacks des environnements déployés (US-005 B2a)', () => {
     ] as const) {
       const labels = service(stack, name).labels ?? {};
       const routers = Object.keys(labels).filter((label) => label.endsWith('.rule'));
-      expect(routers).toHaveLength(1);
-      const router = routers[0]?.replace(/\.rule$/, '') ?? '';
-      const middleware = labels[`${router}.middlewares`] ?? '';
-      expect(labels[`traefik.http.middlewares.${middleware}.ratelimit.average`]).toMatch(/^\d+$/);
-      expect(labels[`traefik.http.middlewares.${middleware}.ratelimit.burst`]).toMatch(/^\d+$/);
+      expect(routers.length).toBeGreaterThan(0);
+      for (const rule of routers) {
+        const router = rule.replace(/\.rule$/, '');
+        const middlewares = (labels[`${router}.middlewares`] ?? '').split(',');
+        for (const middleware of middlewares) {
+          const rateLimit = `traefik.http.middlewares.${middleware}.ratelimit`;
+          expect(labels[`${rateLimit}.average`]).toMatch(/^\d+$/);
+          expect(labels[`${rateLimit}.burst`]).toMatch(/^\d+$/);
+        }
+      }
     }
+  });
+
+  it('limite par adresse IP les entrées en démonstration et les écritures (US-021)', () => {
+    const labels = service('staging', 'web').labels ?? {};
+    const router = (name: string, key: string) =>
+      labels[`traefik.http.routers.trame-staging-${name}.${key}`];
+    const limit = (name: string, key: string) =>
+      Number(labels[`traefik.http.middlewares.trame-staging-${name}.ratelimit.${key}`]);
+    const host = 'Host(`staging.trame.wkhach.dev`)';
+
+    expect(router('demo-entry', 'rule')).toBe(
+      `${host} && Path(\`/api/v1/demo/session\`) && Method(\`POST\`)`,
+    );
+    expect(router('writes', 'rule')).toBe(
+      `${host} && PathPrefix(\`/api/\`) && !Method(\`GET\`) && !Method(\`HEAD\`)`,
+    );
+    // Sans priorité explicite, Traefik préfère la règle la plus longue : ici, celle des écritures.
+    expect(Number(router('demo-entry', 'priority'))).toBeGreaterThan(
+      Number(router('writes', 'priority')),
+    );
+    for (const name of ['demo-entry', 'writes']) {
+      expect(router(name, 'entrypoints')).toBe('websecure');
+      expect(router(name, 'middlewares')).toBe(`trame-staging-ratelimit,trame-staging-${name}`);
+    }
+    // Le pire cas d'une heure est une rafale entière, puis le débit moyen : dix entrées au plus.
+    expect(labels['traefik.http.middlewares.trame-staging-demo-entry.ratelimit.period']).toBe('1h');
+    expect(limit('demo-entry', 'average') + limit('demo-entry', 'burst')).toBe(10);
+    expect(labels['traefik.http.middlewares.trame-staging-writes.ratelimit.period']).toBe('1m');
+    expect(limit('writes', 'average')).toBeGreaterThan(0);
   });
 
   it('désigne chaque image applicative par son digest, jamais par une étiquette', () => {

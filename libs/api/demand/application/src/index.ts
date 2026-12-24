@@ -14,3 +14,4 @@ export {
   GetWeeklyCoverage,
   type GetWeeklyCoverageQuery,
 } from './lib/weekly-coverage/get-weekly-coverage';
+export { PurgeDemandData, type DemandDataEraser } from './lib/purge/purge-organization-data';

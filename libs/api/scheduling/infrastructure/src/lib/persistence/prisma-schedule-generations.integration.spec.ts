@@ -2,16 +2,21 @@ import { PrismaDatabase, PrismaService } from '@trame/api/database';
 import { type TestDatabase, startTestDatabase } from '@trame/api/database/testing';
 import {
   IdempotencyKeyReusedError,
+  PurgeSchedulingData,
+  ReceiveScheduleReport,
   ScheduleRequestTooLargeError,
   StartScheduleGeneration,
+  UnmatchedScheduleReportError,
 } from '@trame/api/scheduling/application';
 import { InMemoryWeekPlanningSource } from '@trame/api/scheduling/application/testing';
 import type { WeekPlanning } from '@trame/api/scheduling/domain';
 import { FixedClock } from '@trame/platform/clock';
 import { IdempotencyKey } from '@trame/platform/idempotency';
 import { SequentialIdGenerator } from '@trame/platform/ids';
-import { scheduleRequestedV1 } from '@trame/shared/contracts';
+import { scheduleReportedV1, scheduleRequestedV1 } from '@trame/shared/contracts';
 import { PrismaScheduleGenerations } from './prisma-schedule-generations';
+import { PrismaScheduleReports } from './prisma-schedule-reports';
+import { PrismaSchedulingDataEraser } from './prisma-scheduling-data-eraser';
 
 const organizationId = '0190f0a0-0000-7000-8000-00000000000a';
 const anotherOrganizationId = '0190f0a0-0000-7000-8000-00000000000b';
@@ -338,6 +343,38 @@ describe('Enregistrement des générations (PostgreSQL)', () => {
     await prisma.scheduleGeneration.delete({ where: { id: generation.id } });
 
     expect(await prisma.scheduleGenerationEvent.count()).toBe(0);
+  });
+
+  it('un résultat tardif ne recrée rien après la purge de son organisation (US-021)', async () => {
+    const purged = await launch('avant-purge', MONDAY, anotherOrganizationId);
+    const kept = await launch('conservee');
+    const request = await prisma.outboxMessage.findFirstOrThrow({
+      where: { organizationId: anotherOrganizationId },
+    });
+    const purge = new PurgeSchedulingData(
+      new PrismaSchedulingDataEraser(new PrismaDatabase(prisma)),
+    );
+
+    await purge.execute(anotherOrganizationId);
+
+    const receive = new ReceiveScheduleReport(new PrismaScheduleReports(prisma, clock), clock);
+    const lateReport = scheduleReportedV1.parse({
+      id: '0190f0a0-0000-7000-8000-0000000000e1',
+      organizationId: anotherOrganizationId,
+      type: 'scheduling.schedule-reported.v1',
+      occurredAt: '2026-11-16T21:05:00Z',
+      payload: {
+        generationId: purged.id,
+        requestId: request.id,
+        report: { kind: 'FAILED', code: 'PROCESSING_FAILED' },
+      },
+    });
+    await expect(receive.execute(lateReport)).rejects.toThrow(UnmatchedScheduleReportError);
+    const where = { organizationId: anotherOrganizationId };
+    expect(await prisma.scheduleGeneration.count({ where })).toBe(0);
+    expect(await prisma.inboxReceipt.count({ where })).toBe(0);
+    expect(await prisma.outboxMessage.count({ where })).toBe(0);
+    await expect(generations.findById(organizationId, kept.id)).resolves.toBeDefined();
   });
 
   it('refuse en base une semaine qui ne commence pas un lundi', async () => {

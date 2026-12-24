@@ -1,0 +1,24 @@
+# ADR-0040 — Démonstration : quotas par session et purge par organisation
+
+- **Statut** : Proposé (2026-12-24). Complète ADR-0039 (session de démonstration) et ADR-0025 (purge après 24 heures).
+- **Contexte** : le worker calcule une génération à la fois, sur un seul CPU. Des visiteurs anonymes ne doivent ni l'épuiser, ni laisser de données après 24 heures. Kim a validé les limites et la purge le 24 décembre 2026.
+- **Décision** :
+  - Les usages sont comptés dans `demo.usages`, par session et sur une heure glissante. Ils survivent donc au retour au scénario initial. Valeurs par défaut : 20 calculs, 200 écritures et 5 réinitialisations par heure, un calcul à la fois.
+  - Les plafonds communs (50 démonstrations actives, 5 calculs en attente) se vérifient sous un verrou PostgreSQL commun, dans la transaction qui prend la place.
+  - Un calcul est d'abord réservé, puis confirmé quand la génération est enregistrée, ou annulé si elle est refusée. Une réservation jamais confirmée ne bloque plus après une minute.
+  - Un quota ou un calcul en cours répond 429, une capacité atteinte 503, avec `Retry-After` et un type de problème propre.
+  - Revenir au scénario initial prépare une organisation neuve et y rattache la session, tout ou rien. L'ancienne est inscrite dans `demo.retired_organizations`, comme celle d'une session expirée. Seule une organisation de cette table peut être purgée.
+  - L'accès est coupé tout de suite ; les données sont effacées cinq minutes plus tard au plus tôt, au passage suivant de la purge. Ce délai laisse finir une requête déjà commencée, qui écrirait sinon après la purge.
+  - L'API lance la purge au démarrage, puis toutes les dix minutes, même si la démonstration est fermée. Chaque contexte efface ses propres données par un use case ; une organisation est effacée dans une seule transaction.
+  - Un calcul déjà confié au moteur se termine. Sans sa demande, effacée de l'outbox, son résultat ne correspond à rien : il part en rebut, où il est écarté sans rien écrire.
+  - Les limites par adresse IP sont dans Traefik : cinq entrées d'un coup puis cinq par heure, et 40 écritures d'un coup puis 30 par minute. Trame n'enregistre aucune adresse.
+- **Conséquences** :
+  - (+) Deux demandes simultanées ne prennent pas la même dernière place.
+  - (+) Un test parcourt toutes les tables qui portent une organisation : une table oubliée par la purge le fait échouer.
+  - (−) Chaque écriture d'un visiteur ajoute une ligne, effacée avec sa session.
+  - (−) Les données peuvent rester une quinzaine de minutes après la fin de l'accès.
+  - (−) Des visiteurs qui partagent une adresse IP partagent aussi ses limites.
+- **Alternatives écartées** :
+  - des compteurs en mémoire : perdus au redémarrage et faux avec deux instances de l'API ;
+  - une limite par adresse IP dans l'API : elle obligerait à enregistrer des adresses ;
+  - une purge en cascade depuis une table des organisations : une clé étrangère entre contextes, interdite par ADR-0022.
