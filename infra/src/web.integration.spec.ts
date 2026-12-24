@@ -352,13 +352,13 @@ describe('Front Guidé construit et chaîne réelle', () => {
         const after = page.getByRole('button', { name: 'Après', exact: true });
         expect(await after.getAttribute('aria-pressed')).toBe('true');
         await before.press('Space');
-        expect(await before.getAttribute('aria-pressed')).toBe('true');
+        await page.getByRole('button', { name: 'Avant', exact: true, pressed: true }).waitFor();
         await noViolations(page);
         await page.emulateMedia({ reducedMotion: 'reduce' });
         await page.setViewportSize({ width: 320, height: 900 });
         await page.locator('.day-switch').waitFor();
         await after.click();
-        expect(await after.getAttribute('aria-pressed')).toBe('true');
+        await page.getByRole('button', { name: 'Après', exact: true, pressed: true }).waitFor();
         expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(
           false,
         );
