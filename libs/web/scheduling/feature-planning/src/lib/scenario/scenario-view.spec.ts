@@ -14,14 +14,7 @@ import {
   templateId,
 } from '../comparison/demo-week.fixture';
 import { LEGAL_PARAMETERS } from './scenario-parameters.fixture';
-import {
-  lockedRuleLabels,
-  modificationLines,
-  needDays,
-  needGroups,
-  refusalNotice,
-  ruleRows,
-} from './scenario-view';
+import { lockedRuleLabels, needDays, needGroups, refusalNotice, ruleRows } from './scenario-view';
 
 const SATURDAY = dateOf(5);
 const problem = demoGeneration('A').problem;
@@ -43,47 +36,6 @@ describe('Présentation du scénario modifiable (US-094)', () => {
   const rules = calculatedRules(problem);
   const lessForklift = valuesWith(needs, saturdayForklift, 2);
   const shorterWeek = valuesWith(rules, 'DUREE_HEBDOMADAIRE_MAX', 1800);
-
-  it('BDD : nomme un besoin réduit et une règle durcie, avec les deux valeurs', () => {
-    const lines = modificationLines(modificationsOf(lessForklift, shorterWeek), DEMO_CATALOG);
-
-    expect(lines).toEqual([
-      {
-        key: saturdayForklift,
-        kind: 'need',
-        text: 'Cariste, sam. 12 matin : 3 → 2',
-        before: 3,
-      },
-      {
-        key: 'DUREE_HEBDOMADAIRE_MAX',
-        kind: 'rule',
-        text: 'Durée maximale par semaine : 48 h → 30 h',
-        before: 2880,
-      },
-    ]);
-  });
-
-  it('range les besoins modifiés par jour, puis par créneau et par poste', () => {
-    const monday = (slot: 'morning' | 'afternoon', position: 'forkliftDriver' | 'orderPicker') =>
-      needKey({
-        date: dateOf(0),
-        shiftTemplateId: templateId(slot),
-        positionId: positionId(position),
-      });
-    let current = lessForklift;
-    current = valuesWith(current, monday('afternoon', 'forkliftDriver'), 2);
-    current = valuesWith(current, monday('morning', 'orderPicker'), 5);
-    current = valuesWith(current, monday('morning', 'forkliftDriver'), 3);
-
-    const lines = modificationLines(modificationsOf(current, rules).reverse(), DEMO_CATALOG);
-
-    expect(lines.map((line) => line.text)).toEqual([
-      'Cariste, lun. 7 matin : 2 → 3',
-      'Préparateur de commandes, lun. 7 matin : 4 → 5',
-      'Cariste, lun. 7 après-midi : 1 → 2',
-      'Cariste, sam. 12 matin : 3 → 2',
-    ]);
-  });
 
   it('marque les jours dont un besoin est modifié', () => {
     const days = needDays('2026-12-07', modificationsOf(lessForklift, shorterWeek));

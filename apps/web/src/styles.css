@@ -12,6 +12,7 @@
 @import '../../../libs/web/scheduling/feature-diagnostic/src/lib/assignment-weave.css';
 @import '../../../libs/web/scheduling/feature-planning/src/lib/planning-page.css';
 @import '../../../libs/web/scheduling/feature-planning/src/lib/scenario/scenario-panel.css';
+@import '../../../libs/web/scheduling/feature-planning/src/lib/scenario/scenario-forms.css';
 @import '../../../libs/web/scheduling/feature-planning/src/lib/comparison/comparison-page.css';
 * {
   box-sizing: border-box;

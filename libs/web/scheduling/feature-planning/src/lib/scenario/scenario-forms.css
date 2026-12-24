@@ -1,0 +1,124 @@
+/*
+ * Onglets Absences et Créneaux du panneau « Modifier le scénario » (US-094), d'après la maquette
+ * validée le 24 décembre 2026. Importée par la feuille de l'application (CSP `style-src 'self'`).
+ */
+tr-scenario-panel :is(tr-absence-tab, tr-slot-tab) {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+tr-scenario-panel .scenario-secondary[aria-disabled='true'] {
+  color: var(--muted);
+  cursor: not-allowed;
+}
+tr-scenario-panel .absence-list {
+  padding: 0;
+  list-style: none;
+}
+tr-scenario-panel .absence-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+tr-scenario-panel .absence-list .meta {
+  display: block;
+}
+tr-scenario-panel .absence-list button {
+  flex: none;
+  min-height: 44px;
+}
+tr-scenario-panel .scenario-box {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+tr-scenario-panel .slot-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  justify-self: stretch;
+  gap: 12px;
+}
+tr-scenario-panel .scenario-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  justify-self: stretch;
+  align-items: end;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+tr-scenario-panel .scenario-fields .wide {
+  grid-column: 1 / -1;
+}
+tr-scenario-panel .scenario-field {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 500;
+}
+tr-scenario-panel .scenario-field :is(select, input) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  /* Sous 16 px, Safari agrandit la page au toucher d'un champ. */
+  font: inherit;
+  font-size: 16px;
+  font-weight: 400;
+}
+tr-scenario-panel .scenario-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+tr-scenario-panel .scenario-check input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--ink);
+}
+tr-scenario-panel .scenario-fields :is(select, input):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+tr-scenario-panel .scenario-fields:disabled :is(select, input) {
+  background: var(--soft);
+  color: var(--muted);
+}
+tr-scenario-panel .slot-before {
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 600;
+}
+tr-scenario-panel .scenario-error {
+  color: var(--warning);
+  font-weight: 500;
+}
+
+/* Quatre onglets sur une ligne, même à 320 px. */
+@media (max-width: 400px) {
+  tr-planning-page tr-scenario-panel .scenario-tabs {
+    align-self: stretch;
+    flex-wrap: nowrap;
+  }
+  tr-planning-page tr-scenario-panel .scenario-tabs button {
+    flex: 1 1 auto;
+    padding: 4px 6px;
+  }
+}

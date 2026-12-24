@@ -3,7 +3,9 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import type { SiteRuleParametersV1 } from '@trame/shared/contracts/rules';
+import type { ShiftTemplateV1 } from '@trame/shared/contracts/organization';
 import type { ScheduleGenerationV1 } from '@trame/shared/contracts/scheduling';
+import type { AbsenceV1 } from '@trame/shared/contracts/staff';
 import {
   PlanningHttpError,
   PlanningState,
@@ -19,6 +21,7 @@ const MORNING = '0190f0a0-0000-7000-8000-000000000011';
 const FORKLIFT = '0190f0a0-0000-7000-8000-000000000021';
 const PICKING = '0190f0a0-0000-7000-8000-000000000022';
 const CAMILLE = '0190f0a0-0000-7000-8000-000000000041';
+const YANIS = '0190f0a0-0000-7000-8000-000000000042';
 const ADDRESS = `/planning?site=${SITE}&semaine=${MONDAY}`;
 const manager = { subject: 'manager-A', organizationId: 'org-A', roles: ['manager'] };
 const LEGAL_MINUTES = {
@@ -68,14 +71,12 @@ function generation(
         effectiveMinutes: 420,
         requiredSkillIds: [],
       })),
-      employees: [
-        {
-          id: CAMILLE,
-          qualifications: [],
-          contract: { weeklyMinutesMin: 0, weeklyMinutesMax: 2100, absenceMinutes: 0 },
-          unavailabilities: [],
-        },
-      ],
+      employees: [CAMILLE, YANIS].map((employeeId) => ({
+        id: employeeId,
+        qualifications: [],
+        contract: { weeklyMinutesMin: 0, weeklyMinutesMax: 2100, absenceMinutes: 0 },
+        unavailabilities: [],
+      })),
       rules: [
         { id: 'REPOS_QUOTIDIEN_MIN', minimumMinutes: 660 },
         { id: 'DUREE_QUOTIDIENNE_MAX', maximumMinutes: 600 },
@@ -119,7 +120,7 @@ function ruleParameters(minutes: Record<string, number>, revision: number): Site
   } as unknown as SiteRuleParametersV1;
 }
 
-/** API simulée : elle garde les besoins et les règles enregistrés, comme la vraie. */
+/** API simulée : elle garde ce qui est enregistré, comme la vraie. */
 function fakeApi() {
   let coverage = {
     siteId: SITE,
@@ -129,15 +130,49 @@ function fakeApi() {
     updatedAt: null,
   };
   let parameters = ruleParameters(LEGAL_MINUTES, 0);
+  let absences: AbsenceV1[] = [];
+  let morning = {
+    id: MORNING,
+    siteId: SITE,
+    label: 'Matin',
+    startTime: '06:00',
+    endTime: '13:20',
+    break: { startTime: '10:00', durationMinutes: 20 },
+    revision: 1,
+  } as ShiftTemplateV1;
   return {
-    site: vi.fn(async () => ({ id: SITE, name: 'Entrepôt de démonstration' })),
+    site: vi.fn(async () => ({
+      id: SITE,
+      name: 'Entrepôt de démonstration',
+      timeZone: 'Europe/Paris',
+    })),
     positions: vi.fn(async () => [
       { id: FORKLIFT, name: 'Cariste' },
       { id: PICKING, name: 'Préparateur de commandes' },
     ]),
     skills: vi.fn(async () => []),
-    shiftTemplates: vi.fn(async () => [{ id: MORNING, label: 'Matin', startTime: '06:00' }]),
-    employees: vi.fn(async () => [{ id: CAMILLE, firstName: 'Camille', lastName: 'Laurent' }]),
+    shiftTemplates: vi.fn<ScenarioGateway['shiftTemplates']>(async () => [morning]),
+    redefineShiftTemplate: vi.fn<ScenarioGateway['redefineShiftTemplate']>(
+      async (_site, _id, { expectedRevision, ...hours }) => {
+        morning = { ...morning, ...hours, revision: expectedRevision + 1 };
+        return morning;
+      },
+    ),
+    absences: vi.fn<ScenarioGateway['absences']>(async () => absences),
+    declareAbsence: vi.fn<ScenarioGateway['declareAbsence']>(async (employeeId, request) => {
+      const createdAt = '2026-12-10T14:00:00.000Z';
+      const id = `absence-${absences.length + 1}`;
+      const absence: AbsenceV1 = { id, employeeId, ...request, createdAt };
+      absences = [...absences, absence];
+      return absence;
+    }),
+    deleteAbsence: vi.fn<ScenarioGateway['deleteAbsence']>(async (_employeeId, absenceId) => {
+      absences = absences.filter(({ id }) => id !== absenceId);
+    }),
+    employees: vi.fn(async () => [
+      { id: CAMILLE, firstName: 'Camille', lastName: 'Laurent' },
+      { id: YANIS, firstName: 'Yanis', lastName: 'Morel' },
+    ]),
     week: vi.fn(async () => ({
       latestAttempt: generation('A') as ScheduleGenerationV1 | null,
       latestSchedule: generation('A') as ScheduleGenerationV1 | null,
@@ -201,10 +236,46 @@ describe('Panneau « Modifier le scénario » (US-094)', () => {
     await harness.fixture.whenStable();
   }
 
-  async function openPanel(): Promise<HTMLElement> {
+  /** Ouvre le panneau, puis l'un de ses onglets. */
+  async function openPanel(tab = 'Besoins'): Promise<HTMLElement> {
     await openPage();
     await click(button(page, 'Modifier le scénario'));
+    if (page.querySelector('.scenario-tabs') !== null) await click(button(panel(), tab));
     return panel();
+  }
+
+  /** Le champ dont le libellé contient ce texte. */
+  function field(root: ParentNode, label: string): HTMLInputElement | HTMLSelectElement {
+    const found = Array.from(root.querySelectorAll('label')).find((candidate) =>
+      text(candidate).startsWith(label),
+    );
+    const control = found?.control as HTMLInputElement | HTMLSelectElement | null | undefined;
+    assert.isOk(control, `Champ « ${label} » introuvable`);
+    return control;
+  }
+
+  async function enter(root: ParentNode, label: string, value: string): Promise<void> {
+    const control = field(root, label);
+    control.value = value;
+    control.dispatchEvent(new Event('input', { bubbles: true }));
+    control.dispatchEvent(new Event('change', { bubbles: true }));
+    await settle();
+  }
+
+  async function declareYanisAbsence(): Promise<void> {
+    await enter(panel(), 'Salarié', YANIS);
+    await click(button(panel(), 'Déclarer l’absence'));
+  }
+
+  function morningSlot(): HTMLElement {
+    const found = panel().querySelector<HTMLElement>('[role="group"][aria-label="Matin"]');
+    assert.isNotNull(found, 'Créneau du matin introuvable');
+    return found;
+  }
+
+  async function endMorningAt(time: string): Promise<void> {
+    await enter(morningSlot(), 'Fin', time);
+    await click(button(morningSlot(), 'Enregistrer les horaires'));
   }
 
   function panel(): HTMLElement {
@@ -509,6 +580,152 @@ describe('Panneau « Modifier le scénario » (US-094)', () => {
     expect(page.querySelector('.week-grid')).not.toBeNull();
     expect(text(panel())).toContain('Les données du scénario n’ont pas pu être chargées.');
     await click(button(panel(), 'Réessayer'));
-    expect(stepper('Cariste, Matin, lun. 7')).not.toBeNull();
+    expect(button(panel(), 'Déclarer l’absence').disabled).toBe(false);
+  });
+
+  it('BDD « Déclarer une absence » : listée, comptée, et le planning est à recalculer', async () => {
+    await openPanel('Absences');
+    expect(text(panel())).toContain('Aucune absence cette semaine.');
+
+    await declareYanisAbsence();
+
+    expect(api.declareAbsence).toHaveBeenCalledWith(
+      YANIS,
+      { startsAt: '2026-12-06T23:00:00Z', endsAt: '2026-12-07T23:00:00Z', reason: 'LEAVE' },
+      expect.any(AbortSignal),
+    );
+    expect(text(panel().querySelector('.absence-list'))).toContain('Le lun. 7 (journée) · Congé');
+    expect(modifications()).toEqual(['Yanis Morel, absence le lun. 7 (journée)']);
+    expect(text(page.querySelector('.attempt'))).toContain('À recalculer');
+    expect(page.querySelector('.week-grid')).not.toBeNull();
+  });
+
+  it('ouvre d’abord l’onglet Absences, le premier des quatre', async () => {
+    await openPage();
+    await click(button(page, 'Modifier le scénario'));
+
+    const tabs = Array.from(panel().querySelectorAll('.scenario-tabs button'));
+    expect(tabs.map(text)).toEqual(['Absences', 'Besoins', 'Créneaux', 'Règles']);
+    expect(tabs[0]?.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('déclare une absence de quelques heures', async () => {
+    await openPanel('Absences');
+    await click(field(panel(), 'Journées entières'));
+    await enter(panel(), 'Jusqu’à', '09:30');
+
+    await declareYanisAbsence();
+
+    expect(modifications()).toEqual(['Yanis Morel, absence le lun. 7, de 06:00 à 09:30']);
+  });
+
+  it('refuse une absence qui finit avant de commencer, sans rien envoyer', async () => {
+    await openPanel('Absences');
+    await enter(panel(), 'Premier jour', '2026-12-09');
+
+    await declareYanisAbsence();
+    expect(text(panel().querySelector('[role="alert"]'))).toBe('La fin doit suivre le début.');
+    expect(api.declareAbsence).not.toHaveBeenCalled();
+
+    await enter(panel(), 'Dernier jour', '2026-12-10');
+    expect(panel().querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('BDD « Rétablir une modification » : une absence déclarée est supprimée', async () => {
+    await openPanel('Absences');
+    await declareYanisAbsence();
+
+    await click(button(panel(), 'Rétablir : Yanis Morel, absence le lun. 7 (journée)'));
+
+    expect(api.deleteAbsence).toHaveBeenCalledOnce();
+    expect(modifications()).toEqual([]);
+    expect(text(panel())).toContain('Aucune absence cette semaine.');
+  });
+
+  it('BDD « Clavier » : après une suppression, le focus passe au décompte', async () => {
+    await openPanel('Absences');
+    await declareYanisAbsence();
+
+    await click(button(panel(), 'Supprimer l’absence de Yanis Morel, le lun. 7 (journée)'));
+
+    expect(modifications()).toEqual([]);
+    expect(document.activeElement?.className).toBe('scenario-count');
+  });
+
+  it('BDD « Enregistrement impossible » : l’absence n’est pas comptée, puis réessayée', async () => {
+    await openPanel('Absences');
+    api.declareAbsence.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+
+    await declareYanisAbsence();
+
+    expect(modifications()).toEqual([]);
+    expect(text(panel())).toContain('L’absence n’est pas enregistrée.');
+    await click(button(panel(), 'Réessayer'));
+    expect(modifications()).toEqual(['Yanis Morel, absence le lun. 7 (journée)']);
+  });
+
+  it('BDD « Changer les horaires d’un créneau » : 13:20 → 14:20', async () => {
+    await openPanel('Créneaux');
+    expect(text(morningSlot())).toContain('7 h effectives');
+
+    await endMorningAt('14:20');
+
+    expect(modifications()).toEqual(['Matin : 06:00–13:20 → 06:00–14:20']);
+    expect(text(morningSlot())).toContain('8 h effectives');
+    expect(text(morningSlot())).toContain('avant : 06:00–13:20, pause de 20 min à 10:00');
+    expect(text(page.querySelector('.attempt'))).toContain('À recalculer');
+  });
+
+  it('BDD « Horaires incohérents » : la pause hors du créneau n’est pas enregistrée', async () => {
+    await openPanel('Créneaux');
+
+    await enter(morningSlot(), 'Début de la pause', '05:00');
+    await click(button(morningSlot(), 'Enregistrer les horaires'));
+
+    expect(text(morningSlot().querySelector('[role="alert"]'))).toBe(
+      'La pause doit tomber pendant le créneau.',
+    );
+    expect(api.redefineShiftTemplate).not.toHaveBeenCalled();
+    expect(modifications()).toEqual([]);
+  });
+
+  it('BDD « Rétablir une modification » : les champs reprennent les horaires du planning affiché', async () => {
+    await openPanel('Créneaux');
+    await endMorningAt('14:20');
+
+    await click(button(panel(), 'Rétablir : Matin : 06:00–13:20 → 06:00–14:20'));
+
+    expect(modifications()).toEqual([]);
+    expect(field(morningSlot(), 'Fin').value).toBe('13:20');
+  });
+
+  it('BDD « Modification faite ailleurs » : des horaires changés entre-temps ne sont pas écrasés', async () => {
+    await openPanel('Créneaux');
+    const [current] = await api.shiftTemplates(SITE, new AbortController().signal);
+    assert.isDefined(current);
+    api.redefineShiftTemplate.mockRejectedValueOnce(new PlanningHttpError(409));
+    api.shiftTemplates.mockResolvedValue([{ ...current, endTime: '13:50', revision: 2 }]);
+
+    await endMorningAt('14:20');
+
+    expect(text(panel())).toContain('Ces horaires ont changé entre-temps.');
+    expect(field(morningSlot(), 'Fin').value).toBe('13:50');
+    await click(button(panel(), 'Remettre mes horaires'));
+    expect(modifications()).toEqual(['Matin : 06:00–13:20 → 06:00–14:20']);
+    expect(api.redefineShiftTemplate.mock.calls[1]?.[2].expectedRevision).toBe(2);
+  });
+
+  it('BDD « Optimiser » : absences et horaires sont bloqués pendant le calcul', async () => {
+    api.start.mockReturnValueOnce(new Promise(() => undefined));
+    await openPanel('Absences');
+    await declareYanisAbsence();
+    await click(button(panel(), 'Optimiser'));
+
+    await click(button(panel(), 'Déclarer l’absence'));
+    await click(button(panel(), 'Créneaux'));
+    await endMorningAt('14:20');
+
+    expect(api.declareAbsence).toHaveBeenCalledOnce();
+    expect(api.redefineShiftTemplate).not.toHaveBeenCalled();
   });
 });

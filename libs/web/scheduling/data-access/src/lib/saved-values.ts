@@ -21,7 +21,7 @@ export interface SaveRefusal {
   values: ScenarioValues;
 }
 
-type SaveFailure = SaveRefusal['reason'] | 'expired';
+export type SaveFailure = SaveRefusal['reason'] | 'expired';
 
 const NO_VALUES: ScenarioValues = new Map();
 
@@ -135,7 +135,8 @@ function differentFrom(saved: ScenarioValues, candidates: ScenarioValues): Scena
   return new Map([...candidates].filter(([key, value]) => (saved.get(key) ?? 0) !== value));
 }
 
-function failureOf(error: unknown): SaveFailure {
+/** Ce qu'une écriture échouée permet encore : relire, réessayer, ou se reconnecter. */
+export function failureOf(error: unknown): SaveFailure {
   if (error instanceof AuthenticationRequired) return 'expired';
   if (!(error instanceof PlanningHttpError)) return 'failed';
   if (error.status === 401) return 'expired';

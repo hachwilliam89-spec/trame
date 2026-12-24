@@ -13,7 +13,8 @@ import type {
 import type { EmployeeV1 } from '@trame/shared/contracts/staff';
 import { AuthenticationRequired, type WebIdentity } from '@trame/web/auth/data-access';
 import type { PlanningAddress } from './planning-address';
-import { PlanningHttpError, type PlanningGateway } from './planning-api';
+import type { PlanningGateway } from './gateways';
+import { PlanningHttpError } from './planning-api';
 
 /** Chargement de la semaine demandée. */
 export type PlanningPhase =

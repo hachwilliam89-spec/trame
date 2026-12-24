@@ -11,11 +11,14 @@
 
 Les données métier sont conservées par l'API ; les signaux et le marque-page du navigateur ne font pas autorité.
 
-# Scénario — besoins et règles modifiables (US-094)
+# Scénario — données modifiables (US-094)
 
-`ScenarioState` lit les besoins de la semaine et les règles du site, puis expose une table `SavedValues` pour chacun.
+`ScenarioState` lit les besoins et les absences de la semaine, les règles et les créneaux du site. Les besoins et les règles s'enregistrent à chaque clic (`SavedValues`) ; les absences et les horaires, avec un bouton (`SavedList`).
 
 - `values` est ce que l'écran affiche tout de suite, `saved` ce que l'API a confirmé. Seul `saved` compte dans les modifications.
-- Une seule écriture à la fois par table : les clics faits pendant un enregistrement partent ensemble dans la suivante.
+- Une seule écriture à la fois par table. Dans `SavedValues`, les clics faits pendant un enregistrement partent ensemble dans la suivante ; `SavedList` ignore un second envoi.
+- Après un échec, `SavedList` relit la liste avant de proposer un nouvel essai : déclarer une absence n'est pas idempotent, et une réponse perdue peut cacher un enregistrement réussi.
 - Un conflit (409) relit les valeurs enregistrées et n'écrase rien ; `retry()` renvoie la valeur refusée si l'utilisateur le demande.
-- `scenarioModifications` compare les valeurs enregistrées à l'instantané du planning affiché, sans endpoint dédié.
+- `scenarioModifications`, `absenceModifications` et `slotModifications` comparent les données enregistrées à l'instantané du planning affiché, sans endpoint dédié. Une absence qui ne touche aucun créneau du calcul n'est pas une modification.
+- `restore()` enregistre de nouveau la valeur du planning. L'instantané ne garde pas le motif d'une absence : une absence supprimée avant le rechargement de la page revient avec le motif « Autre ».
+- `site-time.ts` convertit les heures du site en instants UTC, nuits de changement d'heure comprises, avec la même règle que l'API.

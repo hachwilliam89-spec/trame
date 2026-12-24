@@ -17,11 +17,14 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
+  absenceModifications,
   comparisonGap,
   PlanningState,
   readPlanningAddress,
   scenarioModifications,
   ScenarioState,
+  slotModifications,
+  type AnyModification,
 } from '@trame/web/scheduling/data-access';
 import { isoWeekNumber, shiftedWeek, weekRangeLabel } from './calendar';
 import { attemptMessage } from './planning-status';
@@ -140,12 +143,16 @@ export class PlanningPage {
     return { avant: schedule.referenceGenerationId, apres: schedule.id };
   });
   /** Ce que le prochain calcul lira de différent du planning affiché (US-094). */
-  protected readonly modifications = computed(() => {
+  protected readonly modifications = computed<AnyModification[]>(() => {
     const schedule = this.planning.latestSchedule();
     const needs = this.scenario.needs();
     const rules = this.scenario.rules();
     if (schedule === null || needs === undefined || rules === undefined) return [];
-    return scenarioModifications(schedule.problem, needs.saved(), rules.saved());
+    return [
+      ...absenceModifications(schedule, this.scenario.absences()?.items() ?? []),
+      ...scenarioModifications(schedule.problem, needs.saved(), rules.saved()),
+      ...slotModifications(schedule.problem, this.scenario.slots()?.items() ?? []),
+    ];
   });
   private readonly calculatedAt = computed(() => {
     const schedule = this.planning.latestSchedule();
@@ -153,7 +160,6 @@ export class PlanningPage {
   });
   private readonly runFacts = computed<RunFacts>(() => {
     const needs = this.scenario.needs();
-    const rules = this.scenario.rules();
     return {
       message: attemptMessage(
         this.planning.latestAttempt(),
@@ -162,7 +168,7 @@ export class PlanningPage {
       ),
       hasSchedule: this.planning.latestSchedule() !== null,
       isCalculating: this.planning.isCalculating(),
-      isSaving: needs?.saving() === true || rules?.saving() === true,
+      isSaving: this.scenario.saving(),
       // Des besoins illisibles ne sont pas des besoins absents : l'API tranchera.
       hasNeeds: needs === undefined || needs.saved().size > 0,
       modificationCount: this.modifications().length,

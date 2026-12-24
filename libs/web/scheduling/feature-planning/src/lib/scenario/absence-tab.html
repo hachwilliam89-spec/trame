@@ -1,0 +1,115 @@
+<p class="meta">Une absence concerne une seule personne. Aucun détail médical n’est demandé.</p>
+<ul class="absence-list">
+  @for (row of rows(); track row.absence.id) {
+  <li>
+    <div>
+      <strong>{{ row.name }}</strong>
+      <span class="meta">{{ row.detail }}</span>
+      @if (row.note) {
+      <span class="meta">{{ row.note }}</span>
+      }
+    </div>
+    <button
+      type="button"
+      class="quiet-button"
+      [attr.aria-label]="row.deleteLabel"
+      [attr.aria-disabled]="saving()"
+      [disabled]="locked()"
+      (click)="delete(row)"
+    >
+      Supprimer
+    </button>
+  </li>
+  } @empty {
+  <li>Aucune absence cette semaine.</li>
+  }
+</ul>
+<section class="scenario-box" aria-labelledby="absence-form-title">
+  <h3 id="absence-form-title">Déclarer une absence</h3>
+  <!-- Les champs ne sont réécrits qu'après un enregistrement : jamais pendant la saisie d'une heure. -->
+  @for (initial of [initialForm()]; track initial.key) {
+  <fieldset class="scenario-fields" [disabled]="locked()">
+    <legend class="sr-only">Absence</legend>
+    <div class="scenario-field wide">
+      <label for="absence-employee">Salarié</label>
+      <select #employee id="absence-employee" (change)="edit({ employeeId: employee.value })">
+        @for (person of catalog().employees; track person.id) {
+        <option [value]="person.id" [selected]="person.id === initial.values.employeeId">
+          {{ person.firstName }} {{ person.lastName }}
+        </option>
+        }
+      </select>
+    </div>
+    <div class="scenario-field">
+      <label for="absence-first-day">Premier jour</label>
+      <select #firstDay id="absence-first-day" (change)="edit({ firstDay: firstDay.value })">
+        @for (day of days(); track day.date) {
+        <option [value]="day.date" [selected]="day.date === initial.values.firstDay">
+          {{ day.name }} {{ day.dayOfMonth }}
+        </option>
+        }
+      </select>
+    </div>
+    <div class="scenario-field">
+      <label for="absence-last-day">Dernier jour</label>
+      <select #lastDay id="absence-last-day" (change)="edit({ lastDay: lastDay.value })">
+        @for (day of days(); track day.date) {
+        <option [value]="day.date" [selected]="day.date === initial.values.lastDay">
+          {{ day.name }} {{ day.dayOfMonth }}
+        </option>
+        }
+      </select>
+    </div>
+    <label class="scenario-check wide">
+      <input
+        #wholeDays
+        type="checkbox"
+        [checked]="initial.values.wholeDays"
+        (change)="edit({ wholeDays: wholeDays.checked })"
+      />
+      Journées entières
+    </label>
+    @if (!form().wholeDays) {
+    <label class="scenario-field"
+      >À partir de
+      <input
+        #startTime
+        type="time"
+        [value]="initial.values.startTime"
+        (input)="edit({ startTime: startTime.value })"
+      />
+    </label>
+    <label class="scenario-field"
+      >Jusqu’à
+      <input
+        #endTime
+        type="time"
+        [value]="initial.values.endTime"
+        (input)="edit({ endTime: endTime.value })"
+      />
+    </label>
+    }
+    <div class="scenario-field wide">
+      <label for="absence-reason">Motif</label>
+      <select #reason id="absence-reason" (change)="chooseReason(reason.value)">
+        @for (option of reasons; track option.id) {
+        <option [value]="option.id" [selected]="option.id === initial.values.reason">
+          {{ option.label }}
+        </option>
+        }
+      </select>
+    </div>
+  </fieldset>
+  } @if (shownError(); as error) {
+  <p class="scenario-error" role="alert">{{ error }}</p>
+  }
+  <button
+    type="button"
+    class="scenario-secondary"
+    [attr.aria-disabled]="saving()"
+    [disabled]="locked()"
+    (click)="declare()"
+  >
+    {{ saving() ? 'Enregistrement…' : 'Déclarer l’absence' }}
+  </button>
+</section>
