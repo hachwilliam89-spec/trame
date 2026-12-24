@@ -8,9 +8,11 @@
 
 Le projet part d'un besoin vécu : pendant quatre ans et demi en logistique, j'ai construit ces plannings à la main.
 
-[Présentation en images](https://www.wkhach.dev/projets/trame) · [Environnement de démonstration](https://staging.trame.wkhach.dev) (sur compte, inscriptions fermées)
+**[Essayer la démonstration](https://staging.trame.wkhach.dev)** · [Présentation en images](https://www.wkhach.dev/projets/trame)
 
-![Planning d'une semaine généré par Trame : 12 salariés fictifs, leurs créneaux du lundi au samedi et leurs heures face au contrat](docs/images/planning-semaine.webp)
+La démonstration s'ouvre sans compte : chaque visiteur reçoit un entrepôt fictif et son planning de la semaine, effacés après 24 heures. Déclarez par exemple un cariste absent, puis relancez le calcul pour voir ce qui change.
+
+![Planning de la semaine dans Trame : 12 salariés fictifs rangés par poste, leurs créneaux, la couverture de chaque jour et leurs heures face au contrat](docs/images/planning-semaine.webp)
 
 _Semaine de démonstration, données fictives : 50 places pourvues sur 51. La place manquante est signalée, un cariste le samedi matin._
 
@@ -21,20 +23,19 @@ Trame est en développement. La [v0.1](docs/backlog-v0.1.md) n'est pas terminée
 **Disponible dans l'application**
 
 - Choisir un site et une semaine, lancer la génération et suivre sa progression.
-- Lire le planning par semaine, par jour ou par employé, avec la couverture de chaque créneau et les règles vérifiées.
+- Lire le planning par semaine, par jour ou par poste, avec la couverture de chaque créneau et les règles vérifiées.
+- Modifier le scénario : déclarer une absence, changer les besoins, les horaires d'un créneau ou les paramètres d'une règle.
+- Relancer le calcul sans tout refaire : il pourvoit le plus de places possible, puis déplace le moins de monde possible.
+- Comparer les deux plannings : ce qui a été modifié, les salariés concernés et ce que devient la couverture.
 
-**Disponible dans l'API ; écrans à venir ou en cours**
+**Disponible dans l'API ; écrans à venir**
 
-- Déclarer les absences et en tenir compte à la génération.
-- Définir les besoins d'une semaine, les horaires des créneaux et les paramètres des règles d'un site.
-- Relancer un calcul en restant au plus près d'un planning de référence.
-- Comparer deux générations ; l'écran est en cours de construction.
+- Créer un site, ses postes, ses créneaux types et les compétences requises.
 
 **Prévu pour la v0.1**
 
 - Modifier un planning à la main, avec une évaluation immédiate de chaque changement.
 - Publier le planning.
-- Ouvrir la démonstration au public.
 
 ## Les règles du calcul
 
