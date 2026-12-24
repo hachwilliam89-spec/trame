@@ -144,6 +144,7 @@ export async function startApi(
   port: number,
   databaseUrl: string,
   issuerUrl = 'https://idp.invalid/realms/trame',
+  demoOptions: Record<string, string> = {},
 ): Promise<ApiProcess> {
   const environment = await isolatedEnvironment({
     NODE_ENV: 'production',
@@ -155,6 +156,7 @@ export async function startApi(
     OIDC_ISSUER_URL: issuerUrl,
     OIDC_AUDIENCE: 'trame-api',
     OIDC_JWKS_URL: issuerUrl + '/protocol/openid-connect/certs',
+    ...demoOptions,
   });
   const child = spawn(process.execPath, [BUILT_API_ENTRY], { env: environment, stdio: 'ignore' });
   const baseUrl = `http://127.0.0.1:${port}/api/v1`;

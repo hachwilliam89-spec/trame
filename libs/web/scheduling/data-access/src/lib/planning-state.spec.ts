@@ -2,7 +2,11 @@ import type {
   ScheduleGenerationProgressV1,
   ScheduleGenerationV1,
 } from '@trame/shared/contracts/scheduling';
-import { AuthenticationRequired, type WebIdentity } from '@trame/web/auth/data-access';
+import {
+  AuthenticationRequired,
+  type DemoRefusal,
+  type WebIdentity,
+} from '@trame/web/auth/data-access';
 import type { PlanningGateway } from './gateways';
 import { PlanningHttpError } from './planning-api';
 import { PlanningState } from './planning-state';
@@ -337,6 +341,57 @@ describe('État du planning d’une semaine', () => {
 
     expect(state.phase()).toBe(phase);
     expect(state.catalog()).toBeUndefined();
+  });
+
+  describe('limites de la démonstration (US-021)', () => {
+    const quota: DemoRefusal = {
+      kind: 'quota',
+      retryAfterSeconds: 720,
+      retryAt: '2026-12-24T12:12:00.000Z',
+    };
+
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    it('annonce le quota sans perdre le planning, puis le lève à l’heure dite', async () => {
+      const shown = generation('A', 'SUCCEEDED', 'OPTIMAL');
+      gateway.week.mockResolvedValue({ latestAttempt: shown, latestSchedule: shown });
+      gateway.start.mockRejectedValueOnce(new PlanningHttpError(429, quota));
+      await state.open(SITE, MONDAY);
+
+      await state.generate();
+
+      expect(state.request()).toBe('limited');
+      expect(state.limit()).toEqual(quota);
+      expect(state.isCalculating()).toBe(false);
+      expect(state.latestSchedule()).toBe(shown);
+      vi.advanceTimersByTime(719_000);
+      expect(state.request()).toBe('limited');
+      vi.advanceTimersByTime(1_000);
+      expect(state.request()).toBe('idle');
+      expect(state.limit()).toBeUndefined();
+    });
+
+    it('n’efface pas un calcul relancé avant la fin du délai', async () => {
+      const capacity: DemoRefusal = { kind: 'capacity', retryAfterSeconds: 60, retryAt: undefined };
+      gateway.start.mockRejectedValueOnce(new PlanningHttpError(503, capacity));
+      gateway.start.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+      await state.open(SITE, MONDAY);
+      await state.generate();
+
+      await state.generate();
+      vi.advanceTimersByTime(60_000);
+
+      expect(state.request()).toBe('lost');
+      expect(state.limit()).toBeUndefined();
+    });
+
+    it('ouvre le planning à un visiteur', async () => {
+      await state.identify({ subject: 'v', organizationId: 'o', roles: ['demo-visitor'] });
+      await state.open(SITE, MONDAY);
+
+      expect(state.phase()).toBe('ready');
+    });
   });
 
   it('refuse un lancement que l’API rejette (422), sans retenter la même clé', async () => {

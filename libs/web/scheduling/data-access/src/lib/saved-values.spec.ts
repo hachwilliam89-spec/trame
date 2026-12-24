@@ -155,6 +155,24 @@ describe('Valeurs enregistrées aussitôt (US-094)', () => {
     expect(table.refusal()).toBeUndefined();
   });
 
+  it('garde l’heure où réessayer quand le quota de modifications est atteint (US-021)', async () => {
+    store.write.mockRejectedValueOnce(
+      new PlanningHttpError(429, {
+        kind: 'quota',
+        retryAfterSeconds: 720,
+        retryAt: '2026-12-24T12:12:00.000Z',
+      }),
+    );
+
+    await table.change('samedi', 5);
+
+    expect(table.refusal()).toEqual({
+      reason: 'limited',
+      values: new Map([['samedi', 5]]),
+      retryAt: '2026-12-24T12:12:00.000Z',
+    });
+  });
+
   it('distingue la valeur que l’API refuse d’une panne', async () => {
     store.write.mockRejectedValueOnce(new PlanningHttpError(400));
 

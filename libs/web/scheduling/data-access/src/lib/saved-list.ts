@@ -1,5 +1,5 @@
 import { signal } from '@angular/core';
-import { failureOf, type SaveFailure, type SaveRefusal } from './saved-values';
+import { failureOf, retryOf, type SaveFailure, type SaveRefusal } from './saved-values';
 
 /** Lit une liste, avec ce qui en dépend, et y applique un changement demandé par un bouton d'enregistrement. */
 export interface ListStore<Items, Change> {
@@ -13,6 +13,7 @@ export interface ListStore<Items, Change> {
 export interface ChangeRefusal<Change> {
   reason: SaveRefusal['reason'];
   change: Change;
+  retryAt?: SaveRefusal['retryAt'];
 }
 
 /**
@@ -75,7 +76,7 @@ export class SavedList<Items, Change> {
       if (failure === 'expired') return this.refuse(failure, change);
       const readFailure = await this.readAgain();
       if (readFailure !== undefined) return this.refuse(readFailure, change);
-      return this.store.isApplied(this.items(), change) || this.refuse(failure, change);
+      return this.store.isApplied(this.items(), change) || this.refuse(failure, change, error);
     }
   }
 
@@ -89,10 +90,10 @@ export class SavedList<Items, Change> {
     }
   }
 
-  private refuse(failure: SaveFailure, change: Change): false {
+  private refuse(failure: SaveFailure, change: Change, error?: unknown): false {
     if (this.abandoned.aborted) return false;
     if (failure === 'expired') this.expire();
-    else this.refusalState.set({ reason: failure, change });
+    else this.refusalState.set({ reason: failure, change, ...retryOf(error) });
     return false;
   }
 }

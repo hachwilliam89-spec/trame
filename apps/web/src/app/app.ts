@@ -3,12 +3,14 @@ import {
   Component,
   computed,
   effect,
+  ElementRef,
   inject,
   signal,
+  viewChild,
   DestroyRef,
 } from '@angular/core';
-import { WebSession } from '@trame/web/auth/data-access';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { DemoVisit, isDemoVisitor, WebSession } from '@trame/web/auth/data-access';
+import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import {
   canManagePlanning,
   ComparisonState,
@@ -18,17 +20,22 @@ import {
   ScenarioState,
 } from '@trame/web/scheduling/data-access';
 import { browserStorage } from './browser-storage';
+import { demoPlanningQuery } from './demo/demo-address';
+import { DemoBar } from './demo/demo-bar';
+import { DEMO_ENDED, entryNotice } from './demo/demo-notice';
 import { LandingPage } from './landing/landing-page';
 import { ThemePreference } from './theme/theme-preference';
 import { ThemeSwitch } from './theme/theme-switch';
 @Component({
   selector: 'tr-root',
-  imports: [RouterLink, RouterLinkActive, RouterOutlet, LandingPage, ThemeSwitch],
+  imports: [DemoBar, RouterLink, RouterLinkActive, RouterOutlet, LandingPage, ThemeSwitch],
   templateUrl: './app.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class App {
   protected readonly session = inject(WebSession);
+  protected readonly demo = inject(DemoVisit);
+  private readonly router = inject(Router);
   protected readonly theme = inject(ThemePreference).theme;
   private readonly diagnostic = inject(DiagnosticState);
   private readonly planning = inject(PlanningState);
@@ -36,8 +43,23 @@ export class App {
   private readonly scenario = inject(ScenarioState);
   protected readonly actionError = signal('');
   protected readonly canOpenPlanning = computed(() => canManagePlanning(this.session.identity()));
+  /** L'accueil reste affiché jusqu'au planning : la page de diagnostic n'apparaît pas entre-temps. */
+  protected readonly isOpeningDemo = signal(false);
+  private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');
+  protected readonly isVisitor = computed(() => isDemoVisitor(this.session.identity()));
+  /** Un visiteur a une seule semaine préparée : le menu la rouvre directement. */
+  protected readonly planningQuery = computed(() => {
+    const session = this.demo.session();
+    return session === undefined ? null : demoPlanningQuery(session);
+  });
+  protected readonly demoNotice = computed(() => {
+    const failure = this.demo.failure();
+    if (failure !== undefined) return entryNotice(failure);
+    return this.demo.hasEnded() ? DEMO_ENDED : undefined;
+  });
   protected readonly roleLabel = computed(() => {
     const roles = this.session.identity()?.roles ?? [];
+    if (this.isVisitor()) return 'Visiteur';
     if (roles.includes('admin')) return 'Administrateur';
     if (roles.includes('manager')) return 'Manager';
     return 'Employé';
@@ -68,6 +90,16 @@ export class App {
       this.comparison.disconnect();
       this.scenario.disconnect();
     });
+  }
+  protected async enterDemo(): Promise<void> {
+    this.isOpeningDemo.set(true);
+    const session = await this.demo.enter();
+    if (session !== undefined) {
+      await this.router.navigate(['/planning'], { queryParams: demoPlanningQuery(session) });
+    }
+    this.isOpeningDemo.set(false);
+    // Le bouton pressé disparaît avec l'accueil : la lecture reprend au début du planning.
+    if (session !== undefined) this.main().nativeElement.focus();
   }
   protected async login(): Promise<void> {
     this.actionError.set('');

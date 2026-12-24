@@ -1,5 +1,11 @@
 import { bootstrapApplication } from '@angular/platform-browser';
-import { KeycloakDriver, WebSession, loadWebConfiguration } from '@trame/web/auth/data-access';
+import {
+  DemoApi,
+  DemoVisit,
+  KeycloakDriver,
+  WebSession,
+  loadWebConfiguration,
+} from '@trame/web/auth/data-access';
 import {
   ComparisonState,
   DiagnosticApi,
@@ -22,6 +28,13 @@ async function startApplication(): Promise<void> {
   );
   // Le SDK valide le callback et nettoie l'URL avant le démarrage du routeur Angular.
   await session.initialize();
+  const demo = new DemoVisit(
+    new DemoApi(configuration.apiBasePath),
+    session,
+    () => crypto.randomUUID(),
+    configuration.isDemoOpen,
+  );
+  await demo.restore();
   // Keycloak revient toujours ici. On restaure le planning ou la comparaison demandés avant.
   if (location.pathname === '/oidc-callback') {
     history.replaceState(null, '', planningReturnAddress(browserStorage()));
@@ -40,6 +53,7 @@ async function startApplication(): Promise<void> {
     providers: [
       ...appConfig.providers,
       { provide: WebSession, useValue: session },
+      { provide: DemoVisit, useValue: demo },
       { provide: DiagnosticState, useValue: diagnostic },
       { provide: PlanningState, useValue: planning },
       { provide: ComparisonState, useValue: comparison },

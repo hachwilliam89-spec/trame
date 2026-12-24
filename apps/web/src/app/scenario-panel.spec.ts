@@ -1,7 +1,8 @@
-import { Component, type Type } from '@angular/core';
+import { Component, signal, type Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { WebSession } from '@trame/web/auth/data-access';
 import type { SiteRuleParametersV1 } from '@trame/shared/contracts/rules';
 import type { ShiftTemplateV1 } from '@trame/shared/contracts/organization';
 import type { ScheduleGenerationV1 } from '@trame/shared/contracts/scheduling';
@@ -215,6 +216,7 @@ describe('Panneau « Modifier le scénario » (US-094)', () => {
           { path: 'planning', component: PlanningPage },
           { path: 'planning/comparaison', component: ComparisonStub },
         ]),
+        { provide: WebSession, useValue: { identity: signal(undefined) } },
         { provide: PlanningState, useValue: planning },
         { provide: ScenarioState, useValue: scenario },
       ],

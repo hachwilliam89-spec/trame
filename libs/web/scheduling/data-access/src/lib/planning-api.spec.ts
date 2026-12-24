@@ -1,3 +1,4 @@
+import { problemTypes } from '@trame/shared/contracts/problem-types';
 import { PlanningApi, PlanningHttpError } from './planning-api';
 
 const SITE = '0190f0a0-0000-7000-8000-0000000000d1';
@@ -49,6 +50,33 @@ describe('Client HTTP du planning', () => {
     );
     expect(sent?.options.credentials).toBe('omit');
     expect(sent?.options.redirect).toBe('error');
+  });
+
+  it('identifie un visiteur par le cookie du site, sans en-tête Authorization (US-021)', async () => {
+    const { requests, request } = fakeFetch(() =>
+      Response.json({ latestAttempt: null, latestSchedule: null }),
+    );
+
+    await new PlanningApi(async () => undefined, '/api/v1', request).week(
+      SITE,
+      '2026-11-23',
+      signal,
+    );
+
+    expect(new Headers(requests[0]?.options.headers).has('authorization')).toBe(false);
+    expect(requests[0]?.options.credentials).toBe('same-origin');
+  });
+
+  it('transmet la limite de la démonstration avec l’erreur (US-021)', async () => {
+    const { request } = fakeFetch(() =>
+      Response.json({ type: problemTypes.demoQuotaExceeded }, { status: 429 }),
+    );
+    const api = new PlanningApi(async () => undefined, '/api/v1', request);
+
+    await expect(api.week(SITE, '2026-11-23', signal)).rejects.toMatchObject({
+      status: 429,
+      refusal: { kind: 'quota' },
+    });
   });
 
   it('lit les sites de l’organisation avec le jeton et suit le curseur', async () => {

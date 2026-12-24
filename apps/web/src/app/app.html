@@ -11,6 +11,7 @@
     </a>
     @if (session.status() === 'authenticated') {
     <nav class="app-navigation" aria-label="Navigation principale">
+      @if (!isVisitor()) {
       <a
         routerLink="/"
         routerLinkActive="active"
@@ -19,8 +20,14 @@
       >
         Diagnostic
       </a>
-      @if (canOpenPlanning()) {
-      <a routerLink="/planning" routerLinkActive="active" ariaCurrentWhenActive="page">Planning</a>
+      } @if (canOpenPlanning()) {
+      <a
+        routerLink="/planning"
+        [queryParams]="planningQuery()"
+        routerLinkActive="active"
+        ariaCurrentWhenActive="page"
+        >Planning</a
+      >
       }
     </nav>
     }
@@ -32,17 +39,25 @@
       >}
     </div>
   </header>
-  <main id="main" class="main-content">
-    @if (session.status() === 'authenticated') {<router-outlet />
+  @if (!isOpeningDemo() && isVisitor() && demo.session(); as demoSession) {
+  <tr-demo-bar role="region" aria-label="Votre démonstration" [session]="demoSession" />
+  }
+  <main #main id="main" class="main-content" tabindex="-1">
+    @if (session.status() === 'authenticated' && !isOpeningDemo()) {<router-outlet /> @if
+    (!isVisitor()) {
     <footer>
       <button type="button" class="text-action" (click)="logout()">Se déconnecter</button>
     </footer>
-    } @else if (session.status() === 'loading') {
+    } } @else if (session.status() === 'loading') {
     <h1>Préparation de votre espace…</h1>
     } @else {
     <tr-landing-page
-      [sessionExpired]="session.status() === 'expired'"
+      [sessionExpired]="session.status() === 'expired' && !demo.hasEnded()"
       [connectionUnavailable]="session.status() === 'unavailable'"
+      [isDemoOpen]="demo.isOpen"
+      [isEnteringDemo]="isOpeningDemo()"
+      [demoNotice]="demoNotice()"
+      (demoRequested)="enterDemo()"
       (loginRequested)="login()"
     />
     } @if (actionError()) {

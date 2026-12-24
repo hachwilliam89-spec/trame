@@ -12,6 +12,7 @@ import {
   type ApiProcess,
   type LoadedDemo,
 } from './lib/dev-stack';
+import { createTestCertificate } from './lib/test-certificate';
 import { startWebServer } from './lib/web-test-server';
 import { startDiagnosticProcesses } from './lib/diagnostic-processes';
 import { launchTestBrowser } from './lib/test-browser';
@@ -25,6 +26,7 @@ describe('Front Guidé construit et chaîne réelle', () => {
   let api: ApiProcess;
   let databaseUrl: string;
   let web: Awaited<ReturnType<typeof startWebServer>>;
+  let demoWeb: Awaited<ReturnType<typeof startWebServer>>;
   let workers: Awaited<ReturnType<typeof startDiagnosticProcesses>>;
   beforeAll(async () => {
     const webPort = await reserveFreePort();
@@ -46,7 +48,18 @@ describe('Front Guidé construit et chaîne réelle', () => {
     const issuerOrigin = 'http://127.0.0.1:' + keycloakPort;
     await startStack(stack);
     await runPrisma(['migrate', 'deploy'], databaseUrl);
-    api = await startApi(await reserveFreePort(), databaseUrl, issuerOrigin + '/realms/trame');
+    const demoPort = await reserveFreePort();
+    api = await startApi(await reserveFreePort(), databaseUrl, issuerOrigin + '/realms/trame', {
+      DEMO_ORIGIN: `https://127.0.0.1:${demoPort}`,
+      // Le planning initial, puis une seule optimisation : la suivante dépasse le quota.
+      DEMO_GENERATIONS_PER_HOUR: '1',
+    });
+    demoWeb = await startWebServer({
+      port: demoPort,
+      apiOrigin: new URL(api.baseUrl).origin,
+      issuerOrigin,
+      demoCertificate: await createTestCertificate(),
+    });
     web = await startWebServer({
       port: webPort,
       apiOrigin: new URL(api.baseUrl).origin,
@@ -60,6 +73,7 @@ describe('Front Guidé construit et chaîne réelle', () => {
   });
   afterAll(async () => {
     await workers?.stop();
+    await demoWeb?.stop();
     await web?.stop();
     await api?.stop();
     if (stack) await compose(['down', '--volumes'], stack);
@@ -197,6 +211,125 @@ describe('Front Guidé construit et chaîne réelle', () => {
       }
     }, 90_000);
   }
+  for (const [name, browserType] of [
+    ['Chromium', chromium],
+    ['Firefox', firefox],
+    ['WebKit', webkit],
+  ] as const) {
+    it(`${name} : un visiteur essaie la démo sans compte, puis revient au scénario initial (US-021)`, async () => {
+      const browser: Browser = await launchTestBrowser(browserType);
+      const context = await browser.newContext({ ignoreHTTPSErrors: true });
+      const page = await context.newPage();
+      const errors: string[] = [];
+      page.on('pageerror', (error) => errors.push(error.message));
+      try {
+        await page.goto(demoWeb.origin);
+        await noViolations(page);
+        await page.getByRole('button', { name: 'Essayer la démo' }).click();
+        await page.waitForURL((url) => url.pathname === '/planning');
+        const firstAddress = page.url();
+        const bar = page.getByRole('region', { name: 'Votre démonstration' });
+        await bar.getByText('données fictives').waitFor();
+        await page.locator('.week-grid').waitFor({ timeout: 60_000 });
+        await noViolations(page);
+
+        await page.reload();
+        await page.locator('.week-grid').waitFor();
+        expect(page.url()).toBe(firstAddress);
+
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.emulateMedia({ colorScheme: 'dark' });
+        const opener = bar.getByRole('button', { name: 'Revenir au scénario initial' }).first();
+        await opener.click();
+        const dialog = page.getByRole('dialog', { name: 'Revenir au scénario initial ?' });
+        await dialog.waitFor();
+        await noViolations(page);
+        await page.keyboard.press('Escape');
+        await dialog.waitFor({ state: 'hidden' });
+        expect(await overflowsHorizontally(page)).toBe(false);
+
+        await opener.click();
+        await dialog.getByRole('button', { name: 'Revenir au scénario initial' }).click();
+        await page.waitForURL((url) => url.href !== firstAddress);
+        await page.locator('.week-grid').waitFor({ timeout: 60_000 });
+        expect(errors).toEqual([]);
+      } finally {
+        await browser.close();
+      }
+    }, 180_000);
+  }
+
+  it('annonce au visiteur l’heure du prochain calcul quand son quota est atteint (US-021)', async () => {
+    const browser: Browser = await launchTestBrowser(chromium);
+    const context = await browser.newContext({ ignoreHTTPSErrors: true });
+    const page = await context.newPage();
+    try {
+      await page.goto(demoWeb.origin);
+      await page.getByRole('button', { name: 'Essayer la démo' }).click();
+      await page.locator('.week-grid').waitFor({ timeout: 60_000 });
+      const planningAddress = page.url();
+      await addOneForklift(page);
+      await optimise(page);
+
+      await page.goto(planningAddress);
+      await addOneForklift(page);
+      await page.getByRole('button', { name: 'Optimiser', exact: true }).click();
+      await page
+        .getByRole('status')
+        .filter({ hasText: /Prochain calcul possible à \d{2}:\d{2}/ })
+        .waitFor();
+      await noViolations(page);
+    } finally {
+      await browser.close();
+    }
+  }, 180_000);
+
+  it('explique au visiteur l’attente, un refus d’entrée et la fin de sa démonstration (US-021)', async () => {
+    const browser: Browser = await launchTestBrowser(chromium);
+    const context = await browser.newContext({ ignoreHTTPSErrors: true });
+    const page = await context.newPage();
+    try {
+      await page.route('**/api/v1/demo/session', (route) =>
+        route.request().method() === 'POST'
+          ? route.fulfill({
+              status: 503,
+              contentType: 'application/problem+json',
+              json: { type: 'tag:wkhach.dev,2026-11-02:trame:problem:demo-capacity-reached' },
+            })
+          : route.continue(),
+      );
+      await page.goto(demoWeb.origin);
+      await page.getByRole('button', { name: 'Essayer la démo' }).click();
+      await page.getByText('Toutes les démonstrations sont occupées').waitFor();
+      await noViolations(page);
+      await page.unroute('**/api/v1/demo/session');
+
+      // Le moteur répond trop vite pour être observé : le calcul initial est tenu « en cours ».
+      await page.route('**/api/v1/schedule-generations?*', async (route) => {
+        const response = await route.fetch();
+        const week = (await response.json()) as { latestAttempt: object };
+        const latestAttempt = { ...week.latestAttempt, status: 'RUNNING', outcome: undefined };
+        await route.fulfill({ response, json: { latestAttempt, latestSchedule: null } });
+      });
+      await page.route('**/api/v1/schedule-generations/*/events', () => undefined);
+      await page.getByRole('button', { name: 'Essayer la démo' }).click();
+      await page.getByRole('heading', { name: 'Trame calcule votre premier planning' }).waitFor();
+      await noViolations(page);
+
+      await page.unrouteAll({ behavior: 'ignoreErrors' });
+      await queryDatabase(
+        databaseUrl,
+        `UPDATE demo.sessions
+         SET created_at = now() - interval '25 hours', expires_at = now() - interval '1 hour'`,
+      );
+      await page.getByRole('link', { name: 'Semaine suivante' }).click();
+      await page.getByText('Votre démonstration est terminée').waitFor();
+      await noViolations(page);
+    } finally {
+      await browser.close();
+    }
+  }, 120_000);
+
   /** Le lien d'une semaine, ouvert avant la connexion : il doit survivre au retour de Keycloak. */
   async function openPlanningAsManager(page: Page): Promise<void> {
     const query = new URLSearchParams({ site: demo.siteId, semaine: demo.weekStartsOn });
@@ -274,6 +407,13 @@ describe('Front Guidé construit et chaîne réelle', () => {
     await page.getByRole('button', { name: 'Besoins', exact: true }).click();
     await page.getByRole('button', { name: /^Samedi \d+/ }).click();
     return page.getByRole('group', { name: /^Cariste, Matin, sam\. \d+$/ });
+  }
+
+  /** Une modification est nécessaire pour qu'« Optimiser » soit proposé. */
+  async function addOneForklift(page: Page) {
+    await page.getByRole('button', { name: 'Modifier le scénario', exact: true }).click();
+    const need = await saturdayForkliftStepper(page);
+    await need.getByRole('button').last().click();
   }
 
   /** Lance « Optimiser » depuis le panneau et attend la comparaison, qui s'ouvre d'elle-même. */

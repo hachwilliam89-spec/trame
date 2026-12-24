@@ -13,6 +13,13 @@ export interface IdentityDriver {
   logout(): Promise<void>;
   onExpired: () => void;
 }
+/** Rôle d'un visiteur de la démonstration. L'API reste seule juge de ses droits. */
+export const DEMO_VISITOR_ROLE = 'demo-visitor';
+
+export function isDemoVisitor(identity: WebIdentity | undefined): boolean {
+  return identity?.roles.includes(DEMO_VISITOR_ROLE) ?? false;
+}
+
 export class AuthenticationRequired extends Error {}
 export class WebSession {
   readonly identity = signal<WebIdentity | undefined>(undefined);
@@ -33,8 +40,22 @@ export class WebSession {
       this.status.set('unavailable');
     }
   }
-  async token(): Promise<string> {
+  /**
+   * Ouvre l'application à un visiteur sans compte. L'API ne révèle pas son organisation : le site,
+   * propre à chaque démonstration, en tient lieu pour séparer deux scénarios.
+   */
+  welcomeVisitor(siteId: string): void {
+    this.identity.set({
+      subject: DEMO_VISITOR_ROLE,
+      organizationId: siteId,
+      roles: [DEMO_VISITOR_ROLE],
+    });
+    this.status.set('authenticated');
+  }
+  /** Le jeton du compte ; aucun pour un visiteur, que son cookie identifie. */
+  async token(): Promise<string | undefined> {
     if (this.status() !== 'authenticated') throw new AuthenticationRequired();
+    if (isDemoVisitor(this.identity())) return undefined;
     try {
       const token = await this.driver.accessToken();
       const identity = this.driver.identity();

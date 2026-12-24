@@ -22,7 +22,7 @@ export interface DiagnosticGateway {
 }
 export class DiagnosticApi implements DiagnosticGateway {
   constructor(
-    private readonly token: () => Promise<string>,
+    private readonly token: () => Promise<string | undefined>,
     private readonly basePath = '/api/v1',
     private readonly request: typeof fetch = fetch,
   ) {}
@@ -58,7 +58,9 @@ export class DiagnosticApi implements DiagnosticGateway {
   }
   private async call(path: string, options: RequestInit): Promise<Response> {
     const headers = new Headers(options.headers);
-    headers.set('authorization', 'Bearer ' + (await this.token()));
+    // Un visiteur n'a ni jeton ni accès au diagnostic : l'API refuserait la requête.
+    const token = await this.token();
+    if (token !== undefined) headers.set('authorization', 'Bearer ' + token);
     const execute = this.request;
     const response = await execute(this.basePath + '/diagnostics/solver-runs' + path, {
       ...options,

@@ -1,4 +1,5 @@
 import type { ScheduleGenerationV1 } from '@trame/shared/contracts/scheduling';
+import { type DemoRefusal, retryTimeLabel } from '@trame/web/auth/data-access';
 import type { PlanningRequest } from '@trame/web/scheduling/data-access';
 import { attemptTimeLabel } from './calendar';
 
@@ -18,6 +19,7 @@ export function attemptMessage(
   attempt: ScheduleGenerationV1 | null,
   request: PlanningRequest,
   hasSchedule: boolean,
+  limit?: DemoRefusal,
 ): AttemptMessage {
   const kept = hasSchedule ? KEPT : '';
   switch (request) {
@@ -40,6 +42,8 @@ export function attemptMessage(
         'resume',
         'Reprendre le suivi',
       );
+    case 'limited':
+      return limitMessage(limit);
     case 'rejected':
       return message(
         'error',
@@ -55,6 +59,36 @@ export function attemptMessage(
           )
         : attemptOutcome(attempt, kept);
   }
+}
+
+/** Une limite de la démonstration : rien n'a été lancé, le planning affiché ne change pas. */
+function limitMessage(limit: DemoRefusal | undefined): AttemptMessage {
+  switch (limit?.kind) {
+    case 'quota':
+      return message(
+        'warning',
+        `Vous avez atteint la limite de calculs par heure. ${nextRunLabel(limit.retryAt)}`,
+      );
+    case 'in-progress':
+      return message(
+        'warning',
+        'Un calcul est déjà en cours dans cette démonstration. Réessayez quand il sera terminé.',
+        'generate',
+        'Réessayer',
+      );
+    default:
+      return message(
+        'warning',
+        'Le moteur est très demandé : votre calcul n’a pas été lancé. Réessayez dans une minute.',
+        'generate',
+        'Réessayer',
+      );
+  }
+}
+
+function nextRunLabel(retryAt: string | undefined): string {
+  if (retryAt === undefined) return 'Réessayez plus tard.';
+  return `Prochain calcul possible à ${retryTimeLabel(retryAt)}.`;
 }
 
 function attemptOutcome(attempt: ScheduleGenerationV1, kept: string): AttemptMessage {

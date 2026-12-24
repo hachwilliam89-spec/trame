@@ -55,5 +55,14 @@ it('écrit seulement la configuration publique au démarrage', async () => {
     authServerUrl: 'http://127.0.0.1:18080',
     realm: 'trame-staging',
     clientId: 'trame-web',
+    isDemoOpen: false,
   });
+});
+
+it('n’annonce la démonstration que si elle est ouverte explicitement (US-021)', async () => {
+  await configure({ WEB_DEMO_OPEN: 'true' });
+  const configuration = JSON.parse(await readFile(join(directory, 'config.json'), 'utf8'));
+  expect(configuration).toMatchObject({ isDemoOpen: true });
+
+  await expect(configure({ WEB_DEMO_OPEN: 'oui' })).rejects.toMatchObject({ code: 1 });
 });

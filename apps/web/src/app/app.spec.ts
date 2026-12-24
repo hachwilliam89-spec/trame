@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
-import { WebSession } from '@trame/web/auth/data-access';
+import { DemoVisit, WebSession } from '@trame/web/auth/data-access';
 import { provideRouter, Router } from '@angular/router';
 import {
   ComparisonState,
@@ -80,6 +80,17 @@ describe('Premier parcours Guidé', () => {
       providers: [
         provideRouter(appRoutes),
         { provide: WebSession, useValue: session },
+        {
+          // La démonstration a ses propres tests (`demo/demo-visitor.spec.ts`).
+          provide: DemoVisit,
+          useValue: {
+            isOpen: false,
+            session: signal(undefined),
+            hasEnded: signal(false),
+            busy: signal(undefined),
+            failure: signal(undefined),
+          },
+        },
         { provide: DiagnosticState, useValue: diagnostic },
         { provide: ComparisonState, useValue: comparison },
         {

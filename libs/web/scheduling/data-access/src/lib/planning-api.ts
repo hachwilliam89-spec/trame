@@ -39,6 +39,7 @@ import {
   type EmployeeAbsenceValuationV1,
   type EmployeeV1,
 } from '@trame/shared/contracts/staff';
+import { type DemoRefusal, readDemoRefusal } from '@trame/web/auth/data-access';
 import type * as z from 'zod';
 import type { PlanningGateway, ScenarioGateway } from './gateways';
 import { readScheduleGenerationProgress } from './progress-stream';
@@ -47,7 +48,11 @@ import { readScheduleGenerationProgress } from './progress-stream';
 const PAGE_LIMIT = 100;
 
 export class PlanningHttpError extends Error {
-  constructor(readonly status: number) {
+  constructor(
+    readonly status: number,
+    /** La limite de la démonstration qui a arrêté la requête (US-021). */
+    readonly refusal?: DemoRefusal,
+  ) {
     super('Planning indisponible');
   }
 }
@@ -59,7 +64,8 @@ interface PageOf<Item> {
 
 export class PlanningApi implements PlanningGateway, ScenarioGateway {
   constructor(
-    private readonly token: () => Promise<string>,
+    /** Le jeton du compte ; aucun pour un visiteur, que le cookie du site identifie. */
+    private readonly token: () => Promise<string | undefined>,
     private readonly basePath = '/api/v1',
     private readonly request: typeof fetch = fetch,
   ) {}
@@ -264,16 +270,19 @@ export class PlanningApi implements PlanningGateway, ScenarioGateway {
 
   private async call(path: string, options: RequestInit): Promise<Response> {
     const headers = new Headers(options.headers);
-    headers.set('authorization', 'Bearer ' + (await this.token()));
+    const token = await this.token();
+    if (token !== undefined) headers.set('authorization', 'Bearer ' + token);
     const execute = this.request;
     const response = await execute(this.basePath + path, {
       ...options,
       headers,
       redirect: 'error',
-      credentials: 'omit',
+      credentials: token === undefined ? 'same-origin' : 'omit',
       cache: 'no-store',
     });
-    if (!response.ok) throw new PlanningHttpError(response.status);
+    if (!response.ok) {
+      throw new PlanningHttpError(response.status, await readDemoRefusal(response));
+    }
     return response;
   }
 }

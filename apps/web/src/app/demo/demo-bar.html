@@ -1,0 +1,34 @@
+<div class="demo-bar-line">
+  <p>
+    <strong>Votre démonstration</strong> · données fictives, disponibles jusqu’au {{ endLabel() }}
+  </p>
+  <button type="button" class="demo-reset" (click)="ask()">Revenir au scénario initial</button>
+</div>
+@if (notice(); as notice) {
+<div [class]="'notice ' + notice.tone" role="alert">
+  <strong>{{ notice.title }}</strong>
+  <p>{{ notice.text }}</p>
+</div>
+}
+<dialog #dialog aria-labelledby="demo-reset-title" (cancel)="keepOpenWhileResetting($event)">
+  <h2 id="demo-reset-title">Revenir au scénario initial ?</h2>
+  <p>
+    Vous retrouvez l’entrepôt et le planning de départ. Vos modifications et vos calculs seront
+    effacés, sans retour possible.
+  </p>
+  <p class="small muted">La fin de votre démonstration ne change pas : {{ endLabel() }}.</p>
+  <div class="actions">
+    <button
+      type="button"
+      class="action"
+      [disabled]="isResetting()"
+      [attr.aria-busy]="isResetting()"
+      (click)="reset()"
+    >
+      {{ isResetting() ? 'Préparation…' : 'Revenir au scénario initial' }}
+    </button>
+    <button type="button" class="demo-keep" [disabled]="isResetting()" (click)="close()">
+      Garder mon scénario
+    </button>
+  </div>
+</dialog>

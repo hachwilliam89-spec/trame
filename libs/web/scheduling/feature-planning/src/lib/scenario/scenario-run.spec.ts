@@ -12,6 +12,7 @@ const facts: RunFacts = {
   hasSchedule: true,
   isCalculating: false,
   isSaving: false,
+  isOverQuota: false,
   hasNeeds: true,
   modificationCount: 2,
 };
@@ -23,6 +24,17 @@ describe('Bouton Optimiser et planning à recalculer (US-094)', () => {
       canRun: true,
       note: 'Le moteur recalcule en changeant le moins d’affectations possible.',
       outcome: '',
+    });
+  });
+
+  it('BDD : quota de calculs atteint, le bouton attend et les modifications restent (US-021)', () => {
+    const message: AttemptMessage = { ...proposed, tone: 'warning', text: 'Limite atteinte.' };
+
+    expect(scenarioRun({ ...facts, message, isOverQuota: true })).toEqual({
+      label: 'Optimiser',
+      canRun: false,
+      note: 'Le bouton reviendra dès que la limite sera levée.',
+      outcome: 'Limite atteinte. Vos modifications sont conservées.',
     });
   });
 

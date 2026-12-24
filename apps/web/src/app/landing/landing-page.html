@@ -5,12 +5,37 @@
     <p class="hero-pitch">
       Répartissez les postes selon les habilitations et les contrats. Voyez où il manque du monde.
     </p>
+    @if (isDemoOpen()) {
+    <div class="hero-actions">
+      <button
+        type="button"
+        class="action hero-action"
+        [disabled]="isEnteringDemo()"
+        [attr.aria-busy]="isEnteringDemo()"
+        (click)="requestDemo()"
+      >
+        @if (isEnteringDemo()) { Ouverture de la démo… } @else { Essayer la démo
+        <span aria-hidden="true">→</span> }
+      </button>
+      <button type="button" class="hero-secondary" (click)="requestLogin()">Se connecter</button>
+    </div>
+    @if (demoNotice(); as notice) {
+    <div [class]="'notice ' + notice.tone" role="alert">
+      <strong>{{ notice.title }}</strong>
+      <p>{{ notice.text }}</p>
+    </div>
+    }
+    <p class="hero-note">
+      Sans inscription. Un entrepôt fictif rien que pour vous, pendant 24 heures.
+    </p>
+    } @else {
     <div class="hero-actions">
       <a class="action hero-action" href="#apercu-planning">
         Voir un exemple de planning <span aria-hidden="true">↘</span>
       </a>
       <a class="hero-secondary" href="#diagnostic-start">Accéder à votre espace</a>
     </div>
+    }
   </div>
   <div class="hero-art" aria-hidden="true">
     <div class="hero-plate">
@@ -170,7 +195,9 @@
   <div class="thread-row">
     <div>
       <h3>Générer le planning</h3>
-      <span class="status">Disponible sur compte</span>
+      <span class="status"
+        >{{ isDemoOpen() ? 'Disponible dans la démo' : 'Disponible sur compte' }}</span
+      >
     </div>
     <p>
       Repos de 11 h, durées maximales, habilitations, volume des contrats : le calcul respecte ces
@@ -211,15 +238,16 @@
     <div>
       <h3>Planning de démonstration</h3>
       <p>
-        Avec un compte, générez la semaine d’un entrepôt fictif et consultez la couverture par jour
-        et les affectations de l’équipe.
+        {{ isDemoOpen() ? 'Sans compte' : 'Avec un compte' }}, générez la semaine d’un entrepôt
+        fictif et consultez la couverture par jour et les affectations de l’équipe.
       </p>
     </div>
     <div>
       <h3>Ensuite</h3>
       <p>
-        L’explication des manques, la modification avec évaluation instantanée, puis un accès
-        visiteur à un entrepôt de démonstration.
+        L’explication des manques{{ isDemoOpen() ? ' et' : ',' }} la modification avec évaluation
+        instantanée{{ isDemoOpen() ? '' : ', puis un accès visiteur à un entrepôt de démonstration'
+        }}.
       </p>
     </div>
   </div>

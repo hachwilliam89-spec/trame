@@ -1,4 +1,5 @@
 import type { AdjustableRuleIdV1, SiteRuleParametersV1 } from '@trame/shared/contracts/rules';
+import { retryTimeLabel } from '@trame/web/auth/data-access';
 import {
   needCell,
   needKey,
@@ -169,6 +170,8 @@ export function refusalNotice(
         text: `La valeur enregistrée ne change pas (${values}).`,
         actionLabel: undefined,
       };
+    case 'limited':
+      return limitNotice(values, refusal.retryAt);
     case 'failed':
       return {
         title: 'La modification n’est pas enregistrée.',
@@ -176,6 +179,16 @@ export function refusalNotice(
         actionLabel: 'Réessayer',
       };
   }
+}
+
+/** Quota de modifications de la démonstration : la valeur attend, l'écran dit jusqu'à quand. */
+export function limitNotice(what: string, retryAt: string | undefined): RefusalNotice {
+  const when = retryAt === undefined ? 'plus tard' : `à ${retryTimeLabel(retryAt)}`;
+  return {
+    title: 'Vous avez atteint la limite de modifications par heure.',
+    text: `Celle-ci n’est pas enregistrée (${what}). Réessayez ${when}.`,
+    actionLabel: 'Réessayer',
+  };
 }
 
 function legalLimitLabel(rule: SiteRuleParametersV1['rules'][number]): string {

@@ -1,0 +1,94 @@
+/* Démonstration publique (US-021) : l'entrée sur l'accueil et le bandeau du visiteur. */
+.hero-note {
+  max-width: 46ch;
+  margin: var(--space-4) 0 0;
+  font-size: 14px;
+  line-height: 21px;
+  color: light-dark(var(--muted), var(--weave-paper-muted));
+}
+.landing-hero .notice {
+  max-width: 480px;
+  margin-bottom: 0;
+}
+button.hero-secondary {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 500;
+}
+/* Reçoit le focus à l'ouverture de la démonstration, sans être une commande. */
+.main-content:focus {
+  outline: none;
+}
+tr-demo-bar {
+  display: block;
+  border-bottom: 3px solid var(--weave-thread);
+  background: var(--weave-ground);
+}
+tr-demo-bar .demo-bar-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 20px;
+  padding: 6px 34px;
+  color: var(--weave-paper);
+}
+tr-demo-bar .demo-bar-line p {
+  margin: 0;
+}
+tr-demo-bar .demo-reset {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+tr-demo-bar .demo-reset:hover {
+  color: var(--weave-thread);
+}
+tr-demo-bar .demo-reset:focus-visible {
+  outline-color: var(--weave-thread);
+}
+tr-demo-bar .notice {
+  margin: 0 34px 14px;
+}
+tr-demo-bar dialog {
+  width: min(480px, calc(100vw - 36px));
+  margin: auto;
+  padding: var(--space-6);
+  border: 0;
+  border-top: 6px solid var(--brand-warp);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+}
+tr-demo-bar dialog::backdrop {
+  background: #111524b8;
+}
+tr-demo-bar .demo-keep {
+  min-height: 44px;
+  padding: 10px 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 500;
+}
+@media (max-width: 650px) {
+  tr-demo-bar .demo-bar-line {
+    padding: 10px 18px 4px;
+  }
+  tr-demo-bar .notice {
+    margin-inline: 18px;
+  }
+  tr-demo-bar .actions > button {
+    width: 100%;
+  }
+}

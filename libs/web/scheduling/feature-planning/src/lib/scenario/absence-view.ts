@@ -12,7 +12,7 @@ import {
   type PlanningCatalog,
 } from '@trame/web/scheduling/data-access';
 import { localDateOf, previousDay, shortDateLabel, shortDayLabel, weekDays } from '../calendar';
-import type { RefusalNotice } from './scenario-view';
+import { limitNotice, type RefusalNotice } from './scenario-view';
 
 /** Une absence de la semaine dans la liste du panneau. */
 export interface AbsenceRow {
@@ -148,7 +148,7 @@ export function employeeName(employeeId: string, catalog: PlanningCatalog): stri
 }
 
 export function absenceRefusalNotice(
-  { reason, change }: ChangeRefusal<AbsenceChange>,
+  { reason, change, retryAt }: ChangeRefusal<AbsenceChange>,
   catalog: PlanningCatalog,
   weekStartsOn: string,
 ): RefusalNotice {
@@ -156,6 +156,7 @@ export function absenceRefusalNotice(
   const when = periodLabel(period, catalog.site.timeZone, weekStartsOn);
   const what = `${employeeName(period.employeeId, catalog)}, ${when}`;
   const subject = change.kind === 'delete' ? 'La suppression' : 'L’absence';
+  if (reason === 'limited') return limitNotice(what, retryAt);
   if (reason === 'refused') {
     return {
       title: `${subject} n’est pas acceptée.`,

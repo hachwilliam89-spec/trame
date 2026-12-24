@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { ApplicationRef, signal } from '@angular/core';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
+import { type WebIdentity, WebSession } from '@trame/web/auth/data-access';
 import type { ScheduleGenerationV1 } from '@trame/shared/contracts/scheduling';
 import {
   PlanningState,
@@ -152,16 +153,23 @@ describe('Page Planning', () => {
     latestSchedule: ReturnType<typeof signal<ScheduleGenerationV1 | null>>;
     request: ReturnType<typeof signal<string>>;
     isCalculating: ReturnType<typeof signal<boolean>>;
+    limit: ReturnType<typeof signal<undefined>>;
     open: ReturnType<typeof vi.fn>;
     generate: ReturnType<typeof vi.fn>;
     resume: ReturnType<typeof vi.fn>;
   };
   let query: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
   let PlanningPage: Type<unknown>;
+  let identity: ReturnType<typeof signal<WebIdentity | undefined>>;
 
   beforeEach(async () => {
     // La page est chargée à la demande, comme par la route `planning`.
     ({ PlanningPage } = await import('@trame/web/scheduling/feature-planning'));
+    identity = signal<WebIdentity | undefined>({
+      subject: 'manager-A',
+      organizationId: 'org-A',
+      roles: ['manager'],
+    });
     const shown = generation('A', 'OPTIMAL');
     planning = {
       phase: signal('ready'),
@@ -171,6 +179,7 @@ describe('Page Planning', () => {
       latestSchedule: signal<ScheduleGenerationV1 | null>(shown),
       request: signal('idle'),
       isCalculating: signal(false),
+      limit: signal(undefined),
       open: vi.fn(async () => undefined),
       generate: vi.fn(async () => undefined),
       resume: vi.fn(async () => undefined),
@@ -180,6 +189,7 @@ describe('Page Planning', () => {
       imports: [PlanningPage],
       providers: [
         provideRouter([]),
+        { provide: WebSession, useValue: { identity } },
         { provide: PlanningState, useValue: planning },
         {
           // Les données modifiables ont leurs propres tests (`scenario-panel.spec.ts`).
@@ -441,6 +451,44 @@ describe('Page Planning', () => {
     action()?.click();
     expect(planning.resume).toHaveBeenCalledOnce();
     expect(planning.generate).toHaveBeenCalledOnce();
+  });
+
+  it('explique au visiteur l’attente de son premier planning, puis montre le résultat (US-021)', async () => {
+    identity.set({ subject: 'demo-visitor', organizationId: SITE, roles: ['demo-visitor'] });
+    planning.latestAttempt.set({ ...generation('A', 'OPTIMAL'), status: 'RUNNING' });
+    planning.latestSchedule.set(null);
+    planning.request.set('following');
+    planning.isCalculating.set(true);
+    const fixture = TestBed.createComponent(PlanningPage);
+    await fixture.whenStable();
+    const page = fixture.nativeElement as HTMLElement;
+
+    const waiting = page.querySelector('tr-first-calculation');
+    expect(waiting?.getAttribute('role')).toBe('status');
+    expect(text(waiting)).toContain('Trame calcule votre premier planning');
+    expect(text(waiting)).toContain(`${catalog.employees.length} salariés`);
+    expect(text(waiting?.querySelector('[aria-current="step"]'))).toBe('Calcul du planning');
+
+    planning.latestAttempt.set(generation('A', 'OPTIMAL'));
+    planning.latestSchedule.set(generation('A', 'OPTIMAL'));
+    planning.request.set('idle');
+    planning.isCalculating.set(false);
+    await fixture.whenStable();
+    expect(page.querySelector('tr-first-calculation')).toBeNull();
+    expect(page.querySelector('.week-grid')).not.toBeNull();
+  });
+
+  it('rend « Reprendre le suivi » au visiteur dont le premier calcul n’est plus suivi (US-021)', async () => {
+    identity.set({ subject: 'demo-visitor', organizationId: SITE, roles: ['demo-visitor'] });
+    planning.latestAttempt.set({ ...generation('A', 'OPTIMAL'), status: 'RUNNING' });
+    planning.latestSchedule.set(null);
+    planning.request.set('interrupted');
+    planning.isCalculating.set(true);
+
+    const page = await render();
+
+    expect(page.querySelector('tr-first-calculation')).toBeNull();
+    expect(text(page.querySelector('.attempt button'))).toBe('Reprendre le suivi');
   });
 
   it('refuse une adresse sans site ni semaine valides, sans rien charger', async () => {

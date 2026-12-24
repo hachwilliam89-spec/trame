@@ -1,0 +1,225 @@
+import { signal } from '@angular/core';
+import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
+import type { DemoSessionV1 } from '@trame/shared/contracts/demo';
+import {
+  type DemoGateway,
+  DemoHttpError,
+  DemoVisit,
+  type IdentityDriver,
+  WebSession,
+} from '@trame/web/auth/data-access';
+import {
+  ComparisonState,
+  DiagnosticState,
+  PlanningState,
+  ScenarioState,
+} from '@trame/web/scheduling/data-access';
+import { App } from '../app';
+import { appRoutes } from '../app.routes';
+
+const FIRST: DemoSessionV1 = {
+  siteId: '0190f0a0-0000-7000-8000-0000000000d1',
+  weekStartsOn: '2026-12-28',
+  expiresAt: '2026-12-25T10:00:00Z',
+};
+const RENEWED: DemoSessionV1 = { ...FIRST, siteId: '0190f0a0-0000-7000-8000-0000000000d2' };
+const FIRST_ADDRESS = `/planning?site=${FIRST.siteId}&semaine=${FIRST.weekStartsOn}`;
+const RENEWED_ADDRESS = `/planning?site=${RENEWED.siteId}&semaine=${RENEWED.weekStartsOn}`;
+
+const anonymousDriver: IdentityDriver = {
+  initialize: async () => false,
+  identity: () => undefined,
+  accessToken: async () => '',
+  login: async () => undefined,
+  logout: async () => undefined,
+  onExpired: () => undefined,
+};
+
+/** Une façade de page, sans donnée : ces tests portent sur la coque. */
+function idleState() {
+  return {
+    phase: signal('idle'),
+    identify: vi.fn(async () => undefined),
+    disconnect: vi.fn(),
+    open: vi.fn(async () => undefined),
+    listSites: vi.fn(async () => []),
+    catalog: signal(undefined),
+    latestAttempt: signal(null),
+    latestSchedule: signal(null),
+    request: signal('idle'),
+    limit: signal(undefined),
+    isCalculating: signal(false),
+    needs: signal(undefined),
+    rules: signal(undefined),
+    absences: signal(undefined),
+    slots: signal(undefined),
+    saving: signal(false),
+  };
+}
+
+describe('Parcours du visiteur (US-021)', () => {
+  let api: { [Method in keyof DemoGateway]: ReturnType<typeof vi.fn<DemoGateway[Method]>> };
+  let web: WebSession;
+  let fixture: ComponentFixture<App>;
+  let page: HTMLElement;
+
+  beforeEach(async () => {
+    // jsdom n'ouvre pas les fenêtres natives ; leur comportement réel est vérifié en navigateur.
+    HTMLDialogElement.prototype.showModal = function () {
+      this.open = true;
+    };
+    HTMLDialogElement.prototype.close = function () {
+      this.open = false;
+    };
+    api = {
+      current: vi.fn(async () => undefined),
+      enter: vi.fn(async () => FIRST),
+      reset: vi.fn(async () => RENEWED),
+    };
+    web = new WebSession(anonymousDriver);
+    await web.initialize();
+  });
+
+  afterEach(() => page.remove());
+
+  async function openApp(isDemoOpen = true): Promise<void> {
+    let count = 0;
+    const visit = new DemoVisit(api, web, () => `cle-${(count += 1)}`, isDemoOpen);
+    await visit.restore();
+    await TestBed.configureTestingModule({
+      imports: [App],
+      providers: [
+        provideRouter(appRoutes),
+        { provide: WebSession, useValue: web },
+        { provide: DemoVisit, useValue: visit },
+        { provide: DiagnosticState, useValue: idleState() },
+        { provide: PlanningState, useValue: idleState() },
+        { provide: ComparisonState, useValue: idleState() },
+        { provide: ScenarioState, useValue: idleState() },
+      ],
+    }).compileComponents();
+    await TestBed.inject(Router).navigateByUrl('/');
+    fixture = TestBed.createComponent(App);
+    page = fixture.nativeElement as HTMLElement;
+    document.body.append(page);
+    await fixture.whenStable();
+  }
+
+  function text(element: Element | null | undefined): string {
+    return (element?.textContent ?? '').replace(/\s+/g, ' ').trim();
+  }
+
+  async function press(name: string, root: ParentNode = page): Promise<void> {
+    const buttons = Array.from(root.querySelectorAll('button'));
+    const button = buttons.find((candidate) => text(candidate).startsWith(name));
+    assert.isDefined(button, `Bouton « ${name} » introuvable`);
+    button.click();
+    await fixture.whenStable();
+  }
+
+  async function enterDemo(): Promise<void> {
+    await openApp();
+    await press('Essayer la démo');
+  }
+
+  it('Démo fermée : l’accueil n’en propose pas l’entrée et n’interroge pas l’API', async () => {
+    await openApp(false);
+
+    expect(text(page)).not.toContain('Essayer la démo');
+    expect(api.current).not.toHaveBeenCalled();
+  });
+
+  it('Entrée sans inscription : le visiteur arrive sur son planning', async () => {
+    await enterDemo();
+
+    expect(TestBed.inject(Router).url).toBe(FIRST_ADDRESS);
+    expect(text(page.querySelector('header'))).toContain('Visiteur');
+    expect(text(page.querySelector('header'))).not.toContain('Diagnostic');
+    const bar = text(page.querySelector('tr-demo-bar .demo-bar-line'));
+    expect(bar).toContain('données fictives');
+    expect(bar).toContain('25 décembre');
+    expect(text(page)).not.toContain('Se déconnecter');
+    expect(document.activeElement?.id).toBe('main');
+  });
+
+  it('Ancienne adresse : un entrepôt remplacé mène à la démonstration en cours', async () => {
+    api.current.mockResolvedValue(RENEWED);
+    await openApp();
+
+    await TestBed.inject(Router).navigateByUrl(FIRST_ADDRESS);
+
+    expect(TestBed.inject(Router).url).toBe(RENEWED_ADDRESS);
+  });
+
+  it('Retour dans le même navigateur : la démonstration s’ouvre sans nouvelle entrée', async () => {
+    api.current.mockResolvedValue(FIRST);
+
+    await openApp();
+
+    expect(TestBed.inject(Router).url).toBe(FIRST_ADDRESS);
+    expect(api.enter).not.toHaveBeenCalled();
+  });
+
+  it('Capacité atteinte : l’accueil dit que rien n’est créé et laisse réessayer', async () => {
+    api.enter.mockRejectedValueOnce(
+      new DemoHttpError(503, {
+        kind: 'capacity',
+        retryAfterSeconds: 600,
+        retryAt: '2026-12-24T12:10:00.000Z',
+      }),
+    );
+    await enterDemo();
+
+    const alert = page.querySelector('[role="alert"]');
+    expect(text(alert)).toContain('Toutes les démonstrations sont occupées');
+    expect(text(alert)).toContain('Rien n’a été créé. Réessayez à ');
+
+    await press('Essayer la démo');
+    expect(TestBed.inject(Router).url).toBe(FIRST_ADDRESS);
+  });
+
+  it('Fin de la démonstration : l’accueil l’annonce et permet d’en ouvrir une nouvelle', async () => {
+    await enterDemo();
+
+    web.expire();
+    await fixture.whenStable();
+
+    expect(page.querySelector('tr-demo-bar')).toBeNull();
+    expect(text(page.querySelector('[role="alert"]'))).toContain(
+      'Votre démonstration est terminée',
+    );
+    expect(text(page)).not.toContain('Votre session a expiré');
+    await press('Essayer la démo');
+    expect(page.querySelector('tr-demo-bar')).not.toBeNull();
+  });
+
+  it('Retour au scénario initial : demandé après confirmation, il ouvre le nouvel entrepôt', async () => {
+    await enterDemo();
+    const dialog = page.querySelector('dialog') as HTMLDialogElement;
+
+    await press('Revenir au scénario initial');
+    expect(dialog.open).toBe(true);
+    await press('Garder mon scénario', dialog);
+    expect(dialog.open).toBe(false);
+    expect(api.reset).not.toHaveBeenCalled();
+
+    await press('Revenir au scénario initial');
+    await press('Revenir au scénario initial', dialog);
+    expect(dialog.open).toBe(false);
+    expect(TestBed.inject(Router).url).toBe(RENEWED_ADDRESS);
+  });
+
+  it('Retour en échec : le scénario actuel reste ouvert, et l’écran le dit', async () => {
+    await enterDemo();
+    api.reset.mockRejectedValueOnce(new DemoHttpError(500));
+
+    await press('Revenir au scénario initial');
+    await press('Revenir au scénario initial', page.querySelector('dialog') as HTMLElement);
+
+    expect(TestBed.inject(Router).url).toBe(FIRST_ADDRESS);
+    expect(text(page.querySelector('tr-demo-bar [role="alert"]'))).toContain(
+      'Votre scénario actuel est intact',
+    );
+  });
+});

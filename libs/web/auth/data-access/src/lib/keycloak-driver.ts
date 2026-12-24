@@ -7,6 +7,8 @@ export const webConfiguration = z.object({
   authServerUrl: z.url(),
   realm: z.string().regex(/^[a-zA-Z0-9_-]+$/),
   clientId: z.string().min(1).max(120),
+  /** Vrai si l'API ouvre la démonstration (`DEMO_ORIGIN`) : l'accueil propose alors d'y entrer. */
+  isDemoOpen: z.boolean().default(false),
 });
 export type WebConfiguration = z.infer<typeof webConfiguration>;
 const identityClaims = z.object({

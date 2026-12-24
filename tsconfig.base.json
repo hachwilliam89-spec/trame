@@ -72,7 +72,9 @@
         "./libs/web/scheduling/feature-planning/src/index.ts"
       ],
       "@trame/shared/contracts/demand": ["./libs/shared/contracts/src/demand/index.ts"],
+      "@trame/shared/contracts/demo": ["./libs/shared/contracts/src/demo/index.ts"],
       "@trame/shared/contracts/organization": ["./libs/shared/contracts/src/organization/index.ts"],
+      "@trame/shared/contracts/problem-types": ["./libs/shared/contracts/src/problem-types.ts"],
       "@trame/shared/contracts/rules": ["./libs/shared/contracts/src/rules/index.ts"],
       "@trame/shared/contracts/scheduling": ["./libs/shared/contracts/src/scheduling/index.ts"],
       "@trame/shared/contracts/staff": ["./libs/shared/contracts/src/staff/index.ts"]

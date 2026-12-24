@@ -1,7 +1,7 @@
 import type { ShiftTemplateV1 } from '@trame/shared/contracts/organization';
 import type { ChangeRefusal, SlotChange, SlotHours } from '@trame/web/scheduling/data-access';
 import { durationLabel } from '../calendar';
-import type { RefusalNotice } from './scenario-view';
+import { limitNotice, type RefusalNotice } from './scenario-view';
 
 const MINUTES_PER_DAY = 24 * 60;
 
@@ -45,7 +45,7 @@ export function hoursChangeLabel(before: SlotHours, after: SlotHours): string {
 }
 
 export function slotRefusalNotice(
-  { reason, change }: ChangeRefusal<SlotChange>,
+  { reason, change, retryAt }: ChangeRefusal<SlotChange>,
   templates: ShiftTemplateV1[],
 ): RefusalNotice {
   const label = templates.find(({ id }) => id === change.shiftTemplateId)?.label ?? 'Créneau';
@@ -63,6 +63,8 @@ export function slotRefusalNotice(
         text: `Les horaires enregistrés ne changent pas (${what}).`,
         actionLabel: undefined,
       };
+    case 'limited':
+      return limitNotice(what, retryAt);
     case 'failed':
       return {
         title: 'Les horaires ne sont pas enregistrés.',

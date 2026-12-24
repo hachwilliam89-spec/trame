@@ -97,6 +97,27 @@ describe('accès visiteur à la démonstration, sur PostgreSQL (US-021)', () => 
     expect(siteCount).toBe(before + 1);
   });
 
+  it('ouvre au visiteur tout ce que l’écran du planning lit pour s’afficher', async () => {
+    const { cookie, session } = await newVisitor();
+    const { siteId, weekStartsOn } = session;
+
+    for (const path of [
+      `/sites/${siteId}`,
+      '/skills?limit=100',
+      `/sites/${siteId}/positions?limit=100`,
+      `/sites/${siteId}/shift-templates?limit=100`,
+      `/sites/${siteId}/rule-parameters`,
+      `/coverage-needs?siteId=${siteId}&weekStartsOn=${weekStartsOn}`,
+      `/absences?siteId=${siteId}&weekStartsOn=${weekStartsOn}`,
+      `/absence-valuations?siteId=${siteId}&weekStartsOn=${weekStartsOn}`,
+      `/employees?siteId=${siteId}&limit=100`,
+      `/schedule-generations?siteId=${siteId}&weekStartsOn=${weekStartsOn}`,
+    ]) {
+      const response = await read(path, cookie);
+      expect([path, response.status]).toEqual([path, 200]);
+    }
+  });
+
   it('Isolation : un visiteur ne lit ni ne modifie l’entrepôt d’un autre', async () => {
     const first = await newVisitor();
     const second = await newVisitor();

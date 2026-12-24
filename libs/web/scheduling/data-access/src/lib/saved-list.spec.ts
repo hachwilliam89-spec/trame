@@ -69,6 +69,17 @@ describe('Changements enregistrés par un bouton (US-094)', () => {
     expect(list.refusal()).toBeUndefined();
   });
 
+  it('garde l’heure où réessayer quand le quota de modifications est atteint (US-021)', async () => {
+    const retryAt = '2026-12-24T12:12:00.000Z';
+    store.apply.mockRejectedValueOnce(
+      new PlanningHttpError(429, { kind: 'quota', retryAfterSeconds: 720, retryAt }),
+    );
+
+    expect(await list.submit('Yanis')).toBe(false);
+
+    expect(list.refusal()).toEqual({ reason: 'limited', change: 'Yanis', retryAt });
+  });
+
   it('réessayer vérifie d’abord que le changement n’a pas abouti', async () => {
     store.apply.mockImplementationOnce(async (_items, name) => {
       store.addRemotely(name);

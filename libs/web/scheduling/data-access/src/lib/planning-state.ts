@@ -11,7 +11,12 @@ import type {
   StartScheduleGenerationRequestV1,
 } from '@trame/shared/contracts/scheduling';
 import type { EmployeeV1 } from '@trame/shared/contracts/staff';
-import { AuthenticationRequired, type WebIdentity } from '@trame/web/auth/data-access';
+import {
+  AuthenticationRequired,
+  type DemoRefusal,
+  isDemoVisitor,
+  type WebIdentity,
+} from '@trame/web/auth/data-access';
 import type { PlanningAddress } from './planning-address';
 import type { PlanningGateway } from './gateways';
 import { PlanningHttpError } from './planning-api';
@@ -23,9 +28,20 @@ export type PlanningPhase =
 /**
  * `reading-result` : relecture de la génération après le flux. `lost` : réponse au lancement
  * incertaine, à retenter avec la même clé. `interrupted` : suivi à reprendre sans relancer.
+ * `limited` : une limite de la démonstration a refusé le calcul, sans rien lancer (US-021).
  */
 export type PlanningRequest =
-  'idle' | 'sending' | 'following' | 'reading-result' | 'lost' | 'interrupted' | 'rejected';
+  | 'idle'
+  | 'sending'
+  | 'following'
+  | 'reading-result'
+  | 'lost'
+  | 'interrupted'
+  | 'rejected'
+  | 'limited';
+
+/** Aucun calcul n'est en cours de lancement ni de suivi. */
+const SETTLED_REQUESTS: ReadonlySet<PlanningRequest> = new Set(['idle', 'rejected', 'limited']);
 
 /** Libellés du site : la génération ne porte que des identifiants (aucun nom n'est copié). */
 export interface PlanningCatalog {
@@ -54,16 +70,20 @@ export class PlanningState {
   private readonly scheduleState = signal<ScheduleGenerationV1 | null>(null);
   private readonly requestState = signal<PlanningRequest>('idle');
 
+  private readonly limitState = signal<DemoRefusal | undefined>(undefined);
+
   readonly phase = this.phaseState.asReadonly();
   readonly catalog = this.catalogState.asReadonly();
   readonly latestAttempt = this.attemptState.asReadonly();
   readonly latestSchedule = this.scheduleState.asReadonly();
   readonly request = this.requestState.asReadonly();
+  /** La limite qui a refusé le dernier lancement, tant qu'elle dure. */
+  readonly limit = this.limitState.asReadonly();
   /** Du lancement à l'issue connue : le scénario ne change pas pendant ce temps (US-094). */
   readonly isCalculating = computed(() => {
     const attempt = this.latestAttempt();
     if (attempt !== null && !isFinished(attempt)) return true;
-    return this.request() !== 'idle' && this.request() !== 'rejected';
+    return !SETTLED_REQUESTS.has(this.request());
   });
 
   private scope?: string;
@@ -71,6 +91,7 @@ export class PlanningState {
   private week?: PlanningAddress;
   private pending?: PendingStart;
   private abort?: AbortController;
+  private limitTimer?: ReturnType<typeof setTimeout>;
 
   constructor(
     private readonly api: PlanningGateway,
@@ -159,6 +180,7 @@ export class PlanningState {
   }
 
   disconnect(): void {
+    this.liftLimit();
     this.abort?.abort();
   }
 
@@ -231,6 +253,10 @@ export class PlanningState {
   }
 
   private failStarting(error: unknown): void {
+    if (error instanceof PlanningHttpError && error.refusal !== undefined) {
+      this.waitForLimit(error.refusal);
+      return;
+    }
     if (canRetry(error)) {
       // Une passerelle peut répondre 504 alors que l'API a déjà créé la génération.
       this.requestState.set('lost');
@@ -244,6 +270,22 @@ export class PlanningState {
     this.clear(phaseOf(error));
   }
 
+  /** L'écran redevient normal dès que la limite est levée, sans relancer de calcul. */
+  private waitForLimit(refusal: DemoRefusal): void {
+    this.requestState.set('limited');
+    this.limitState.set(refusal);
+    if (refusal.retryAfterSeconds === undefined) return;
+    this.limitTimer = setTimeout(() => {
+      this.liftLimit();
+      this.requestState.set('idle');
+    }, refusal.retryAfterSeconds * 1000);
+  }
+
+  private liftLimit(): void {
+    clearTimeout(this.limitTimer);
+    this.limitState.set(undefined);
+  }
+
   private clear(phase: PlanningPhase): void {
     this.catalogState.set(undefined);
     this.attemptState.set(null);
@@ -253,6 +295,7 @@ export class PlanningState {
   }
 
   private begin(): AbortController {
+    this.liftLimit();
     this.abort?.abort();
     this.abort = new AbortController();
     return this.abort;
@@ -313,6 +356,8 @@ export function planningAccountScope(identity: WebIdentity | undefined): string 
   return JSON.stringify([identity.organizationId, identity.subject]);
 }
 
+/** Un visiteur gère le planning de son propre entrepôt de démonstration (US-021). */
 export function canManagePlanning(identity: WebIdentity | undefined): boolean {
+  if (isDemoVisitor(identity)) return true;
   return identity?.roles.some((role) => role === 'admin' || role === 'manager') ?? false;
 }
