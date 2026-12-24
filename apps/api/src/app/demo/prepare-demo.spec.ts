@@ -15,15 +15,22 @@ import {
   InMemoryWeekAbsencesSnapshotReader,
 } from '@trame/api/staff/application/testing';
 import { FixedClock } from '@trame/platform/clock';
+import { IdempotencyKey } from '@trame/platform/idempotency';
 import { SequentialIdGenerator } from '@trame/platform/ids';
 import { assembleDemoPreparationSteps, type DemoPreparationSteps } from './demo-planning-steps';
-import { DemoAlreadyLoadedError, type DemoUnitOfWork } from './load-demo-warehouse';
+import {
+  DemoAlreadyLoadedError,
+  type DemoUnitOfWork,
+  fillEmptyOrganization,
+} from './load-demo-warehouse';
 import { PrepareDemo } from './prepare-demo';
 
 const ORGANIZATION_A = '0190f0a0-0000-7000-8000-00000000000a';
 const ORGANIZATION_B = '0190f0a0-0000-7000-8000-00000000000b';
 
 describe('PrepareDemo (US-021)', () => {
+  // Mardi 17 novembre 2026 à Paris : la semaine de démonstration commence le lundi 23.
+  const clock = new FixedClock('2026-11-17T08:00:00Z');
   let generations: InMemoryScheduleGenerations;
   let steps: DemoPreparationSteps;
   let prepareDemo: PrepareDemo;
@@ -46,8 +53,6 @@ describe('PrepareDemo (US-021)', () => {
       weekAbsences: new InMemoryWeekAbsencesSnapshotReader(absences, references),
       generations,
     };
-    // Mardi 17 novembre 2026 à Paris : la semaine de démonstration commence le lundi 23.
-    const clock = new FixedClock('2026-11-17T08:00:00Z');
     steps = assembleDemoPreparationSteps(repositories, clock, new SequentialIdGenerator());
     const unitOfWork: DemoUnitOfWork<DemoPreparationSteps> = {
       run: (_organizationId, work) => work(steps),
@@ -87,6 +92,21 @@ describe('PrepareDemo (US-021)', () => {
     await expect(prepareDemo.execute(ORGANIZATION_A)).rejects.toThrow(DemoAlreadyLoadedError);
 
     expect(generations.messages()).toEqual([]);
+  });
+
+  it('ne prend pas une génération ordinaire pour le planning initial, même sous le même nom de clé', async () => {
+    const { siteId, weekStartsOn } = await fillEmptyOrganization(steps, ORGANIZATION_A, clock);
+    await steps.startScheduleGeneration.execute({
+      organizationId: ORGANIZATION_A,
+      siteId,
+      weekStartsOn,
+      // Une clé que n'importe quel client peut envoyer dans l'en-tête `Idempotency-Key`.
+      key: IdempotencyKey.of('demo-initial-planning'),
+    });
+
+    await expect(prepareDemo.execute(ORGANIZATION_A)).rejects.toThrow(DemoAlreadyLoadedError);
+
+    expect(generations.messages()).toHaveLength(1);
   });
 
   it('donne à chaque organisation son entrepôt et son calcul', async () => {

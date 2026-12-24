@@ -13,8 +13,11 @@ export interface PreparedDemo extends LoadedDemoWarehouse {
   generationId: string;
 }
 
-/** La même dans chaque organisation : elle y retrouve la préparation déjà faite. */
-const INITIAL_PLANNING_KEY = IdempotencyKey.of('demo-initial-planning');
+/**
+ * La même dans chaque organisation : elle y retrouve la préparation déjà faite. Interne, pour ne
+ * jamais désigner une génération demandée par l'API.
+ */
+const INITIAL_PLANNING_KEY = IdempotencyKey.internal('demo-initial-planning');
 
 /**
  * Prépare la démonstration d'une organisation vide : l'entrepôt fictif et la demande de son
