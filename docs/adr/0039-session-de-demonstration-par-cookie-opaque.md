@@ -1,0 +1,24 @@
+# ADR-0039 — Session de démonstration : un cookie opaque et des routes fermées par défaut
+
+- **Statut** : Proposé (2026-12-24). Précise ADR-0025 (une organisation par visiteur) pour l'accès sans compte (US-021, PR A).
+- **Contexte** : un visiteur doit manipuler son propre entrepôt fictif sans compte ni TOTP, sans affaiblir la connexion Keycloak ni ouvrir de route métier. Kim a validé le 24 décembre 2026 une session côté serveur de 24 heures, sans prolongation.
+- **Décision** :
+  - `POST /api/v1/demo/session` prépare une organisation neuve, son planning initial et la session dans une seule transaction (ADR-0038). `GET` rend la session après un rechargement.
+  - Le navigateur reçoit un jeton de 256 bits dans le cookie `__Host-trame-demo` (`Secure`, `HttpOnly`, `SameSite=Strict`, `Path=/`, sans `Domain`). La base ne garde que son empreinte SHA-256, dans le schéma `demo`. Aucune adresse IP n'est enregistrée.
+  - L'organisation vient toujours de cette session. L'échéance est vérifiée à chaque requête, avec le port `Clock`.
+  - Une requête qui porte l'en-tête `Authorization` est jugée sur ce jeton seul : refusé, il ne se rabat jamais sur le cookie.
+  - Un visiteur n'accède qu'aux routes de la liste `DEMO_ROUTES`. Toute autre route répond 403, y compris si elle est ajoutée plus tard ; un test parcourt toutes les routes de l'API.
+  - L'entrée et toute écriture faite avec le cookie exigent un en-tête `Origin` égal à `DEMO_ORIGIN`. Sans cette variable, la démonstration est fermée et les cookies déjà posés ne donnent aucun accès.
+  - L'en-tête `Idempotency-Key` de l'entrée est un UUID v4. Répétée dans les dix minutes, la clé rend la même démonstration avec un nouveau jeton ; ensuite, elle est refusée (409).
+- **Conséquences** :
+  - (+) Un script de la page ne peut pas lire le jeton, et une session se révoque en base.
+  - (+) Les contextes métier ignorent la démonstration : l'accès est assemblé dans `apps/api`.
+  - (−) Chaque requête d'un visiteur lit sa session en base.
+  - (−) Pendant dix minutes, la clé d'entrée, connue du JavaScript de la page, permet de reprendre la session.
+  - (−) Safari peut refuser un cookie `Secure` sur `http://localhost` : la démonstration s'y vérifie en HTTPS.
+  - (−) Tant que la purge et les quotas (PR B) manquent, `DEMO_ORIGIN` ne doit être défini sur aucun environnement public.
+- **Alternatives écartées** :
+  - un jeton signé gardé par la page : perdu au rechargement ou lisible par un script, et difficile à révoquer ;
+  - un compte Keycloak temporaire : un compte à créer et à purger par visiteur, et une exception au TOTP ;
+  - une annotation sur chaque contrôleur ouvert : la liste serait dispersée dans les contextes, qui connaîtraient la démonstration.
+- **Sources** : [OWASP, gestion des sessions](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html).

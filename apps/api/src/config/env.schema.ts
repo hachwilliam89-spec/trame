@@ -14,6 +14,15 @@ export const envSchema = z.object({
   OIDC_ISSUER_URL: z.url(),
   OIDC_AUDIENCE: z.string().min(1),
   OIDC_JWKS_URL: z.url(),
+  // Origine publique du front, d'où les visiteurs entrent en démonstration (ADR-0039). Absente, la
+  // démonstration est fermée. Exacte, telle que le navigateur l'envoie dans `Origin`.
+  DEMO_ORIGIN: z
+    .url({ protocol: /^https?$/ })
+    .refine(
+      (value) => new URL(value).origin === value,
+      "Une origine seule, sans chemin ni '/' final.",
+    )
+    .optional(),
 });
 
 export type Env = z.output<typeof envSchema>;

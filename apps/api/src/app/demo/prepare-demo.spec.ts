@@ -1,23 +1,9 @@
-import { InMemoryWeeklyCoverageRepository } from '@trame/api/demand/application/testing';
-import {
-  InMemoryPositionRepository,
-  InMemoryShiftTemplateRepository,
-  InMemorySiteRepository,
-  InMemorySkillRepository,
-} from '@trame/api/organization/application/testing';
-import { InMemorySiteRuleParametersRepository } from '@trame/api/rules/application/testing';
 import { InMemoryScheduleGenerations } from '@trame/api/scheduling/application/testing';
-import {
-  InMemoryAbsenceRepository,
-  InMemoryAbsenceWeekReferenceRepository,
-  InMemoryContractRepository,
-  InMemoryEmployeeRepository,
-  InMemoryWeekAbsencesSnapshotReader,
-} from '@trame/api/staff/application/testing';
 import { FixedClock } from '@trame/platform/clock';
 import { IdempotencyKey } from '@trame/platform/idempotency';
 import { SequentialIdGenerator } from '@trame/platform/ids';
 import { assembleDemoPreparationSteps, type DemoPreparationSteps } from './demo-planning-steps';
+import { inMemoryDemoRepositories } from '../../testing/in-memory-demo-repositories';
 import {
   DemoAlreadyLoadedError,
   type DemoUnitOfWork,
@@ -36,23 +22,8 @@ describe('PrepareDemo (US-021)', () => {
   let prepareDemo: PrepareDemo;
 
   beforeEach(() => {
-    const employees = new InMemoryEmployeeRepository();
-    const references = new InMemoryAbsenceWeekReferenceRepository(employees);
-    const absences = new InMemoryAbsenceRepository(employees, references);
     generations = new InMemoryScheduleGenerations();
-    const repositories = {
-      sites: new InMemorySiteRepository(),
-      skills: new InMemorySkillRepository(),
-      positions: new InMemoryPositionRepository(),
-      shiftTemplates: new InMemoryShiftTemplateRepository(),
-      employees,
-      contracts: new InMemoryContractRepository(),
-      coverages: new InMemoryWeeklyCoverageRepository(),
-      ruleParameters: new InMemorySiteRuleParametersRepository(),
-      absenceReferences: references,
-      weekAbsences: new InMemoryWeekAbsencesSnapshotReader(absences, references),
-      generations,
-    };
+    const repositories = inMemoryDemoRepositories(generations);
     steps = assembleDemoPreparationSteps(repositories, clock, new SequentialIdGenerator());
     const unitOfWork: DemoUnitOfWork<DemoPreparationSteps> = {
       run: (_organizationId, work) => work(steps),

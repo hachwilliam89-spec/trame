@@ -181,4 +181,28 @@ describe('AuthModule', () => {
       }
     });
   });
+
+  it("applique le contrôle propre à l'application après les rôles, sauf sur une route publique", async () => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [
+        ProblemDetailsModule,
+        AuthModule.forRoot({
+          resolveActor: testActorResolver,
+          authorizeRequest: (actor) => actor.userId !== admin.userId,
+        }),
+      ],
+      controllers: [DemoController],
+    }).compile();
+    const app = moduleRef.createNestApplication({ logger: false });
+    await app.init();
+    const statusFor = async (path: string, actor: Actor): Promise<number> => {
+      const headers = { [TEST_ACTOR_HEADER]: testActorHeader(actor) };
+      return (await request(app.getHttpServer()).get(path).set(headers)).status;
+    };
+
+    expect(await statusFor('/demo/me', manager)).toBe(200);
+    expect(await statusFor('/demo/me', admin)).toBe(403);
+    expect(await statusFor('/demo/public', admin)).toBe(200);
+    await app.close();
+  });
 });
