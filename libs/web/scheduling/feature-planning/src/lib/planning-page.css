@@ -489,13 +489,18 @@ tr-planning-page .week-facts small {
 tr-planning-page .week-facts .has-gap dd {
   color: var(--warning);
 }
+tr-planning-page .week-grid td:has(.absence) {
+  background-image: repeating-linear-gradient(
+    135deg,
+    transparent 0 5px,
+    color-mix(in srgb, var(--ink) 9%, transparent) 5px 6px
+  );
+}
 tr-planning-page .absence {
   display: block;
   margin-bottom: 4px;
   padding: 4px 2px;
-  border: 1px dashed var(--line-strong);
-  border-radius: 6px;
-  color: var(--muted);
+  color: var(--ink);
   font-size: 11px;
   text-align: center;
 }
@@ -680,4 +685,46 @@ tr-planning-page .planning-comparison-link {
   color: var(--brand-warp);
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+
+tr-planning-page .change-count {
+  display: block;
+  color: var(--ink);
+  font-size: 11px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+tr-planning-page .week-grid .changed-cell {
+  outline: 1px dashed var(--ink);
+  outline-offset: -2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  tr-planning-page .changed-cell {
+    animation: planning-after 280ms ease-out;
+  }
+  tr-planning-page .changed-cell.before-cell {
+    animation-name: planning-before;
+  }
+}
+@keyframes planning-before {
+  from {
+    opacity: 0.55;
+  }
+}
+@keyframes planning-after {
+  from {
+    opacity: 0.55;
+  }
+}
+tr-planning-page .version-switch {
+  margin-top: 14px;
+}
+tr-planning-page .week-facts .version-delta {
+  display: block;
+  color: var(--ink);
+  font-weight: 600;
+}
+tr-planning-page .week-facts.degraded .version-delta {
+  color: var(--warning);
 }

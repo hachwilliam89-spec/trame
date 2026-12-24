@@ -4,15 +4,22 @@ import {
   computed,
   effect,
   inject,
+  linkedSignal,
+  resource,
   signal,
   untracked,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { PlanningState, readPlanningAddress } from '@trame/web/scheduling/data-access';
+import {
+  comparisonGap,
+  PlanningState,
+  readPlanningAddress,
+} from '@trame/web/scheduling/data-access';
 import { isoWeekNumber, shiftedWeek, weekRangeLabel } from './calendar';
 import { attemptMessage } from './planning-status';
 import { planningView } from './planning-view';
+import { gridChanges, versionLabel, weekDeltas } from './planning-versions';
 import { PlanningWeekPicker } from './planning-week-picker';
 import { TeamGrid } from './team-grid';
 
@@ -50,10 +57,61 @@ export class PlanningPage {
       nextWeek: { site: address.siteId, semaine: shiftedWeek(address.weekStartsOn, 1) },
     };
   });
-  protected readonly view = computed(() => {
-    const schedule = this.planning.latestSchedule();
+  // L’échec de cette lecture facultative laisse le dernier planning utilisable.
+  protected readonly reference = resource({
+    params: () => {
+      const after = this.planning.latestSchedule();
+      const id = after?.referenceGenerationId;
+      return after && id ? { after, id } : undefined;
+    },
+    loader: async ({ params, abortSignal }) => {
+      const before = await this.planning.readGeneration(params.id, abortSignal);
+      const schedule = before.outcome?.result.schedule;
+      if (before.id !== params.id || !schedule || comparisonGap(before, params.after)) {
+        throw new Error('Référence incompatible');
+      }
+      return before;
+    },
+  });
+  private readonly before = computed(() =>
+    this.reference.hasValue() ? this.reference.value() : undefined,
+  );
+  protected readonly changes = computed(() => {
+    const before = this.before();
+    const after = this.planning.latestSchedule();
     const catalog = this.planning.catalog();
-    return schedule === null || catalog === undefined ? undefined : planningView(schedule, catalog);
+    return before && after && catalog ? gridChanges(before, after, catalog) : undefined;
+  });
+  protected readonly showBefore = linkedSignal({
+    source: this.before,
+    computation: () => false,
+  });
+  private readonly selected = computed(() =>
+    this.showBefore() ? this.before() : this.planning.latestSchedule(),
+  );
+  protected readonly engine = computed(() => {
+    const selected = this.selected();
+    return selected && this.before() ? versionLabel(selected) : undefined;
+  });
+  private readonly earlierView = computed(() => {
+    const before = this.before();
+    const catalog = this.planning.catalog();
+    return before && catalog ? planningView(before, catalog) : undefined;
+  });
+  private readonly latestView = computed(() => {
+    const after = this.planning.latestSchedule();
+    const catalog = this.planning.catalog();
+    return after && catalog ? planningView(after, catalog) : undefined;
+  });
+  protected readonly view = computed(() =>
+    this.showBefore() ? this.earlierView() : this.latestView(),
+  );
+  protected readonly deltas = computed(() => {
+    const before = this.earlierView();
+    const after = this.latestView();
+    return before && after && !this.showBefore()
+      ? weekDeltas(before.summary, after.summary)
+      : undefined;
   });
   protected readonly comparisonQuery = computed(() => {
     const schedule = this.planning.latestSchedule();

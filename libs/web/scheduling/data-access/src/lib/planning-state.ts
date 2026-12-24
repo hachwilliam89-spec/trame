@@ -86,9 +86,12 @@ export class PlanningState {
     if (canManage && week !== undefined) await this.open(week.siteId, week.weekStartsOn);
   }
 
-  /** Sites que l'API autorise pour le compte connecté. */
   listSites(signal: AbortSignal): Promise<SiteV1[]> {
     return this.api.listSites(signal);
+  }
+
+  readGeneration(id: string, signal: AbortSignal): Promise<ScheduleGenerationV1> {
+    return this.api.generation(id, signal);
   }
 
   /** Ouvre la semaine ; avant que le compte soit connu, elle est seulement retenue. */
@@ -144,7 +147,6 @@ export class PlanningState {
     await this.follow(attempt.id, this.begin());
   }
 
-  /** Arrête le suivi en cours, par exemple à la déconnexion. */
   disconnect(): void {
     this.abort?.abort();
   }

@@ -58,7 +58,7 @@ export interface PlanningFacts {
 }
 
 const MAX_TONE = 3;
-const UNKNOWN_EMPLOYEE = 'Salarié inconnu';
+const UNKNOWN_EMPLOYEE = 'Salarié retiré du site';
 const UNKNOWN_SKILL = 'Habilitation inconnue';
 /** Sans règle de durée hebdomadaire dans le calcul : la valeur par défaut du cadrage (§6). */
 const DEFAULT_WEEKLY_MAXIMUM_MINUTES = 48 * 60;
