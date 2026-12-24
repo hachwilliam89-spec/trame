@@ -104,7 +104,9 @@ export class ScenarioPanel {
     return rules === undefined ? [] : lockedRuleLabels(rules.source());
   });
   protected readonly lines = computed(() =>
-    modificationLines(this.modifications(), this.catalog(), this.weekStartsOn()),
+    modificationLines(this.modifications(), this.catalog(), this.weekStartsOn(), (key) =>
+      this.scenario.knowsReason(key),
+    ),
   );
   /** Tous onglets confondus : un échec reste visible après un changement d'onglet. */
   protected readonly refusals = computed(() => {

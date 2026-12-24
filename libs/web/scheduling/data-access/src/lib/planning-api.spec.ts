@@ -199,23 +199,27 @@ describe('Client HTTP du planning', () => {
       createdAt: '2026-12-10T12:00:00Z',
     };
     const week = { siteId: SITE, weekStartsOn: '2026-12-07', absences: [absence] };
+    const valuations = { siteId: SITE, weekStartsOn: '2026-12-07', valuations: [] };
     const { requests, request } = fakeFetch(({ pathname }) => {
       if (pathname.endsWith(absence.id)) return new Response(null, { status: 204 });
+      if (pathname.endsWith('/absence-valuations')) return Response.json(valuations);
       return Response.json(pathname.endsWith('/v1/absences') ? week : absence);
     });
     const api = new PlanningApi(async () => 'token', '/api/v1', request);
 
     await expect(api.absences(SITE, '2026-12-07', signal)).resolves.toEqual([absence]);
+    await expect(api.absenceValuations(SITE, '2026-12-07', signal)).resolves.toEqual([]);
     const body = { ...period, reason: 'LEAVE' as const };
     await expect(api.declareAbsence(employeeId, body, signal)).resolves.toEqual(absence);
     await api.deleteAbsence(employeeId, absence.id, signal);
 
     expect(requests.map(({ url, options }) => [options.method ?? 'GET', url.pathname])).toEqual([
       ['GET', '/api/v1/absences'],
+      ['GET', '/api/v1/absence-valuations'],
       ['POST', `/api/v1/employees/${employeeId}/absences`],
       ['DELETE', `/api/v1/employees/${employeeId}/absences/${absence.id}`],
     ]);
-    expect(JSON.parse(String(requests[1]?.options.body))).toEqual(body);
+    expect(JSON.parse(String(requests[2]?.options.body))).toEqual(body);
   });
 
   it('redéfinit les horaires d’un créneau (US-094)', async () => {

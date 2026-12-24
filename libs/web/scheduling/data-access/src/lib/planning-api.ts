@@ -33,8 +33,10 @@ import {
   absenceV1,
   employeePageV1,
   weekAbsencesV1,
+  weekAbsenceValuationsV1,
   type AbsenceRequestV1,
   type AbsenceV1,
+  type EmployeeAbsenceValuationV1,
   type EmployeeV1,
 } from '@trame/shared/contracts/staff';
 import type * as z from 'zod';
@@ -171,6 +173,16 @@ export class PlanningApi implements PlanningGateway, ScenarioGateway {
     const query = new URLSearchParams({ siteId, weekStartsOn });
     const response = await this.call(`/absences?${query.toString()}`, { signal });
     return weekAbsencesV1.parse(await response.json()).absences;
+  }
+
+  async absenceValuations(
+    siteId: string,
+    weekStartsOn: string,
+    signal: AbortSignal,
+  ): Promise<EmployeeAbsenceValuationV1[]> {
+    const query = new URLSearchParams({ siteId, weekStartsOn });
+    const response = await this.call(`/absence-valuations?${query.toString()}`, { signal });
+    return weekAbsenceValuationsV1.parse(await response.json()).valuations;
   }
 
   async declareAbsence(

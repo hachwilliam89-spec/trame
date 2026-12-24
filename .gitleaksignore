@@ -7,3 +7,7 @@
 # Graine publique des vecteurs de test de la RFC 6238 (annexe B), dans le test du calcul TOTP.
 # Ce n'est pas un secret ; la constante a été renommée ensuite selon le terme de la RFC (« seed »).
 0825a4aba5a89da194b4ae3b68781b72c1822c34:infra/src/totp.spec.ts:generic-api-key:4
+#
+# Clé de liste fictive d'un test du panneau (US-094), relevée dans la relecture de la PR 149.
+# Ce n'est pas un secret ; la donnée a été corrigée ensuite, seul ce commit de la PR la contient.
+28b7faf3c9ccf52b6337377b5659edf6b4e6294b:libs/web/scheduling/feature-planning/src/lib/scenario/modification-lines.spec.ts:generic-api-key:79

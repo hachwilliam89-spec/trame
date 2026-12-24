@@ -40,7 +40,7 @@ export class AbsenceTab {
   protected readonly reasons = ABSENCE_REASONS;
   protected readonly days = computed(() => weekDays(this.weekStartsOn()));
 
-  private readonly absences = computed(() => this.scenario.absences()?.items() ?? []);
+  private readonly absences = computed(() => this.scenario.absences()?.items().absences ?? []);
   protected readonly rows = computed(() =>
     absenceRows(this.absences(), this.catalog(), this.weekStartsOn(), this.schedule()),
   );

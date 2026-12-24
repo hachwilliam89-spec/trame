@@ -69,8 +69,8 @@
       />
       Journées entières
     </label>
-    @if (!form().wholeDays) {
-    <label class="scenario-field"
+    <!-- Masqués, pas retirés : les heures saisies restent celles du formulaire. -->
+    <label class="scenario-field" [hidden]="form().wholeDays"
       >À partir de
       <input
         #startTime
@@ -79,7 +79,7 @@
         (input)="edit({ startTime: startTime.value })"
       />
     </label>
-    <label class="scenario-field"
+    <label class="scenario-field" [hidden]="form().wholeDays"
       >Jusqu’à
       <input
         #endTime
@@ -88,7 +88,6 @@
         (input)="edit({ endTime: endTime.value })"
       />
     </label>
-    }
     <div class="scenario-field wide">
       <label for="absence-reason">Motif</label>
       <select #reason id="absence-reason" (change)="chooseReason(reason.value)">

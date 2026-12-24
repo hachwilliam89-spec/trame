@@ -15,14 +15,14 @@ function fakeStore() {
       return remote;
     }),
     isApplied: (items: string[], name: string) => items.includes(name),
-  } satisfies ListStore<string, string> & { addRemotely(name: string): void };
+  } satisfies ListStore<string[], string> & { addRemotely(name: string): void };
 }
 
 describe('Changements enregistrés par un bouton (US-094)', () => {
   let store: ReturnType<typeof fakeStore>;
   let abort: AbortController;
   let expire: ReturnType<typeof vi.fn<() => void>>;
-  let list: SavedList<string, string>;
+  let list: SavedList<string[], string>;
 
   beforeEach(() => {
     store = fakeStore();

@@ -59,7 +59,7 @@ tr-scenario-panel .scenario-fields {
 tr-scenario-panel .scenario-fields .wide {
   grid-column: 1 / -1;
 }
-tr-scenario-panel .scenario-field {
+tr-scenario-panel .scenario-field:not([hidden]) {
   display: grid;
   gap: 4px;
   min-width: 0;
@@ -100,6 +100,11 @@ tr-scenario-panel .scenario-fields :is(select, input):focus-visible {
 tr-scenario-panel .scenario-fields:disabled :is(select, input) {
   background: var(--soft);
   color: var(--muted);
+}
+tr-scenario-panel .scenario-modifications small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
 }
 tr-scenario-panel .slot-before {
   font-size: 12px;

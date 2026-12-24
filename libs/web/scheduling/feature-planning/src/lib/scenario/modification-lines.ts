@@ -3,6 +3,7 @@ import type {
   AnyModification,
   PlanningCatalog,
 } from '@trame/web/scheduling/data-access';
+import { durationLabel } from '../calendar';
 import { employeeName, periodLabel } from './absence-view';
 import { orderedTemplates, ruleRank, valueLabel, valueName } from './scenario-view';
 import { hoursChangeLabel } from './slot-view';
@@ -13,6 +14,8 @@ export interface ModificationLine {
   text: string;
   /** Faux quand le calcul ne garde pas la valeur à remettre. */
   canRestore: boolean;
+  /** À lire avant de rétablir ; vide sinon. */
+  note: string;
   modification: AnyModification;
 }
 
@@ -21,6 +24,7 @@ export function modificationLines(
   modifications: AnyModification[],
   catalog: PlanningCatalog,
   weekStartsOn: string,
+  isReasonKnown: (absenceKey: string) => boolean,
 ): ModificationLine[] {
   const ordered = [...modifications].sort((left, right) =>
     sortKey(left, catalog).localeCompare(sortKey(right, catalog)),
@@ -28,9 +32,24 @@ export function modificationLines(
   return ordered.map((modification) => ({
     key: `${modification.kind}/${modification.key}`,
     text: modificationLabel(modification, catalog, weekStartsOn),
-    canRestore: modification.kind !== 'absence' || modification.change !== 'returned',
+    canRestore: canRestore(modification),
+    note: restoreNote(modification, isReasonKnown),
     modification,
   }));
+}
+
+function canRestore(modification: AnyModification): boolean {
+  return modification.kind !== 'absence' || 'period' in modification;
+}
+
+/** L'instantané du calcul ne garde pas le motif d'une absence : le dire avant, pas après. */
+function restoreNote(
+  modification: AnyModification,
+  isReasonKnown: (absenceKey: string) => boolean,
+): string {
+  const isDeletedAbsence = modification.kind === 'absence' && modification.change === 'deleted';
+  if (!isDeletedAbsence || isReasonKnown(modification.key)) return '';
+  return 'Motif d’origine non conservé : elle sera rétablie avec le motif « Autre ».';
 }
 
 function modificationLabel(
@@ -63,6 +82,11 @@ function absenceLabel(
   if (modification.change === 'returned') {
     return `${employeeName(modification.employeeId, catalog)}, absence à valoriser supprimée`;
   }
+  if (modification.change === 'revalued') {
+    const { employeeId, before, after } = modification;
+    const now = after === null ? 'à définir' : durationLabel(after);
+    return `${employeeName(employeeId, catalog)}, heures d’absence : ${durationLabel(before)} → ${now}`;
+  }
   const { period, change } = modification;
   const name = employeeName(period.employeeId, catalog);
   const when = periodLabel(period, catalog.site.timeZone, weekStartsOn);
@@ -73,8 +97,7 @@ function absenceLabel(
 function sortKey(modification: AnyModification, catalog: PlanningCatalog): string {
   switch (modification.kind) {
     case 'absence': {
-      const isReturned = modification.change === 'returned';
-      const start = isReturned ? 0 : Date.parse(modification.period.startsAt);
+      const start = 'period' in modification ? Date.parse(modification.period.startsAt) : 0;
       return `0/${String(start).padStart(15, '0')}/${modification.key}`;
     }
     case 'need': {

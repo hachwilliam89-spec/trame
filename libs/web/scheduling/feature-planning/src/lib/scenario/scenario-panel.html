@@ -116,12 +116,18 @@
   <ul id="scenario-modifications" class="scenario-modifications" [hidden]="!listOpen()">
     @for (line of lines(); track line.key) {
     <li>
-      <span>{{ line.text }}</span>
+      <div>
+        <span>{{ line.text }}</span>
+        @if (line.note) {
+        <small [id]="'note-' + line.key">{{ line.note }}</small>
+        }
+      </div>
       @if (line.canRestore) {
       <button
         type="button"
         class="quiet-button"
         [attr.aria-label]="'Rétablir : ' + line.text"
+        [attr.aria-describedby]="line.note ? 'note-' + line.key : null"
         [disabled]="locked()"
         (click)="restore(line)"
       >

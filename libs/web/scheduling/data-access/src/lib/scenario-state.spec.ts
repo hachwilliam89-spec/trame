@@ -1,6 +1,6 @@
 import type { ShiftTemplateV1 } from '@trame/shared/contracts/organization';
 import type { SiteRuleParametersV1 } from '@trame/shared/contracts/rules';
-import type { AbsenceV1 } from '@trame/shared/contracts/staff';
+import type { AbsenceV1, EmployeeAbsenceValuationV1 } from '@trame/shared/contracts/staff';
 import { AuthenticationRequired, type WebIdentity } from '@trame/web/auth/data-access';
 import { absenceKey } from './absence-modifications';
 import type { ScenarioGateway } from './gateways';
@@ -71,15 +71,18 @@ const morningHours = {
 };
 
 function fakeGateway() {
+  let absences = [absence];
   return {
-    absences: vi.fn<ScenarioGateway['absences']>(async () => [absence]),
-    declareAbsence: vi.fn<ScenarioGateway['declareAbsence']>(async (employeeId, request) => ({
-      ...absence,
-      ...request,
-      id: 'absence-2',
-      employeeId,
-    })),
-    deleteAbsence: vi.fn<ScenarioGateway['deleteAbsence']>(async () => undefined),
+    absences: vi.fn<ScenarioGateway['absences']>(async () => absences),
+    absenceValuations: vi.fn<ScenarioGateway['absenceValuations']>(async () => []),
+    declareAbsence: vi.fn<ScenarioGateway['declareAbsence']>(async (employeeId, request) => {
+      const declared = { ...absence, ...request, id: 'absence-2', employeeId };
+      absences = [...absences, declared];
+      return declared;
+    }),
+    deleteAbsence: vi.fn<ScenarioGateway['deleteAbsence']>(async (_employeeId, absenceId) => {
+      absences = absences.filter(({ id }) => id !== absenceId);
+    }),
     shiftTemplates: vi.fn<ScenarioGateway['shiftTemplates']>(async () => [morning]),
     redefineShiftTemplate: vi.fn<ScenarioGateway['redefineShiftTemplate']>(
       async (_site, _id, request) => ({ ...morning, ...request, revision: 8 }),
@@ -224,7 +227,7 @@ describe('Données modifiables du scénario (US-094)', () => {
       { startsAt: tuesday.startsAt, endsAt: tuesday.endsAt, reason: 'LEAVE' },
       expect.any(AbortSignal),
     );
-    expect(state.absences()?.items()).toHaveLength(2);
+    expect(state.absences()?.items().absences).toHaveLength(2);
   });
 
   it('BDD : rétablir une absence déclarée depuis le calcul la supprime', async () => {
@@ -239,7 +242,7 @@ describe('Données modifiables du scénario (US-094)', () => {
     });
 
     expect(gateway.deleteAbsence).toHaveBeenCalledWith(YANIS, 'absence-1', expect.any(AbortSignal));
-    expect(state.absences()?.items()).toEqual([]);
+    expect(state.absences()?.items().absences).toEqual([]);
   });
 
   it('rétablir une absence supprimée la déclare de nouveau, avec son motif s’il est connu', async () => {
@@ -308,5 +311,24 @@ describe('Données modifiables du scénario (US-094)', () => {
     await state.restore({ kind: 'absence', change: 'deleted', key, period: yanisMonday });
 
     expect(gateway.declareAbsence.mock.calls[0]?.[1].reason).toBe('OTHER');
+  });
+
+  it('relit les heures valorisées après une déclaration, avec la liste', async () => {
+    await state.open(SITE, MONDAY);
+    const valuation = { employeeId: YANIS, absenceMinutes: 420 } as EmployeeAbsenceValuationV1;
+    gateway.absenceValuations.mockResolvedValue([valuation]);
+
+    await state.declareAbsence({ ...yanisMonday, endsAt: '2026-12-08T23:00:00Z' }, 'LEAVE');
+
+    expect(state.absences()?.items().valuations).toEqual([valuation]);
+  });
+
+  it('sait si le motif d’une absence supprimée est encore connu', async () => {
+    await state.open(SITE, MONDAY);
+    expect(state.knowsReason(absenceKey(yanisMonday))).toBe(false);
+
+    await state.deleteAbsence(absence);
+
+    expect(state.knowsReason(absenceKey(yanisMonday))).toBe(true);
   });
 });

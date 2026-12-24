@@ -1,13 +1,13 @@
 import { signal } from '@angular/core';
 import { failureOf, type SaveFailure, type SaveRefusal } from './saved-values';
 
-/** Lit une liste et y applique un changement demandé par un bouton d'enregistrement. */
-export interface ListStore<Item, Change> {
-  read(signal: AbortSignal): Promise<Item[]>;
+/** Lit une liste, avec ce qui en dépend, et y applique un changement demandé par un bouton d'enregistrement. */
+export interface ListStore<Items, Change> {
+  read(signal: AbortSignal): Promise<Items>;
   /** Enregistre le changement et rend la liste à jour. */
-  apply(items: Item[], change: Change, signal: AbortSignal): Promise<Item[]>;
+  apply(items: Items, change: Change, signal: AbortSignal): Promise<Items>;
   /** Vrai si la liste contient déjà l'effet du changement. */
-  isApplied(items: Item[], change: Change): boolean;
+  isApplied(items: Items, change: Change): boolean;
 }
 
 export interface ChangeRefusal<Change> {
@@ -20,7 +20,7 @@ export interface ChangeRefusal<Change> {
  * les horaires d'un créneau. Après un échec, la liste est relue : une réponse perdue peut cacher un
  * enregistrement réussi, et le renvoyer créerait un doublon.
  */
-export class SavedList<Item, Change> {
+export class SavedList<Items, Change> {
   private readonly itemsState;
   private readonly savingState = signal(false);
   private readonly refusalState = signal<ChangeRefusal<Change> | undefined>(undefined);
@@ -31,8 +31,8 @@ export class SavedList<Item, Change> {
   readonly refusal = this.refusalState.asReadonly();
 
   constructor(
-    initial: Item[],
-    private readonly store: ListStore<Item, Change>,
+    initial: Items,
+    private readonly store: ListStore<Items, Change>,
     private readonly abandoned: AbortSignal,
     private readonly expire: () => void,
   ) {

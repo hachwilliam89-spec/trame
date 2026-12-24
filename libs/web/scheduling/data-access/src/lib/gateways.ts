@@ -19,7 +19,12 @@ import type {
   StartScheduleGenerationRequestV1,
   WeekScheduleGenerationsV1,
 } from '@trame/shared/contracts/scheduling';
-import type { AbsenceRequestV1, AbsenceV1, EmployeeV1 } from '@trame/shared/contracts/staff';
+import type {
+  AbsenceRequestV1,
+  AbsenceV1,
+  EmployeeAbsenceValuationV1,
+  EmployeeV1,
+} from '@trame/shared/contracts/staff';
 
 /** Ce que le planning lit dans l'API ; une doublure le remplace dans les tests de la façade. */
 export interface PlanningGateway {
@@ -65,6 +70,12 @@ export interface ScenarioGateway {
   ): Promise<SiteRuleParametersV1>;
   /** Les absences des salariés du site qui touchent la semaine. */
   absences(siteId: string, weekStartsOn: string, signal: AbortSignal): Promise<AbsenceV1[]>;
+  /** Les minutes d'absence de chaque salarié absent, retranchées de son minimum contractuel. */
+  absenceValuations(
+    siteId: string,
+    weekStartsOn: string,
+    signal: AbortSignal,
+  ): Promise<EmployeeAbsenceValuationV1[]>;
   declareAbsence(
     employeeId: string,
     request: AbsenceRequestV1,

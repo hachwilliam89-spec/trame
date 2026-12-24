@@ -5,7 +5,7 @@ import type {
   SiteRuleParametersV1,
 } from '@trame/shared/contracts/rules';
 import type { AbsenceReasonV1, AbsenceV1 } from '@trame/shared/contracts/staff';
-import { absenceKey, type AbsencePeriod } from './absence-modifications';
+import { absenceKey, type AbsencePeriod, type WeekAbsences } from './absence-modifications';
 import type { ScenarioGateway } from './gateways';
 import type { ListStore } from './saved-list';
 import type { ScenarioValues, ValueStore } from './saved-values';
@@ -65,20 +65,27 @@ export function absencesStore(
   api: ScenarioGateway,
   siteId: string,
   weekStartsOn: string,
-): ListStore<AbsenceV1, AbsenceChange> {
+): ListStore<WeekAbsences, AbsenceChange> {
+  const read = async (signal: AbortSignal): Promise<WeekAbsences> => {
+    const [absences, valuations] = await Promise.all([
+      api.absences(siteId, weekStartsOn, signal),
+      api.absenceValuations(siteId, weekStartsOn, signal),
+    ]);
+    return { absences, valuations };
+  };
   return {
-    read: (signal) => api.absences(siteId, weekStartsOn, signal),
-    apply: async (absences, change, signal) => {
+    read,
+    // Chaque écriture peut changer les heures valorisées, que seule l'API calcule : tout est relu.
+    apply: async (_current, change, signal) => {
       if (change.kind === 'delete') {
-        const { employeeId, id } = change.absence;
-        await api.deleteAbsence(employeeId, id, signal);
-        return absences.filter((absence) => absence.id !== id);
+        await api.deleteAbsence(change.absence.employeeId, change.absence.id, signal);
+      } else {
+        const { employeeId, startsAt, endsAt } = change.period;
+        await api.declareAbsence(employeeId, { startsAt, endsAt, reason: change.reason }, signal);
       }
-      const { employeeId, startsAt, endsAt } = change.period;
-      const request = { startsAt, endsAt, reason: change.reason };
-      return [...absences, await api.declareAbsence(employeeId, request, signal)];
+      return read(signal);
     },
-    isApplied: (absences, change) => {
+    isApplied: ({ absences }, change) => {
       if (change.kind === 'delete') return absences.every(({ id }) => id !== change.absence.id);
       const key = absenceKey(change.period);
       return absences.some((absence) => absenceKey(absence) === key);
@@ -89,7 +96,7 @@ export function absencesStore(
 export function slotsStore(
   api: ScenarioGateway,
   siteId: string,
-): ListStore<ShiftTemplateV1, SlotChange> {
+): ListStore<ShiftTemplateV1[], SlotChange> {
   return {
     read: (signal) => api.shiftTemplates(siteId, signal),
     apply: async (templates, { shiftTemplateId, hours }, signal) => {

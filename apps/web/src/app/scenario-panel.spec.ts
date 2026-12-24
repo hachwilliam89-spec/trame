@@ -159,6 +159,7 @@ function fakeApi() {
       },
     ),
     absences: vi.fn<ScenarioGateway['absences']>(async () => absences),
+    absenceValuations: vi.fn<ScenarioGateway['absenceValuations']>(async () => []),
     declareAbsence: vi.fn<ScenarioGateway['declareAbsence']>(async (employeeId, request) => {
       const createdAt = '2026-12-10T14:00:00.000Z';
       const id = `absence-${absences.length + 1}`;
@@ -727,5 +728,40 @@ describe('Panneau « Modifier le scénario » (US-094)', () => {
 
     expect(api.declareAbsence).toHaveBeenCalledOnce();
     expect(api.redefineShiftTemplate).not.toHaveBeenCalled();
+  });
+
+  it('garde les heures affichées quand « Journées entières » est coché puis décoché', async () => {
+    await openPanel('Absences');
+    await click(field(panel(), 'Journées entières'));
+    await enter(panel(), 'À partir de', '08:00');
+    await enter(panel(), 'Jusqu’à', '09:30');
+
+    await click(field(panel(), 'Journées entières'));
+    await click(field(panel(), 'Journées entières'));
+
+    expect(field(panel(), 'À partir de').value).toBe('08:00');
+    expect(field(panel(), 'Jusqu’à').value).toBe('09:30');
+    await declareYanisAbsence();
+    expect(modifications()).toEqual(['Yanis Morel, absence le lun. 7, de 08:00 à 09:30']);
+  });
+
+  it('prévient que le motif sera « Autre » avant de rétablir une absence supprimée avant le rechargement', async () => {
+    const planning = generation('A');
+    const [, yanis] = planning.problem.employees;
+    assert.isDefined(yanis);
+    yanis.unavailabilities = [
+      { startsAt: '2026-12-07T00:00:00+01:00', endsAt: '2026-12-08T00:00:00+01:00' },
+    ];
+    api.week.mockResolvedValue({ latestAttempt: planning, latestSchedule: planning });
+    await openPanel('Absences');
+
+    const restore = button(
+      panel(),
+      'Rétablir : Yanis Morel, absence supprimée le lun. 7 (journée)',
+    );
+    const note = document.getElementById(restore.getAttribute('aria-describedby') ?? '');
+    expect(text(note)).toContain('elle sera rétablie avec le motif « Autre »');
+    await click(restore);
+    expect(api.declareAbsence.mock.calls[0]?.[1].reason).toBe('OTHER');
   });
 });

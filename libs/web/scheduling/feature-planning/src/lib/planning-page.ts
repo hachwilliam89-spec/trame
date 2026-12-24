@@ -147,11 +147,13 @@ export class PlanningPage {
     const schedule = this.planning.latestSchedule();
     const needs = this.scenario.needs();
     const rules = this.scenario.rules();
-    if (schedule === null || needs === undefined || rules === undefined) return [];
+    const absences = this.scenario.absences();
+    const slots = this.scenario.slots();
+    if (schedule === null || !needs || !rules || !absences || !slots) return [];
     return [
-      ...absenceModifications(schedule, this.scenario.absences()?.items() ?? []),
+      ...absenceModifications(schedule, absences.items()),
       ...scenarioModifications(schedule.problem, needs.saved(), rules.saved()),
-      ...slotModifications(schedule.problem, this.scenario.slots()?.items() ?? []),
+      ...slotModifications(schedule.problem, slots.items()),
     ];
   });
   private readonly calculatedAt = computed(() => {

@@ -35,8 +35,11 @@ const morningHours = {
 };
 const mondayOff = { startsAt: '2026-12-06T23:00:00Z', endsAt: '2026-12-07T23:00:00Z' };
 
+function linesOf(modifications: AnyModification[], isReasonKnown = false) {
+  return modificationLines(modifications, DEMO_CATALOG, MONDAY, () => isReasonKnown);
+}
 function texts(modifications: AnyModification[]): string[] {
-  return modificationLines(modifications, DEMO_CATALOG, MONDAY).map((line) => line.text);
+  return linesOf(modifications).map((line) => line.text);
 }
 function valuesWith(values: ScenarioValues, key: string, value: number): ScenarioValues {
   return new Map([...values, [key, value]]);
@@ -71,21 +74,49 @@ describe('Liste des modifications (US-094)', () => {
   });
 
   it('ne propose pas de rétablir une absence dont le calcul ne garde pas la période', () => {
-    const [line] = modificationLines(
-      [
-        {
-          kind: 'absence',
-          change: 'returned',
-          key: 'absence/camille/returned',
-          employeeId: personId('camille'),
-        },
-      ],
-      DEMO_CATALOG,
-      MONDAY,
-    );
+    const [line] = linesOf([
+      {
+        kind: 'absence',
+        change: 'returned',
+        key: 'returned',
+        employeeId: personId('camille'),
+      },
+    ]);
 
     expect(line?.text).toBe('Camille Laurent, absence à valoriser supprimée');
     expect(line?.canRestore).toBe(false);
+  });
+
+  it('prévient avant de rétablir une absence dont le motif est perdu', () => {
+    const deleted: AnyModification = {
+      kind: 'absence',
+      change: 'deleted',
+      key: 'deleted',
+      period: { employeeId: personId('yanis'), ...mondayOff },
+    };
+
+    expect(linesOf([deleted])[0]?.note).toBe(
+      'Motif d’origine non conservé : elle sera rétablie avec le motif « Autre ».',
+    );
+    expect(linesOf([deleted], true)[0]?.note).toBe('');
+  });
+
+  it('dit les heures d’absence retranchées qui changent sans changer de créneau', () => {
+    const revalued = {
+      kind: 'absence',
+      change: 'revalued',
+      key: 'revalued',
+      employeeId: personId('yanis'),
+      before: 420,
+    } as const;
+
+    expect(texts([{ ...revalued, after: 0 }])).toEqual([
+      'Yanis Morel, heures d’absence : 7 h → 0 h',
+    ]);
+    expect(texts([{ ...revalued, after: null }])).toEqual([
+      'Yanis Morel, heures d’absence : 7 h → à définir',
+    ]);
+    expect(linesOf([{ ...revalued, after: 0 }])[0]?.canRestore).toBe(false);
   });
 
   it('range les besoins modifiés par jour, puis par créneau et par poste', () => {

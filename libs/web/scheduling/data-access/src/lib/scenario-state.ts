@@ -4,7 +4,12 @@ import type { ShiftTemplateV1 } from '@trame/shared/contracts/organization';
 import type { SiteRuleParametersV1 } from '@trame/shared/contracts/rules';
 import type { AbsenceReasonV1, AbsenceV1 } from '@trame/shared/contracts/staff';
 import { AuthenticationRequired, type WebIdentity } from '@trame/web/auth/data-access';
-import { absenceKey, type AbsenceModification, type AbsencePeriod } from './absence-modifications';
+import {
+  absenceKey,
+  type AbsenceModification,
+  type AbsencePeriod,
+  type WeekAbsences,
+} from './absence-modifications';
 import type { ScenarioGateway } from './gateways';
 import { PlanningHttpError } from './planning-api';
 import type { PlanningAddress } from './planning-address';
@@ -36,10 +41,10 @@ export class ScenarioState {
   private readonly phaseState = signal<ScenarioPhase>('idle');
   private readonly needsState = signal<SavedValues<WeeklyCoverageV1> | undefined>(undefined);
   private readonly rulesState = signal<SavedValues<SiteRuleParametersV1> | undefined>(undefined);
-  private readonly absencesState = signal<SavedList<AbsenceV1, AbsenceChange> | undefined>(
+  private readonly absencesState = signal<SavedList<WeekAbsences, AbsenceChange> | undefined>(
     undefined,
   );
-  private readonly slotsState = signal<SavedList<ShiftTemplateV1, SlotChange> | undefined>(
+  private readonly slotsState = signal<SavedList<ShiftTemplateV1[], SlotChange> | undefined>(
     undefined,
   );
 
@@ -88,18 +93,18 @@ export class ScenarioState {
     const operation = new AbortController();
     this.abort = operation;
     this.clear('loading');
+    const absent = absencesStore(this.api, siteId, weekStartsOn);
     try {
       const [coverage, parameters, absences, templates] = await Promise.all([
         this.api.coverage(siteId, weekStartsOn, operation.signal),
         this.api.ruleParameters(siteId, operation.signal),
-        this.api.absences(siteId, weekStartsOn, operation.signal),
+        absent.read(operation.signal),
         this.api.shiftTemplates(siteId, operation.signal),
       ]);
       const { signal: abandoned } = operation;
       if (abandoned.aborted) return;
       const expire = () => this.clear('expired');
       const needs = needsStore(this.api, siteId, weekStartsOn);
-      const absent = absencesStore(this.api, siteId, weekStartsOn);
       this.needsState.set(new SavedValues(coverage, needs, abandoned, expire));
       this.rulesState.set(
         new SavedValues(parameters, rulesStore(this.api, siteId), abandoned, expire),
@@ -121,6 +126,11 @@ export class ScenarioState {
   async deleteAbsence(absence: AbsenceV1): Promise<boolean> {
     this.deletedReasons.set(absenceKey(absence), absence.reason);
     return (await this.absences()?.submit({ kind: 'delete', absence })) === true;
+  }
+
+  /** Faux si une absence supprimée ne peut revenir qu'avec le motif « Autre ». */
+  knowsReason(key: string): boolean {
+    return this.deletedReasons.has(key);
   }
 
   /** Enregistre de nouveau la valeur du planning affiché. */
