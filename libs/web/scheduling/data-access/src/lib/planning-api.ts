@@ -6,10 +6,12 @@ import {
 import {
   positionPageV1,
   shiftTemplatePageV1,
+  shiftTemplateV1,
   sitePageV1,
   siteV1,
   skillPageV1,
   type PositionV1,
+  type RedefineShiftTemplateRequestV1,
   type ShiftTemplateV1,
   type SiteV1,
   type SkillV1,
@@ -27,8 +29,18 @@ import {
   type StartScheduleGenerationRequestV1,
   type WeekScheduleGenerationsV1,
 } from '@trame/shared/contracts/scheduling';
-import { employeePageV1, type EmployeeV1 } from '@trame/shared/contracts/staff';
+import {
+  absenceV1,
+  employeePageV1,
+  weekAbsencesV1,
+  weekAbsenceValuationsV1,
+  type AbsenceRequestV1,
+  type AbsenceV1,
+  type EmployeeAbsenceValuationV1,
+  type EmployeeV1,
+} from '@trame/shared/contracts/staff';
 import type * as z from 'zod';
+import type { PlanningGateway, ScenarioGateway } from './gateways';
 import { readScheduleGenerationProgress } from './progress-stream';
 
 /** Taille de page maximale de l'API : douze salariés tiennent en une page, mille en dix. */
@@ -38,50 +50,6 @@ export class PlanningHttpError extends Error {
   constructor(readonly status: number) {
     super('Planning indisponible');
   }
-}
-
-/** Ce que le planning lit dans l'API ; une doublure le remplace dans les tests de la façade. */
-export interface PlanningGateway {
-  listSites(signal: AbortSignal): Promise<SiteV1[]>;
-  site(siteId: string, signal: AbortSignal): Promise<SiteV1>;
-  positions(siteId: string, signal: AbortSignal): Promise<PositionV1[]>;
-  /** Compétences de l'organisation : les libellés des habilitations (US-071). */
-  skills(signal: AbortSignal): Promise<SkillV1[]>;
-  shiftTemplates(siteId: string, signal: AbortSignal): Promise<ShiftTemplateV1[]>;
-  employees(siteId: string, signal: AbortSignal): Promise<EmployeeV1[]>;
-  week(
-    siteId: string,
-    weekStartsOn: string,
-    signal: AbortSignal,
-  ): Promise<WeekScheduleGenerationsV1>;
-  generation(generationId: string, signal: AbortSignal): Promise<ScheduleGenerationV1>;
-  start(
-    request: StartScheduleGenerationRequestV1,
-    key: string,
-    signal: AbortSignal,
-  ): Promise<ScheduleGenerationV1>;
-  follow(
-    generationId: string,
-    receive: (event: ScheduleGenerationProgressV1) => void,
-    signal: AbortSignal,
-  ): Promise<void>;
-}
-
-/** Ce que le panneau « Modifier le scénario » lit et enregistre (US-094). */
-export interface ScenarioGateway {
-  coverage(siteId: string, weekStartsOn: string, signal: AbortSignal): Promise<WeeklyCoverageV1>;
-  defineCoverage(
-    siteId: string,
-    weekStartsOn: string,
-    request: DefineWeeklyCoverageRequestV1,
-    signal: AbortSignal,
-  ): Promise<WeeklyCoverageV1>;
-  ruleParameters(siteId: string, signal: AbortSignal): Promise<SiteRuleParametersV1>;
-  defineRuleParameters(
-    siteId: string,
-    request: DefineSiteRuleParametersRequestV1,
-    signal: AbortSignal,
-  ): Promise<SiteRuleParametersV1>;
 }
 
 interface PageOf<Item> {
@@ -184,7 +152,7 @@ export class PlanningApi implements PlanningGateway, ScenarioGateway {
     signal: AbortSignal,
   ): Promise<WeeklyCoverageV1> {
     const path = this.coveragePath(siteId, weekStartsOn);
-    return weeklyCoverageV1.parse(await this.put(path, request, signal));
+    return weeklyCoverageV1.parse(await this.send('PUT', path, request, signal));
   }
 
   async ruleParameters(siteId: string, signal: AbortSignal): Promise<SiteRuleParametersV1> {
@@ -198,7 +166,52 @@ export class PlanningApi implements PlanningGateway, ScenarioGateway {
     signal: AbortSignal,
   ): Promise<SiteRuleParametersV1> {
     const path = this.ruleParametersPath(siteId);
-    return siteRuleParametersV1.parse(await this.put(path, request, signal));
+    return siteRuleParametersV1.parse(await this.send('PUT', path, request, signal));
+  }
+
+  async absences(siteId: string, weekStartsOn: string, signal: AbortSignal): Promise<AbsenceV1[]> {
+    const query = new URLSearchParams({ siteId, weekStartsOn });
+    const response = await this.call(`/absences?${query.toString()}`, { signal });
+    return weekAbsencesV1.parse(await response.json()).absences;
+  }
+
+  async absenceValuations(
+    siteId: string,
+    weekStartsOn: string,
+    signal: AbortSignal,
+  ): Promise<EmployeeAbsenceValuationV1[]> {
+    const query = new URLSearchParams({ siteId, weekStartsOn });
+    const response = await this.call(`/absence-valuations?${query.toString()}`, { signal });
+    return weekAbsenceValuationsV1.parse(await response.json()).valuations;
+  }
+
+  async declareAbsence(
+    employeeId: string,
+    request: AbsenceRequestV1,
+    signal: AbortSignal,
+  ): Promise<AbsenceV1> {
+    const path = this.absencesPath(employeeId);
+    return absenceV1.parse(await this.send('POST', path, request, signal));
+  }
+
+  async deleteAbsence(employeeId: string, absenceId: string, signal: AbortSignal): Promise<void> {
+    const path = `${this.absencesPath(employeeId)}/${encodeURIComponent(absenceId)}`;
+    await this.call(path, { method: 'DELETE', signal });
+  }
+
+  async redefineShiftTemplate(
+    siteId: string,
+    shiftTemplateId: string,
+    request: RedefineShiftTemplateRequestV1,
+    signal: AbortSignal,
+  ): Promise<ShiftTemplateV1> {
+    const slot = encodeURIComponent(shiftTemplateId);
+    const path = `/sites/${encodeURIComponent(siteId)}/shift-templates/${slot}`;
+    return shiftTemplateV1.parse(await this.send('PUT', path, request, signal));
+  }
+
+  private absencesPath(employeeId: string): string {
+    return `/employees/${encodeURIComponent(employeeId)}/absences`;
   }
 
   private coveragePath(siteId: string, weekStartsOn: string): string {
@@ -234,9 +247,14 @@ export class PlanningApi implements PlanningGateway, ScenarioGateway {
     return items;
   }
 
-  private async put(path: string, body: unknown, signal: AbortSignal): Promise<unknown> {
+  private async send(
+    method: 'POST' | 'PUT',
+    path: string,
+    body: unknown,
+    signal: AbortSignal,
+  ): Promise<unknown> {
     const response = await this.call(path, {
-      method: 'PUT',
+      method,
       body: JSON.stringify(body),
       headers: { 'content-type': 'application/json' },
       signal,

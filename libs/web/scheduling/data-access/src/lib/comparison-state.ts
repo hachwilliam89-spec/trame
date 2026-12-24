@@ -1,7 +1,8 @@
 import { signal } from '@angular/core';
 import type { ScheduleGenerationV1 } from '@trame/shared/contracts/scheduling';
 import { AuthenticationRequired, type WebIdentity } from '@trame/web/auth/data-access';
-import { PlanningHttpError, type PlanningGateway } from './planning-api';
+import type { PlanningGateway } from './gateways';
+import { PlanningHttpError } from './planning-api';
 import type { ComparisonAddress } from './planning-address';
 import {
   canManagePlanning,

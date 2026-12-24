@@ -1,0 +1,63 @@
+<div class="scenario-box" role="group" [attr.aria-label]="label()">
+  <div class="slot-head">
+    <h3>{{ label() }}</h3>
+    <span class="meta" role="status">{{ effective() }}</span>
+  </div>
+  <!-- Les champs ne sont réécrits que si les horaires enregistrés changent : jamais pendant la saisie. -->
+  @for (fields of [initial()]; track fields.key) {
+  <fieldset class="scenario-fields" [disabled]="locked()">
+    <legend class="sr-only">Horaires</legend>
+    <label class="scenario-field"
+      >Début
+      <input
+        #startTime
+        type="time"
+        [value]="fields.hours.startTime"
+        (input)="edit({ startTime: startTime.value })"
+      />
+    </label>
+    <label class="scenario-field"
+      >Fin
+      <input
+        #endTime
+        type="time"
+        [value]="fields.hours.endTime"
+        (input)="edit({ endTime: endTime.value })"
+      />
+    </label>
+    <label class="scenario-field"
+      >Début de la pause
+      <input
+        #breakStart
+        type="time"
+        [value]="fields.hours.breakStartTime"
+        (input)="edit({ breakStartTime: breakStart.value })"
+      />
+    </label>
+    <label class="scenario-field"
+      >Durée de la pause (min)
+      <input
+        #breakMinutes
+        type="number"
+        min="1"
+        step="1"
+        inputmode="numeric"
+        [value]="fields.hours.breakMinutes"
+        (input)="edit({ breakMinutes: breakMinutes.valueAsNumber })"
+      />
+    </label>
+  </fieldset>
+  } @if (beforeLabel()) {
+  <span class="slot-before">{{ beforeLabel() }}</span>
+  } @if (error(); as message) {
+  <p class="scenario-error" role="alert">{{ message }}</p>
+  }
+  <button
+    type="button"
+    class="scenario-secondary"
+    [attr.aria-disabled]="!canSubmit()"
+    (click)="submit()"
+  >
+    {{ saving() ? 'Enregistrement…' : 'Enregistrer les horaires' }}
+  </button>
+</div>

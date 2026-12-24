@@ -4,35 +4,43 @@
 </div>
 @if (scenario.phase() === 'ready') {
 <div class="scenario-tabs view-switch" role="group" aria-label="Données à modifier">
-  <button type="button" [attr.aria-pressed]="tab() === 'needs'" (click)="tab.set('needs')">
-    Besoins
+  @for (choice of tabs; track choice.table) {
+  <button
+    type="button"
+    [attr.aria-pressed]="tab() === choice.table"
+    (click)="tab.set(choice.table)"
+  >
+    {{ choice.label }}
   </button>
-  <button type="button" [attr.aria-pressed]="tab() === 'rules'" (click)="tab.set('rules')">
-    Règles
-  </button>
+  }
 </div>
 <div class="scenario-body">
-  @if (needsRefusal(); as notice) {
+  @for (refusal of refusals(); track refusal.table) {
   <div class="scenario-refusal" role="alert">
-    <strong>{{ notice.title }}</strong>
-    <p>{{ notice.text }}</p>
-    @if (notice.actionLabel) {
-    <button type="button" class="scenario-secondary" [disabled]="locked()" (click)="retry('need')">
-      {{ notice.actionLabel }}
+    <strong>{{ refusal.title }}</strong>
+    <p>{{ refusal.text }}</p>
+    @if (refusal.actionLabel) {
+    <button
+      type="button"
+      class="scenario-secondary"
+      [disabled]="locked()"
+      (click)="retry(refusal.table)"
+    >
+      {{ refusal.actionLabel }}
     </button>
     }
   </div>
-  } @if (rulesRefusal(); as notice) {
-  <div class="scenario-refusal" role="alert">
-    <strong>{{ notice.title }}</strong>
-    <p>{{ notice.text }}</p>
-    @if (notice.actionLabel) {
-    <button type="button" class="scenario-secondary" [disabled]="locked()" (click)="retry('rule')">
-      {{ notice.actionLabel }}
-    </button>
-    }
-  </div>
-  } @if (tab() === 'needs') {
+  } @switch (tab()) { @case ('absences') {
+  <tr-absence-tab
+    [catalog]="catalog()"
+    [weekStartsOn]="weekStartsOn()"
+    [schedule]="schedule()"
+    [locked]="locked()"
+    (deleted)="focusCount()"
+  />
+  } @case ('slots') {
+  <tr-slot-tab [modifications]="modifications()" [locked]="locked()" />
+  } @case ('needs') {
   <p class="meta">Nombre de personnes à prévoir par jour, créneau et poste. À 0, aucun besoin.</p>
   <div class="scenario-days" role="group" aria-label="Jour">
     @for (day of days(); track day.date) {
@@ -56,11 +64,11 @@
       [locked]="locked()"
       decreaseLabel="Retirer une personne"
       increaseLabel="Ajouter une personne"
-      (changed)="save('need', $event)"
+      (changed)="save('needs', $event)"
     />
     }
   </section>
-  } } @else {
+  } } @case ('rules') {
   <p class="meta">Une règle peut devenir plus stricte que la loi, jamais plus souple.</p>
   <div>
     @for (row of ruleRows(); track row.key) {
@@ -69,7 +77,7 @@
       [locked]="locked()"
       decreaseLabel="Diminuer"
       increaseLabel="Augmenter"
-      (changed)="save('rule', $event)"
+      (changed)="save('rules', $event)"
     />
     }
   </div>
@@ -81,7 +89,7 @@
       }
     </ul>
   </section>
-  }
+  } }
 </div>
 } @else if (scenario.phase() === 'loading') {
 <p class="scenario-body" role="status">Lecture des données du scénario…</p>
@@ -108,16 +116,24 @@
   <ul id="scenario-modifications" class="scenario-modifications" [hidden]="!listOpen()">
     @for (line of lines(); track line.key) {
     <li>
-      <span>{{ line.text }}</span>
+      <div>
+        <span>{{ line.text }}</span>
+        @if (line.note) {
+        <small [id]="'note-' + line.key">{{ line.note }}</small>
+        }
+      </div>
+      @if (line.canRestore) {
       <button
         type="button"
         class="quiet-button"
         [attr.aria-label]="'Rétablir : ' + line.text"
+        [attr.aria-describedby]="line.note ? 'note-' + line.key : null"
         [disabled]="locked()"
         (click)="restore(line)"
       >
         Rétablir
       </button>
+      }
     </li>
     }
   </ul>

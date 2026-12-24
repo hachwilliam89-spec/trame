@@ -215,7 +215,7 @@ export function demoGeneration(
 }
 
 export const DEMO_CATALOG = {
-  site: { id: SITE, name: 'Entrepôt de démonstration' },
+  site: { id: SITE, name: 'Entrepôt de démonstration', timeZone: 'Europe/Paris' },
   positions: Object.values(POSITIONS),
   skills: [{ id: FORKLIFT_LICENCE, name: 'CACES R489 catégorie 3' }],
   shiftTemplates: Object.values(TEMPLATES).map((template) => ({

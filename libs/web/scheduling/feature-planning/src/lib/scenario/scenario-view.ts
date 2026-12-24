@@ -44,15 +44,6 @@ export interface NeedGroup {
   rows: StepperRow[];
 }
 
-/** Une ligne de « Modifications depuis le calcul ». */
-export interface ModificationLine {
-  key: string;
-  kind: ScenarioModification['kind'];
-  text: string;
-  /** La valeur du planning affiché, que « Rétablir » enregistre. */
-  before: number;
-}
-
 /** Des valeurs qui n'ont pas été enregistrées, et ce que l'utilisateur peut faire. */
 export interface RefusalNotice {
   title: string;
@@ -155,22 +146,6 @@ export function lockedRuleLabels(parameters: SiteRuleParametersV1): string[] {
   return parameters.lockedRules.map((id) => LOCKED_RULE_LABELS[id] ?? id);
 }
 
-/** Les besoins par jour, créneau puis poste, et les règles ensuite. */
-export function modificationLines(
-  modifications: ScenarioModification[],
-  catalog: PlanningCatalog,
-): ModificationLine[] {
-  const ordered = [...modifications].sort((left, right) =>
-    sortKey(left, catalog).localeCompare(sortKey(right, catalog)),
-  );
-  return ordered.map((modification) => {
-    const { kind, key, before, after } = modification;
-    const name = valueName(kind, key, catalog);
-    const change = `${valueLabel(kind, before)} → ${valueLabel(kind, after)}`;
-    return { key, kind, text: `${name} : ${change}`, before };
-  });
-}
-
 export function refusalNotice(
   kind: ScenarioModification['kind'],
   refusal: SaveRefusal,
@@ -212,7 +187,7 @@ function previousValue(modifications: ScenarioModification[], key: string): numb
   return modifications.find((modification) => modification.key === key)?.before;
 }
 
-function valueName(
+export function valueName(
   kind: ScenarioModification['kind'],
   key: string,
   catalog: PlanningCatalog,
@@ -231,27 +206,22 @@ function needName(cell: NeedCell, catalog: PlanningCatalog): string {
   return `${position?.name ?? 'Poste inconnu'}, ${shortDayLabel(cell.date)} ${slotName}`;
 }
 
-function valueLabel(kind: ScenarioModification['kind'], value: number): string {
+export function valueLabel(kind: ScenarioModification['kind'], value: number): string {
   return kind === 'rule' ? durationLabel(value) : String(value);
 }
 
-/** Une clé qui se trie comme la liste se lit ; les rangs ont une largeur fixe. */
-function sortKey(modification: ScenarioModification, catalog: PlanningCatalog): string {
-  if (modification.kind === 'rule') {
-    return `2/${RULES.findIndex((rule) => rule.id === modification.key)}`;
-  }
-  const { date, shiftTemplateId, positionId } = modification.cell;
-  const slotRank = orderedTemplates(catalog).findIndex(({ id }) => id === shiftTemplateId);
-  const positionRank = catalog.positions.findIndex(({ id }) => id === positionId);
-  return ['1', date, rankLabel(slotRank), rankLabel(positionRank)].join('/');
+/** Le rang d'une règle dans la liste du panneau. */
+export function ruleRank(id: string): number {
+  return RULES.findIndex((rule) => rule.id === id);
 }
 
-function rankLabel(rank: number): string {
-  return String(rank).padStart(4, '0');
+/** Les créneaux du catalogue dans l'ordre de la journée. */
+export function orderedTemplates(catalog: PlanningCatalog): PlanningCatalog['shiftTemplates'] {
+  return byStartTime(catalog.shiftTemplates);
 }
 
-function orderedTemplates(catalog: PlanningCatalog): PlanningCatalog['shiftTemplates'] {
-  return [...catalog.shiftTemplates].sort((left, right) =>
-    left.startTime.localeCompare(right.startTime),
-  );
+export function byStartTime<Template extends { startTime: string }>(
+  templates: readonly Template[],
+): Template[] {
+  return [...templates].sort((left, right) => left.startTime.localeCompare(right.startTime));
 }

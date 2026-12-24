@@ -271,6 +271,7 @@ describe('Front Guidé construit et chaîne réelle', () => {
 
   /** Le besoin de caristes du samedi matin, dans le panneau ouvert. */
   async function saturdayForkliftStepper(page: Page): Promise<Locator> {
+    await page.getByRole('button', { name: 'Besoins', exact: true }).click();
     await page.getByRole('button', { name: /^Samedi \d+/ }).click();
     return page.getByRole('group', { name: /^Cariste, Matin, sam\. \d+$/ });
   }
@@ -349,6 +350,63 @@ describe('Front Guidé construit et chaîne réelle', () => {
     ['Firefox', firefox],
     ['WebKit', webkit],
   ] as const) {
+    it(`${name} : déclarer une absence, changer un créneau, puis tout rétablir (US-094)`, async () => {
+      const browser: Browser = await launchTestBrowser(browserType);
+      const page = await (await browser.newContext()).newPage();
+      const errors: string[] = [];
+      page.on('pageerror', (error) => errors.push(error.message));
+      try {
+        await openPlanningAsManager(page);
+        await showGeneratedWeek(page);
+        await page.getByRole('button', { name: 'Modifier le scénario', exact: true }).click();
+        const modifications = page.locator('.scenario-modifications li');
+        const declare = page.getByRole('button', { name: 'Déclarer l’absence', exact: true });
+        await declare.waitFor();
+        await noViolations(page);
+
+        await page.getByLabel('Salarié', { exact: true }).selectOption({ label: 'Yanis Morel' });
+        await page.getByLabel('Journées entières', { exact: true }).uncheck();
+        await page.getByLabel('Jusqu’à', { exact: true }).fill('09:30');
+        await declare.press('Enter');
+        await modifications
+          .getByText(/^Yanis Morel, absence le lun\. \d+, de 06:00 à 09:30$/)
+          .waitFor();
+
+        await page.getByRole('button', { name: 'Créneaux', exact: true }).click();
+        const morning = page.getByRole('group', { name: 'Matin', exact: true });
+        const save = morning.getByRole('button', { name: 'Enregistrer les horaires', exact: true });
+        await morning.getByLabel('Début de la pause', { exact: true }).fill('05:00');
+        await morning.getByText('La pause doit tomber pendant le créneau.').waitFor();
+        await noViolations(page);
+        await morning.getByLabel('Début de la pause', { exact: true }).fill('09:30');
+        await save.press('Enter');
+        await modifications.getByText(/^Matin : pause 20 min à .+ → 20 min à 09:30$/).waitFor();
+        expect(await modifications.count()).toBe(2);
+
+        await page.setViewportSize({ width: 320, height: 720 });
+        const tabs = page.getByRole('group', { name: 'Données à modifier', exact: true });
+        for (const tab of ['Absences', 'Besoins', 'Créneaux', 'Règles']) {
+          await tabs.getByRole('button', { name: tab, exact: true }).click();
+          expect(await overflowsHorizontally(page)).toBe(false);
+          await noViolations(page);
+        }
+
+        // Les modifications ont survécu au rechargement ; les rétablir rend la semaine aux autres tests.
+        await page.setViewportSize({ width: 1280, height: 900 });
+        await page.reload();
+        await page.getByRole('button', { name: 'Se connecter', exact: true }).click();
+        await page.getByText('avant vos 2 modifications.', { exact: false }).waitFor();
+        await page.getByRole('button', { name: 'Modifier le scénario', exact: true }).click();
+        await page.getByRole('button', { name: /^Rétablir : Yanis Morel/ }).click();
+        await page.getByText('1 modification depuis le calcul de', { exact: false }).waitFor();
+        await page.getByRole('button', { name: /^Rétablir : Matin/ }).click();
+        await page.getByText('Aucune modification depuis le calcul de', { exact: false }).waitFor();
+        expect(errors).toEqual([]);
+      } finally {
+        await browser.close();
+      }
+    });
+
     it(`${name} : modifier un besoin, optimiser, puis comparer, accessibilité (US-094, US-095)`, async () => {
       const browser: Browser = await launchTestBrowser(browserType);
       const page = await (await browser.newContext()).newPage();

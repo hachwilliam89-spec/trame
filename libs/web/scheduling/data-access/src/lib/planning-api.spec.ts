@@ -188,6 +188,65 @@ describe('Client HTTP du planning', () => {
     expect(JSON.parse(String(requests[1]?.options.body))).toEqual({ expectedRevision: 0, values });
   });
 
+  it('lit, déclare et supprime une absence (US-094)', async () => {
+    const employeeId = '0190f0a0-0000-7000-8000-000000000042';
+    const period = { startsAt: '2026-12-06T23:00:00Z', endsAt: '2026-12-07T23:00:00Z' };
+    const absence = {
+      id: '0190f0a0-0000-7000-8000-000000000051',
+      employeeId,
+      ...period,
+      reason: 'LEAVE' as const,
+      createdAt: '2026-12-10T12:00:00Z',
+    };
+    const week = { siteId: SITE, weekStartsOn: '2026-12-07', absences: [absence] };
+    const valuations = { siteId: SITE, weekStartsOn: '2026-12-07', valuations: [] };
+    const { requests, request } = fakeFetch(({ pathname }) => {
+      if (pathname.endsWith(absence.id)) return new Response(null, { status: 204 });
+      if (pathname.endsWith('/absence-valuations')) return Response.json(valuations);
+      return Response.json(pathname.endsWith('/v1/absences') ? week : absence);
+    });
+    const api = new PlanningApi(async () => 'token', '/api/v1', request);
+
+    await expect(api.absences(SITE, '2026-12-07', signal)).resolves.toEqual([absence]);
+    await expect(api.absenceValuations(SITE, '2026-12-07', signal)).resolves.toEqual([]);
+    const body = { ...period, reason: 'LEAVE' as const };
+    await expect(api.declareAbsence(employeeId, body, signal)).resolves.toEqual(absence);
+    await api.deleteAbsence(employeeId, absence.id, signal);
+
+    expect(requests.map(({ url, options }) => [options.method ?? 'GET', url.pathname])).toEqual([
+      ['GET', '/api/v1/absences'],
+      ['GET', '/api/v1/absence-valuations'],
+      ['POST', `/api/v1/employees/${employeeId}/absences`],
+      ['DELETE', `/api/v1/employees/${employeeId}/absences/${absence.id}`],
+    ]);
+    expect(JSON.parse(String(requests[2]?.options.body))).toEqual(body);
+  });
+
+  it('redéfinit les horaires d’un créneau (US-094)', async () => {
+    const slot = {
+      id: '0190f0a0-0000-7000-8000-000000000011',
+      siteId: SITE,
+      label: 'Matin',
+      startTime: '06:00',
+      endTime: '14:20',
+      break: { startTime: '10:00', durationMinutes: 20 },
+      crossesMidnight: false,
+      createdAt: '2026-12-01T12:00:00Z',
+      revision: 2,
+      updatedAt: '2026-12-10T12:00:00Z',
+    };
+    const { requests, request } = fakeFetch(() => Response.json(slot));
+    const api = new PlanningApi(async () => 'token', '/api/v1', request);
+    const { label, startTime, endTime } = slot;
+    const body = { label, startTime, endTime, break: slot.break, expectedRevision: 1 };
+
+    await expect(api.redefineShiftTemplate(SITE, slot.id, body, signal)).resolves.toEqual(slot);
+
+    expect(requests[0]?.url.pathname).toBe(`/api/v1/sites/${SITE}/shift-templates/${slot.id}`);
+    expect(requests[0]?.options.method).toBe('PUT');
+    expect(JSON.parse(String(requests[0]?.options.body))).toEqual(body);
+  });
+
   it('signale le statut HTTP d’un refus', async () => {
     const { request } = fakeFetch(() => new Response('{}', { status: 404 }));
     const api = new PlanningApi(async () => 'token', '/api/v1', request);
