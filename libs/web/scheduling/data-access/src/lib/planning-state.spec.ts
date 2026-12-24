@@ -152,6 +152,45 @@ describe('État du planning d’une semaine', () => {
     expect(state.latestSchedule()?.id).toBe('B');
   });
 
+  it('BDD : optimiser part du planning affiché, pas du dernier essai sans planning (US-094)', async () => {
+    const shown = generation('A', 'SUCCEEDED', 'OPTIMAL');
+    const failed = generation('B', 'SUCCEEDED', 'INFEASIBLE');
+    gateway.week.mockResolvedValue({ latestAttempt: failed, latestSchedule: shown });
+    gateway.start.mockResolvedValue(generation('C', 'SUCCEEDED', 'OPTIMAL'));
+    await state.open(SITE, MONDAY);
+
+    await state.generate();
+
+    expect(gateway.start).toHaveBeenCalledWith(
+      { siteId: SITE, weekStartsOn: MONDAY, referenceGenerationId: 'A' },
+      'clé-1',
+      expect.any(AbortSignal),
+    );
+  });
+
+  it('BDD : le calcul est en cours jusqu’à son issue, même suivi coupé ou réponse perdue (US-094)', async () => {
+    const seen: boolean[] = [];
+    gateway.start.mockImplementation(async () => {
+      seen.push(state.isCalculating());
+      return generation('A', 'QUEUED');
+    });
+    gateway.generation.mockResolvedValueOnce(generation('A', 'RUNNING'));
+    await state.open(SITE, MONDAY);
+    expect(state.isCalculating()).toBe(false);
+
+    await state.generate();
+    seen.push(state.isCalculating());
+    gateway.generation.mockResolvedValueOnce(generation('A', 'SUCCEEDED', 'OPTIMAL'));
+    await state.resume();
+
+    expect(seen).toEqual([true, true]);
+    expect(state.isCalculating()).toBe(false);
+    gateway.start.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await state.generate();
+    expect(state.request()).toBe('lost');
+    expect(state.isCalculating()).toBe(true);
+  });
+
   it('retente avec la même clé quand la réponse au lancement se perd, puis en prend une nouvelle', async () => {
     gateway.start.mockRejectedValueOnce(new TypeError('Failed to fetch'));
     gateway.start.mockResolvedValue(generation('A', 'QUEUED'));

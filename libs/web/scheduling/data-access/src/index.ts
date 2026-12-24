@@ -5,3 +5,6 @@ export * from './lib/planning-api';
 export * from './lib/planning-state';
 export * from './lib/planning-address';
 export * from './lib/comparison-state';
+export * from './lib/saved-values';
+export * from './lib/scenario-modifications';
+export * from './lib/scenario-state';

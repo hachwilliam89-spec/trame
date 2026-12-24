@@ -66,7 +66,8 @@ function attemptOutcome(attempt: ScheduleGenerationV1, kept: string): AttemptMes
   switch (attempt.outcome?.result.status) {
     case 'OPTIMAL':
     case 'FEASIBLE':
-      return message('neutral', 'Planning proposé.', 'generate', 'Recalculer');
+      // Sans modification du scénario, un nouveau calcul rendrait le même planning (US-094).
+      return message('neutral', 'Planning proposé.');
     case 'INFEASIBLE':
       return failure(
         attempt,

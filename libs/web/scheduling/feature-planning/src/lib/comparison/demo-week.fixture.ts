@@ -218,7 +218,10 @@ export const DEMO_CATALOG = {
   site: { id: SITE, name: 'Entrepôt de démonstration' },
   positions: Object.values(POSITIONS),
   skills: [{ id: FORKLIFT_LICENCE, name: 'CACES R489 catégorie 3' }],
-  shiftTemplates: Object.values(TEMPLATES),
+  shiftTemplates: Object.values(TEMPLATES).map((template) => ({
+    ...template,
+    startTime: template.from,
+  })),
   employees: Object.values(PEOPLE).map((person) => {
     const [firstName, ...lastName] = person.name.split(' ');
     return { id: person.id, firstName, lastName: lastName.join(' ') };

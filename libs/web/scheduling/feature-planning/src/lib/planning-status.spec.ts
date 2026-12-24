@@ -81,12 +81,12 @@ describe('message sur le dernier calcul', () => {
     });
   });
 
-  it('ne répète rien quand le dernier calcul a donné le planning affiché', () => {
+  it('BDD : rien à recalculer quand le dernier calcul a donné le planning affiché (US-094)', () => {
     expect(attemptMessage(attempt('SUCCEEDED', 'OPTIMAL'), 'idle', true)).toMatchObject({
       tone: 'neutral',
       text: 'Planning proposé.',
-      action: 'generate',
-      actionLabel: 'Recalculer',
+      action: undefined,
+      actionLabel: undefined,
     });
   });
 

@@ -7,3 +7,13 @@ Intégration Angular de la maquette validée (`trame-planning-lecture.html`, PR 
 - **Données** : horaires, minutes effectives et contrats viennent de l'instantané calculé ; le site, les créneaux, les postes et les salariés n'apportent que leurs libellés. Le poste du jour n'apparaît dans la case que pour un salarié qui alterne entre plusieurs postes dans la semaine.
 - **Modèle d'affichage** : `planning-view.ts` et ses voisins sont des fonctions pures, testées par Vitest. Les gabarits ne calculent rien. Les dates sont calculées avec `Intl`, sans Temporal, que tous les navigateurs pris en charge n'ont pas encore.
 - **Styles** : `planning-page.css`, importée par la feuille de l'application (CSP `style-src 'self'`), avec des sélecteurs préfixés par la page.
+
+## Modifier le scénario (US-094)
+
+Le panneau `scenario/` enregistre des besoins et des règles, puis relance le calcul. Il ne juge aucune règle de planning : l'effet d'une modification vient toujours du moteur.
+
+- **Modifications** : la page compare les données enregistrées à l'instantané du planning affiché. La liste survit donc au rechargement, et une valeur remise à la main n'y figure plus. « Rétablir » enregistre de nouveau la valeur du planning.
+- **Calcul** : « Optimiser » part du planning affiché et ouvre la comparaison quand un nouveau planning existe. Sans planning possible, l'issue est dite telle quelle ; le planning et les modifications restent. Les réglages sont en lecture seule pendant le calcul. Le bouton de la page suit les mêmes conditions que celui du panneau (`scenarioRun`).
+- **Avant / Après** : ouvrir le panneau revient au dernier planning et masque la bascule, car les modifications se comparent à lui.
+- **Modèle d'affichage** : `scenario-view.ts` (réglages, liste, refus) et `scenario-run.ts` (bouton de calcul) sont des fonctions pures.
+- **Écran étroit** : sous 1 100 px, le panneau remplace la page. La même largeur est écrite dans `scenario-panel.css` et `scenario-panel.ts`.

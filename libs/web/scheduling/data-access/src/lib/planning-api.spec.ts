@@ -144,6 +144,50 @@ describe('Client HTTP du planning', () => {
     expect(receive).not.toHaveBeenCalled();
   });
 
+  it('lit puis remplace les besoins de la semaine avec la révision lue (US-094)', async () => {
+    const coverage = {
+      siteId: SITE,
+      weekStartsOn: '2026-11-23',
+      needs: [],
+      revision: 3,
+      updatedAt: null,
+    };
+    const { requests, request } = fakeFetch(() => Response.json(coverage));
+    const api = new PlanningApi(async () => 'token', '/api/v1', request);
+
+    await expect(api.coverage(SITE, '2026-11-23', signal)).resolves.toEqual(coverage);
+    await api.defineCoverage(SITE, '2026-11-23', { expectedRevision: 2, needs: [] }, signal);
+
+    const [read, written] = requests;
+    expect(read?.url.pathname).toBe('/api/v1/coverage-needs');
+    expect(read?.url.searchParams.get('siteId')).toBe(SITE);
+    expect(written?.url.search).toBe(read?.url.search);
+    expect(written?.options.method).toBe('PUT');
+    expect(new Headers(written?.options.headers).get('content-type')).toBe('application/json');
+    expect(JSON.parse(String(written?.options.body))).toEqual({ expectedRevision: 2, needs: [] });
+  });
+
+  it('lit puis redéfinit les paramètres des règles du site (US-094)', async () => {
+    const parameters = { siteId: SITE, rules: [], lockedRules: [], revision: 1, updatedAt: null };
+    const { requests, request } = fakeFetch(() => Response.json(parameters));
+    const api = new PlanningApi(async () => 'token', '/api/v1', request);
+    const values = {
+      REPOS_QUOTIDIEN_MIN: 660,
+      DUREE_QUOTIDIENNE_MAX: 600,
+      DUREE_HEBDOMADAIRE_MAX: 1800,
+    };
+
+    await expect(api.ruleParameters(SITE, signal)).resolves.toEqual(parameters);
+    await api.defineRuleParameters(SITE, { expectedRevision: 0, values }, signal);
+
+    expect(requests.map((sent) => sent.url.pathname)).toEqual([
+      `/api/v1/sites/${SITE}/rule-parameters`,
+      `/api/v1/sites/${SITE}/rule-parameters`,
+    ]);
+    expect(requests[1]?.options.method).toBe('PUT');
+    expect(JSON.parse(String(requests[1]?.options.body))).toEqual({ expectedRevision: 0, values });
+  });
+
   it('signale le statut HTTP d’un refus', async () => {
     const { request } = fakeFetch(() => new Response('{}', { status: 404 }));
     const api = new PlanningApi(async () => 'token', '/api/v1', request);

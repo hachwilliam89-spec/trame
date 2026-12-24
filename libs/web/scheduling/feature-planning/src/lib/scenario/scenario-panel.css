@@ -1,0 +1,242 @@
+/*
+ * Panneau « Modifier le scénario » (US-094), d'après la maquette validée le 24 décembre 2026.
+ * Importée par la feuille de l'application (CSP `style-src 'self'`).
+ */
+tr-planning-page .scenario-opener,
+tr-scenario-panel .scenario-secondary {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 500;
+}
+tr-planning-page .scenario-opener {
+  flex: none;
+}
+tr-planning-page .scenario-opener:hover,
+tr-scenario-panel .scenario-secondary:hover:not(:disabled) {
+  background: var(--soft);
+}
+
+/* Bureau : le panneau se place à côté du planning, qui garde sa grille lisible. */
+.main-content:has(tr-scenario-panel) {
+  max-width: 1500px;
+}
+tr-planning-page .planning-work:has(tr-scenario-panel) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 420px);
+  align-items: start;
+  gap: 24px;
+}
+tr-planning-page .planning-work:has(tr-scenario-panel) .week-heading {
+  flex-wrap: wrap;
+}
+tr-scenario-panel {
+  position: sticky;
+  top: 12px;
+  display: flex;
+  flex-direction: column;
+  /* Le bouton de calcul reste visible sans défiler : 187 px couvrent l'en-tête et les marges. */
+  max-height: max(520px, calc(100vh - 187px));
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--ink);
+}
+tr-planning-page tr-scenario-panel :is(h2, h3, p, ul) {
+  margin: 0;
+}
+tr-scenario-panel .scenario-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px 10px;
+}
+tr-scenario-panel .scenario-head h2 {
+  font-size: 18px;
+  line-height: 26px;
+}
+/* Titre et décompte reçoivent le focus par le code : le contour reste visible au clavier. */
+tr-scenario-panel :is(h2, .scenario-count):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+tr-scenario-panel .scenario-tabs {
+  align-self: flex-start;
+  margin: 0 18px 14px;
+}
+tr-scenario-panel .scenario-tabs button {
+  min-height: 44px;
+}
+tr-scenario-panel .scenario-body {
+  display: grid;
+  gap: 16px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px 18px 20px;
+  border-top: 1px solid var(--line);
+}
+tr-scenario-panel .scenario-refusal {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding: 12px 14px;
+  border-inline-start: 2px solid var(--warning);
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+/* Choix du jour */
+tr-scenario-panel .scenario-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+tr-scenario-panel .scenario-days button {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  min-height: 62px;
+  padding: 6px 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  font-size: 12px;
+  line-height: 18px;
+}
+tr-scenario-panel .scenario-days b {
+  font-size: 15px;
+}
+tr-scenario-panel .scenario-days button[aria-pressed='true'] {
+  border-color: var(--ink);
+  background: var(--soft);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+tr-scenario-panel .scenario-day-mark {
+  font-size: 10px;
+  line-height: 14px;
+  font-weight: 600;
+}
+
+/* Valeur et boutons − et + */
+tr-value-stepper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+tr-value-stepper .stepper-text {
+  display: grid;
+  min-width: 0;
+}
+tr-value-stepper .stepper-label {
+  font-weight: 500;
+}
+tr-value-stepper .stepper-previous {
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 600;
+}
+tr-value-stepper .stepper {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+}
+tr-value-stepper .stepper button {
+  width: 44px;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  font-size: 20px;
+}
+tr-value-stepper .stepper button:hover {
+  background: var(--soft);
+}
+tr-value-stepper .stepper button[aria-disabled='true'] {
+  background: transparent;
+  color: var(--line-strong);
+  cursor: not-allowed;
+}
+tr-value-stepper output {
+  min-width: 62px;
+  text-align: center;
+  font: 500 15px/22px var(--font-mono);
+}
+tr-scenario-panel .scenario-locked-rules {
+  padding-inline-start: 18px;
+  font-size: 13px;
+}
+
+/* Modifications et bouton de calcul */
+tr-scenario-panel .scenario-foot:not([hidden]) {
+  display: grid;
+  flex: none;
+  gap: 8px;
+  padding: 14px 18px 16px;
+  border-top: 2px solid var(--brand-warp);
+  background: var(--soft);
+}
+tr-scenario-panel .scenario-count {
+  font-weight: 600;
+}
+tr-scenario-panel .scenario-modifications:not([hidden]) {
+  display: grid;
+  max-height: 140px;
+  overflow-y: auto;
+  padding: 0;
+  list-style: none;
+}
+tr-scenario-panel .scenario-modifications li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+  line-height: 19px;
+}
+tr-scenario-panel .scenario-modifications button {
+  min-height: 44px;
+}
+tr-scenario-panel .scenario-outcome {
+  padding-inline-start: 10px;
+  border-inline-start: 2px solid var(--ink);
+}
+
+/*
+ * Écran étroit : le panneau remplace la page. Ce qui est masqué sort aussi du parcours au clavier.
+ * Même largeur que `FULL_SCREEN_PANEL` (`scenario-panel.ts`).
+ */
+@media (max-width: 1100px) {
+  .app-window:has(tr-scenario-panel) :is(.app-header, .main-content > footer),
+  tr-planning-page:has(tr-scenario-panel) :is(.planning-change-week, .planning-main) {
+    display: none;
+  }
+  .main-content:has(tr-scenario-panel) {
+    padding: 0;
+  }
+  tr-planning-page .planning-work:has(tr-scenario-panel) {
+    display: block;
+  }
+  tr-scenario-panel {
+    position: static;
+    min-height: 100vh;
+    max-height: none;
+    border: 0;
+  }
+  tr-scenario-panel .scenario-body {
+    flex: 1 0 auto;
+    align-content: start;
+  }
+  tr-scenario-panel .scenario-foot:not([hidden]) {
+    position: sticky;
+    bottom: 0;
+  }
+}

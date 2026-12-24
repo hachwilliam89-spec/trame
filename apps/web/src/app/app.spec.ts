@@ -2,7 +2,12 @@ import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { WebSession } from '@trame/web/auth/data-access';
 import { provideRouter, Router } from '@angular/router';
-import { ComparisonState, DiagnosticState, PlanningState } from '@trame/web/scheduling/data-access';
+import {
+  ComparisonState,
+  DiagnosticState,
+  PlanningState,
+  ScenarioState,
+} from '@trame/web/scheduling/data-access';
 import { App } from './app';
 import { appRoutes } from './app.routes';
 
@@ -41,7 +46,9 @@ describe('Premier parcours Guidé', () => {
     disconnect: ReturnType<typeof vi.fn>;
     open: ReturnType<typeof vi.fn>;
   };
+  let scenarioPhase: ReturnType<typeof signal<string>>;
   beforeEach(async () => {
+    scenarioPhase = signal('idle');
     listSites.mockReset().mockResolvedValue([demoSite]);
     openPlanning.mockReset();
     session = {
@@ -87,6 +94,18 @@ describe('Premier parcours Guidé', () => {
             latestAttempt: signal(null),
             latestSchedule: signal(null),
             request: signal('idle'),
+            isCalculating: signal(false),
+          },
+        },
+        {
+          provide: ScenarioState,
+          useValue: {
+            phase: scenarioPhase,
+            needs: signal(undefined),
+            rules: signal(undefined),
+            identify: vi.fn(async () => undefined),
+            disconnect: vi.fn(),
+            open: vi.fn(async () => undefined),
           },
         },
       ],
@@ -102,6 +121,15 @@ describe('Premier parcours Guidé', () => {
     expect(element.querySelector('input[type=password]')).toBeNull();
     (element.querySelector('button') as HTMLButtonElement).click();
     expect(session.login).toHaveBeenCalledOnce();
+  });
+  it('ferme la session quand elle expire pendant un enregistrement du scénario (US-094)', async () => {
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+
+    scenarioPhase.set('expired');
+    await fixture.whenStable();
+
+    expect(session.expire).toHaveBeenCalledOnce();
   });
   it('dit le but de Trame et mène vers l’aperçu du planning et la connexion', async () => {
     const fixture = TestBed.createComponent(App);

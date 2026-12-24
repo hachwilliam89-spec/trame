@@ -200,7 +200,8 @@ describe('envoi depuis GitHub (ci-ssh.sh)', () => {
       [
         '#!/usr/bin/env bash',
         `printf '%s\\n' "$@" >> '${record}'`,
-        `stat -c 'key-mode=%a' "$2" >> '${record}'`,
+        // `ls` plutôt que `stat`, dont les options diffèrent entre Linux et macOS.
+        `echo "key-mode=$(ls -l "$2" | cut -c1-10)" >> '${record}'`,
         'exit 3',
       ].join('\n'),
     );
@@ -226,7 +227,7 @@ describe('envoi depuis GitHub (ci-ssh.sh)', () => {
     expect(call).toContain('IdentitiesOnly=yes');
     expect(call).toContain('trame-deploy@staging.trame.wkhach.dev');
     expect(call).toContain(`deploy ${'b'.repeat(40)}`);
-    expect(call).toContain('key-mode=600');
+    expect(call).toContain('key-mode=-rw-------');
   });
 
   it.each([
