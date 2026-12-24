@@ -1,32 +1,86 @@
 # Trame
 
-Planification d'équipes sous contraintes pour les entrepôts logistiques : besoins de couverture, planning optimisé par OR-Tools CP-SAT, conforme au Code du travail, expliqué, et modifiable avec évaluation instantanée par la PE (Procédure d'Évaluation).
+[![CI](https://github.com/hachwilliam89-spec/trame/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/hachwilliam89-spec/trame/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/hachwilliam89-spec/trame/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/hachwilliam89-spec/trame/actions/workflows/codeql.yml)
+[![Licence MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
 
-> Projet en construction. En place : le socle technique (US-002), la CI et la sécurité de la chaîne de livraison (US-003), et côté API le module de référence `organization` : sites, créneaux types, compétences et postes (US-030, PR A et B ; la page Angular suit avec la PR C). Le README complet, la démo et la vidéo arrivent avec US-091.
+**Trame génère le planning hebdomadaire d'un entrepôt et montre où il manque du monde.** Le calcul respecte les habilitations, les contrats, les absences et les temps de repos.
+
+Le projet part d'un besoin vécu : pendant quatre ans et demi en logistique, j'ai construit ces plannings à la main.
+
+[Présentation en images](https://www.wkhach.dev/projets/trame) · [Environnement de démonstration](https://staging.trame.wkhach.dev) (sur compte, inscriptions fermées)
+
+![Planning d'une semaine généré par Trame : 12 salariés fictifs, leurs créneaux du lundi au samedi et leurs heures face au contrat](docs/images/planning-semaine.webp)
+
+_Semaine de démonstration, données fictives : 50 places pourvues sur 51. La place manquante est signalée, un cariste le samedi matin._
+
+## Où en est le projet
+
+Trame est en développement. La [v0.1](docs/backlog-v0.1.md) n'est pas terminée.
+
+**Disponible dans l'application**
+
+- Choisir un site et une semaine, lancer la génération et suivre sa progression.
+- Lire le planning par semaine, par jour ou par employé, avec la couverture de chaque créneau et les règles vérifiées.
+
+**Disponible dans l'API ; écrans à venir ou en cours**
+
+- Déclarer les absences et en tenir compte à la génération.
+- Définir les besoins d'une semaine, les horaires des créneaux et les paramètres des règles d'un site.
+- Relancer un calcul en restant au plus près d'un planning de référence.
+- Comparer deux générations ; l'écran est en cours de construction.
+
+**Prévu pour la v0.1**
+
+- Modifier un planning à la main, avec une évaluation immédiate de chaque changement.
+- Publier le planning.
+- Ouvrir la démonstration au public.
+
+## Les règles du calcul
+
+Le moteur cherche d'abord à pourvoir le plus de places possible. Il ne propose jamais un planning qui enfreint l'une de ces règles :
+
+- habilitation requise pour le poste ;
+- un seul créneau à la fois ;
+- repos quotidien minimal ;
+- durée maximale par jour et par semaine ;
+- volume prévu au contrat ;
+- indisponibilité pendant une absence.
+
+Chaque règle est écrite une seule fois. Elle sert à contraindre le calcul et à contrôler un planning, et un test vérifie que les deux usages donnent le même verdict. Les valeurs et leurs références sont dans le [cadrage](docs/cadrage.md#6-règles-métier).
 
 ## Architecture
 
-- `apps/web` : Angular 22, zoneless, Tailwind 4. Squelette pour l'instant ; les écrans arrivent après les maquettes (US-012).
-- `apps/api` : NestJS 12 en monolithe modulaire hexagonal, Prisma 7, PostgreSQL.
-- `apps/engine` : Python 3.14, FastAPI, OR-Tools CP-SAT. Sans état.
-- `apps/docs` : Astro Starlight.
-- `libs/api/<contexte>/{domain,application,infrastructure}` : un contexte métier en trois couches. `organization` est le module de référence, que les autres contextes reproduisent.
-- `libs/api/shared/database` : Prisma 7, un schéma PostgreSQL par contexte, migrations vérifiées en CI.
-- `libs/shared/contracts` : contrats zod 4, d'où sont générés les modèles Pydantic du moteur.
-- `libs/platform/*` : socle générique de l'API (horloge, identifiants, pagination, authentification, erreurs RFC 9457, validation, configuration, logs, santé, outbox/inbox et messagerie).
-- `apps/relay` : relais outbox et réception des résultats du diagnostic Python (US-009 A2), livré comme image `relay`.
-- `tools/dependency-graph` : soumission des dépendances au graphe de GitHub (ADR-0029).
+```mermaid
+flowchart LR
+  web["Web<br/>Angular"] -->|"HTTP · SSE"| api["API<br/>NestJS"]
+  web -->|"connexion OIDC"| keycloak["Keycloak"]
+  api --> postgres[("PostgreSQL")]
+  relay["Relais<br/>Node"] <-->|"demandes · résultats"| postgres
+  relay <--> rabbitmq[["RabbitMQ"]]
+  rabbitmq <--> engine["Moteur Python<br/>OR-Tools CP-SAT"]
+```
 
-Le cadrage est dans [`docs/cadrage.md`](docs/cadrage.md), les décisions dans [`docs/adr/`](docs/adr/README.md), les règles de contribution dans [`AGENTS.md`](AGENTS.md).
+L'API enregistre la demande et le message à envoyer dans la même transaction. Le relais transmet ce message au moteur, puis enregistre le résultat. Le moteur reçoit tout le problème dans le message et n'accède jamais à la base.
 
-Le diagnostic asynchrone du contexte `scheduling` est décrit dans
-[`libs/api/scheduling/README.md`](libs/api/scheduling/README.md). Il teste un calcul fictif,
-sans produire de planning ni annoncer une conformité légale.
+| Dossier                 | Rôle                                                                        |
+| ----------------------- | --------------------------------------------------------------------------- |
+| `apps/web`              | Interface Angular 22, sans zone.js, avec Tailwind 4                         |
+| `apps/api`              | API NestJS 12 : monolithe modulaire hexagonal, avec Prisma 7                |
+| `apps/relay`            | Relais entre PostgreSQL et RabbitMQ                                         |
+| `apps/engine`           | Moteur Python 3.14 et OR-Tools CP-SAT                                       |
+| `apps/docs`             | Site de documentation Astro Starlight                                       |
+| `libs/api/<contexte>`   | Contextes métier : `organization`, `staff`, `rules`, `demand`, `scheduling` |
+| `libs/shared/contracts` | Contrats zod, d'où sont générés les modèles Pydantic du moteur              |
+| `libs/platform`         | Socle technique de l'API, sans terme de planification                       |
 
-Le diagnostic dispose aussi d'un flux SSE authentifié, avec reprise par `Last-Event-ID`
-et fermeture à expiration du jeton. Son parcours local complet est testé avec Keycloak,
-RabbitMQ, PostgreSQL, l'API construite et le worker Python. Le front Guidé est livré ;
-la prochaine étape est le [staging de la chaîne complète](docs/deploiement.md).
+Pour aller plus loin : le [cadrage](docs/cadrage.md), les [décisions d'architecture](docs/adr/README.md), la [génération d'un planning](libs/api/scheduling/README.md), le [moteur](apps/engine/README.md) et le [déploiement](docs/deploiement.md).
+
+## Une construction avec des agents IA
+
+Je cadre le besoin, l'architecture et les scénarios. Claude et Codex produisent du code à partir de ces choix. Je relis les changements et les vérifie avant chaque fusion.
+
+Les règles communes sont versionnées dans [`AGENTS.md`](AGENTS.md) : frontières d'architecture, lisibilité, scénarios BDD et cycle TDD. L'IA ne produit jamais un planning : c'est le rôle du moteur d'optimisation.
 
 ## Qualité et sécurité
 
@@ -68,10 +122,7 @@ pnpm nx run-many -t lint typecheck test
 pnpm nx run-many -t integration   # PostgreSQL, RabbitMQ, Keycloak et Chromium ; Docker requis
 ```
 
-Le premier parcours Angular Guidé est disponible en local : connexion Keycloak, lancement
-et suivi du diagnostic Python, résultat et reprise. Voir [le démarrage du front](apps/web/README.md).
-La preuve déployée et Grafana restent à réaliser. Les règles de contribution précisent aussi
-l'usage de design patterns adaptés à un besoin concret, avec mesure des gains d'optimisation.
+Pour lancer l'interface, le relais et le moteur en local, suivre [le démarrage du front](apps/web/README.md).
 
 ## Licence
 
