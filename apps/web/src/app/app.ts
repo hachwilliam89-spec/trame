@@ -15,6 +15,7 @@ import {
   DiagnosticState,
   PlanningState,
   rememberPlanningReturn,
+  ScenarioState,
 } from '@trame/web/scheduling/data-access';
 import { browserStorage } from './browser-storage';
 import { LandingPage } from './landing/landing-page';
@@ -32,6 +33,7 @@ export class App {
   private readonly diagnostic = inject(DiagnosticState);
   private readonly planning = inject(PlanningState);
   private readonly comparison = inject(ComparisonState);
+  private readonly scenario = inject(ScenarioState);
   protected readonly actionError = signal('');
   protected readonly canOpenPlanning = computed(() => canManagePlanning(this.session.identity()));
   protected readonly roleLabel = computed(() => {
@@ -46,6 +48,7 @@ export class App {
       void this.diagnostic.identify(identity);
       void this.planning.identify(identity);
       void this.comparison.identify(identity);
+      void this.scenario.identify(identity);
     });
     effect(() => {
       if (this.planning.phase() === 'expired') this.session.expire();
@@ -54,12 +57,16 @@ export class App {
       if (this.comparison.phase() === 'expired') this.session.expire();
     });
     effect(() => {
+      if (this.scenario.phase() === 'expired') this.session.expire();
+    });
+    effect(() => {
       if (this.diagnostic.phase() === 'expired') this.session.expire();
     });
     inject(DestroyRef).onDestroy(() => {
       this.diagnostic.disconnect();
       this.planning.disconnect();
       this.comparison.disconnect();
+      this.scenario.disconnect();
     });
   }
   protected async login(): Promise<void> {
@@ -75,6 +82,7 @@ export class App {
     this.diagnostic.disconnect();
     this.planning.disconnect();
     this.comparison.disconnect();
+    this.scenario.disconnect();
     this.actionError.set('');
     try {
       await this.session.logout();

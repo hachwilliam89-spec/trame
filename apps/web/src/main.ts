@@ -6,6 +6,7 @@ import {
   DiagnosticState,
   PlanningApi,
   PlanningState,
+  ScenarioState,
   planningReturnAddress,
 } from '@trame/web/scheduling/data-access';
 import { appConfig } from './app/app.config';
@@ -33,6 +34,7 @@ async function startApplication(): Promise<void> {
   const planningApi = new PlanningApi(() => session.token(), configuration.apiBasePath);
   const planning = new PlanningState(planningApi, () => crypto.randomUUID());
   const comparison = new ComparisonState(planningApi);
+  const scenario = new ScenarioState(planningApi);
   await bootstrapApplication(App, {
     ...appConfig,
     providers: [
@@ -41,6 +43,7 @@ async function startApplication(): Promise<void> {
       { provide: DiagnosticState, useValue: diagnostic },
       { provide: PlanningState, useValue: planning },
       { provide: ComparisonState, useValue: comparison },
+      { provide: ScenarioState, useValue: scenario },
     ],
   });
 }

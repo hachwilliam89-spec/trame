@@ -1,4 +1,9 @@
 import {
+  weeklyCoverageV1,
+  type DefineWeeklyCoverageRequestV1,
+  type WeeklyCoverageV1,
+} from '@trame/shared/contracts/demand';
+import {
   positionPageV1,
   shiftTemplatePageV1,
   sitePageV1,
@@ -9,6 +14,11 @@ import {
   type SiteV1,
   type SkillV1,
 } from '@trame/shared/contracts/organization';
+import {
+  siteRuleParametersV1,
+  type DefineSiteRuleParametersRequestV1,
+  type SiteRuleParametersV1,
+} from '@trame/shared/contracts/rules';
 import {
   scheduleGenerationV1,
   weekScheduleGenerationsV1,
@@ -57,12 +67,29 @@ export interface PlanningGateway {
   ): Promise<void>;
 }
 
+/** Ce que le panneau « Modifier le scénario » lit et enregistre (US-094). */
+export interface ScenarioGateway {
+  coverage(siteId: string, weekStartsOn: string, signal: AbortSignal): Promise<WeeklyCoverageV1>;
+  defineCoverage(
+    siteId: string,
+    weekStartsOn: string,
+    request: DefineWeeklyCoverageRequestV1,
+    signal: AbortSignal,
+  ): Promise<WeeklyCoverageV1>;
+  ruleParameters(siteId: string, signal: AbortSignal): Promise<SiteRuleParametersV1>;
+  defineRuleParameters(
+    siteId: string,
+    request: DefineSiteRuleParametersRequestV1,
+    signal: AbortSignal,
+  ): Promise<SiteRuleParametersV1>;
+}
+
 interface PageOf<Item> {
   items: Item[];
   nextCursor: string | null;
 }
 
-export class PlanningApi implements PlanningGateway {
+export class PlanningApi implements PlanningGateway, ScenarioGateway {
   constructor(
     private readonly token: () => Promise<string>,
     private readonly basePath = '/api/v1',
@@ -141,6 +168,47 @@ export class PlanningApi implements PlanningGateway {
     await readScheduleGenerationProgress(response, generationId, receive);
   }
 
+  async coverage(
+    siteId: string,
+    weekStartsOn: string,
+    signal: AbortSignal,
+  ): Promise<WeeklyCoverageV1> {
+    const response = await this.call(this.coveragePath(siteId, weekStartsOn), { signal });
+    return weeklyCoverageV1.parse(await response.json());
+  }
+
+  async defineCoverage(
+    siteId: string,
+    weekStartsOn: string,
+    request: DefineWeeklyCoverageRequestV1,
+    signal: AbortSignal,
+  ): Promise<WeeklyCoverageV1> {
+    const path = this.coveragePath(siteId, weekStartsOn);
+    return weeklyCoverageV1.parse(await this.put(path, request, signal));
+  }
+
+  async ruleParameters(siteId: string, signal: AbortSignal): Promise<SiteRuleParametersV1> {
+    const response = await this.call(this.ruleParametersPath(siteId), { signal });
+    return siteRuleParametersV1.parse(await response.json());
+  }
+
+  async defineRuleParameters(
+    siteId: string,
+    request: DefineSiteRuleParametersRequestV1,
+    signal: AbortSignal,
+  ): Promise<SiteRuleParametersV1> {
+    const path = this.ruleParametersPath(siteId);
+    return siteRuleParametersV1.parse(await this.put(path, request, signal));
+  }
+
+  private coveragePath(siteId: string, weekStartsOn: string): string {
+    return `/coverage-needs?${new URLSearchParams({ siteId, weekStartsOn }).toString()}`;
+  }
+
+  private ruleParametersPath(siteId: string): string {
+    return `/sites/${encodeURIComponent(siteId)}/rule-parameters`;
+  }
+
   private generationPath(generationId: string): string {
     return `/schedule-generations/${encodeURIComponent(generationId)}`;
   }
@@ -164,6 +232,16 @@ export class PlanningApi implements PlanningGateway {
       cursor = current.nextCursor;
     } while (cursor !== null);
     return items;
+  }
+
+  private async put(path: string, body: unknown, signal: AbortSignal): Promise<unknown> {
+    const response = await this.call(path, {
+      method: 'PUT',
+      body: JSON.stringify(body),
+      headers: { 'content-type': 'application/json' },
+      signal,
+    });
+    return response.json();
   }
 
   private async call(path: string, options: RequestInit): Promise<Response> {

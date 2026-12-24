@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { computed, signal } from '@angular/core';
 import type {
   PositionV1,
   ShiftTemplateV1,
@@ -8,9 +8,11 @@ import type {
 import type {
   ScheduleGenerationProgressV1,
   ScheduleGenerationV1,
+  StartScheduleGenerationRequestV1,
 } from '@trame/shared/contracts/scheduling';
 import type { EmployeeV1 } from '@trame/shared/contracts/staff';
 import { AuthenticationRequired, type WebIdentity } from '@trame/web/auth/data-access';
+import type { PlanningAddress } from './planning-address';
 import { PlanningHttpError, type PlanningGateway } from './planning-api';
 
 /** Chargement de la semaine demandée. */
@@ -36,8 +38,7 @@ export interface PlanningCatalog {
 
 /** Clé d'idempotence d'un lancement dont la réponse n'est pas encore arrivée. */
 interface PendingStart {
-  siteId: string;
-  weekStartsOn: string;
+  request: StartScheduleGenerationRequestV1;
   key: string;
 }
 
@@ -57,10 +58,16 @@ export class PlanningState {
   readonly latestAttempt = this.attemptState.asReadonly();
   readonly latestSchedule = this.scheduleState.asReadonly();
   readonly request = this.requestState.asReadonly();
+  /** Du lancement à l'issue connue : le scénario ne change pas pendant ce temps (US-094). */
+  readonly isCalculating = computed(() => {
+    const attempt = this.latestAttempt();
+    if (attempt !== null && !isFinished(attempt)) return true;
+    return this.request() !== 'idle' && this.request() !== 'rejected';
+  });
 
   private scope?: string;
   private canManage = false;
-  private week?: { siteId: string; weekStartsOn: string };
+  private week?: PlanningAddress;
   private pending?: PendingStart;
   private abort?: AbortController;
 
@@ -117,18 +124,21 @@ export class PlanningState {
     }
   }
 
-  /** Lance un calcul ; sans effet tant que le calcul précédent n'a pas d'issue. */
+  /**
+   * Lance un calcul, au plus près du planning affiché s'il y en a un (US-065) ; sans effet tant que
+   * le calcul précédent n'a pas d'issue.
+   */
   async generate(): Promise<void> {
     const week = this.week;
     if (week === undefined || this.phase() !== 'ready' || this.isBusy()) return;
     const attempt = this.latestAttempt();
     if (attempt !== null && !isFinished(attempt)) return;
-    const pending = this.pendingFor(week.siteId, week.weekStartsOn);
+    const pending = this.pendingFor(week);
     const operation = this.begin();
     this.requestState.set('sending');
     let generation: ScheduleGenerationV1;
     try {
-      generation = await this.api.start(week, pending.key, operation.signal);
+      generation = await this.api.start(pending.request, pending.key, operation.signal);
     } catch (error) {
       if (this.current(operation)) this.failStarting(error);
       return;
@@ -195,11 +205,18 @@ export class PlanningState {
     if (hasSchedule(generation)) this.scheduleState.set(generation);
   }
 
-  /** La même clé tant que la réponse au lancement de cette semaine n'est pas arrivée. */
-  private pendingFor(siteId: string, weekStartsOn: string): PendingStart {
+  /** La même demande et la même clé tant que la réponse au lancement n'est pas arrivée. */
+  private pendingFor(week: PlanningAddress): PendingStart {
     const pending = this.pending;
-    if (pending?.siteId === siteId && pending.weekStartsOn === weekStartsOn) return pending;
-    this.pending = { siteId, weekStartsOn, key: this.keys() };
+    if (
+      pending?.request.siteId === week.siteId &&
+      pending.request.weekStartsOn === week.weekStartsOn
+    )
+      return pending;
+    const reference = this.latestSchedule()?.id;
+    const request =
+      reference === undefined ? { ...week } : { ...week, referenceGenerationId: reference };
+    this.pending = { request, key: this.keys() };
     return this.pending;
   }
 

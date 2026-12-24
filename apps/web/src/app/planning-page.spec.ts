@@ -3,7 +3,11 @@ import { ApplicationRef, signal } from '@angular/core';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
 import type { ScheduleGenerationV1 } from '@trame/shared/contracts/scheduling';
-import { PlanningState, type PlanningCatalog } from '@trame/web/scheduling/data-access';
+import {
+  PlanningState,
+  ScenarioState,
+  type PlanningCatalog,
+} from '@trame/web/scheduling/data-access';
 import type { Type } from '@angular/core';
 
 const SITE = '0190f0a0-0000-7000-8000-0000000000d1';
@@ -147,6 +151,7 @@ describe('Page Planning', () => {
     readGeneration: ReturnType<typeof vi.fn>;
     latestSchedule: ReturnType<typeof signal<ScheduleGenerationV1 | null>>;
     request: ReturnType<typeof signal<string>>;
+    isCalculating: ReturnType<typeof signal<boolean>>;
     open: ReturnType<typeof vi.fn>;
     generate: ReturnType<typeof vi.fn>;
     resume: ReturnType<typeof vi.fn>;
@@ -165,6 +170,7 @@ describe('Page Planning', () => {
       readGeneration: vi.fn(async () => shown),
       latestSchedule: signal<ScheduleGenerationV1 | null>(shown),
       request: signal('idle'),
+      isCalculating: signal(false),
       open: vi.fn(async () => undefined),
       generate: vi.fn(async () => undefined),
       resume: vi.fn(async () => undefined),
@@ -175,6 +181,16 @@ describe('Page Planning', () => {
       providers: [
         provideRouter([]),
         { provide: PlanningState, useValue: planning },
+        {
+          // Les données modifiables ont leurs propres tests (`scenario-panel.spec.ts`).
+          provide: ScenarioState,
+          useValue: {
+            phase: signal('loading'),
+            needs: signal(undefined),
+            rules: signal(undefined),
+            open: vi.fn(async () => undefined),
+          },
+        },
         { provide: ActivatedRoute, useValue: { queryParamMap: query } },
       ],
     }).compileComponents();

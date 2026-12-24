@@ -1,0 +1,27 @@
+<div class="stepper-text">
+  <span class="stepper-label">{{ row().label }}</span>
+  @if (row().detail) {
+  <span class="meta">{{ row().detail }}</span>
+  } @if (row().previousLabel) {
+  <span class="stepper-previous">{{ row().previousLabel }}</span>
+  }
+</div>
+<div class="stepper" role="group" [attr.aria-label]="row().groupLabel">
+  <button
+    type="button"
+    [attr.aria-label]="decreaseLabel()"
+    [attr.aria-disabled]="!canMove(-1)"
+    (click)="move(-1)"
+  >
+    <span aria-hidden="true">−</span>
+  </button>
+  <output>{{ row().valueLabel }}</output>
+  <button
+    type="button"
+    [attr.aria-label]="increaseLabel()"
+    [attr.aria-disabled]="!canMove(1)"
+    (click)="move(1)"
+  >
+    <span aria-hidden="true">+</span>
+  </button>
+</div>

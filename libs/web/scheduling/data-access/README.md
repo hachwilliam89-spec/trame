@@ -10,3 +10,12 @@
 - Un historique 410 se rabat sur le résultat enregistré. OPTIMAL/FEASIBLE/INFEASIBLE/UNKNOWN/CANCELLED restent distincts des statuts techniques.
 
 Les données métier sont conservées par l'API ; les signaux et le marque-page du navigateur ne font pas autorité.
+
+# Scénario — besoins et règles modifiables (US-094)
+
+`ScenarioState` lit les besoins de la semaine et les règles du site, puis expose une table `SavedValues` pour chacun.
+
+- `values` est ce que l'écran affiche tout de suite, `saved` ce que l'API a confirmé. Seul `saved` compte dans les modifications.
+- Une seule écriture à la fois par table : les clics faits pendant un enregistrement partent ensemble dans la suivante.
+- Un conflit (409) relit les valeurs enregistrées et n'écrase rien ; `retry()` renvoie la valeur refusée si l'utilisateur le demande.
+- `scenarioModifications` compare les valeurs enregistrées à l'instantané du planning affiché, sans endpoint dédié.

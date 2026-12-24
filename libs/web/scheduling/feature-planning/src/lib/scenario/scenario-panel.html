@@ -1,0 +1,137 @@
+<div class="scenario-head">
+  <h2 #title id="scenario-title" tabindex="-1">Modifier le scénario</h2>
+  <button type="button" class="scenario-secondary" (click)="closed.emit()">Fermer</button>
+</div>
+@if (scenario.phase() === 'ready') {
+<div class="scenario-tabs view-switch" role="group" aria-label="Données à modifier">
+  <button type="button" [attr.aria-pressed]="tab() === 'needs'" (click)="tab.set('needs')">
+    Besoins
+  </button>
+  <button type="button" [attr.aria-pressed]="tab() === 'rules'" (click)="tab.set('rules')">
+    Règles
+  </button>
+</div>
+<div class="scenario-body">
+  @if (needsRefusal(); as notice) {
+  <div class="scenario-refusal" role="alert">
+    <strong>{{ notice.title }}</strong>
+    <p>{{ notice.text }}</p>
+    @if (notice.actionLabel) {
+    <button type="button" class="scenario-secondary" [disabled]="locked()" (click)="retry('need')">
+      {{ notice.actionLabel }}
+    </button>
+    }
+  </div>
+  } @if (rulesRefusal(); as notice) {
+  <div class="scenario-refusal" role="alert">
+    <strong>{{ notice.title }}</strong>
+    <p>{{ notice.text }}</p>
+    @if (notice.actionLabel) {
+    <button type="button" class="scenario-secondary" [disabled]="locked()" (click)="retry('rule')">
+      {{ notice.actionLabel }}
+    </button>
+    }
+  </div>
+  } @if (tab() === 'needs') {
+  <p class="meta">Nombre de personnes à prévoir par jour, créneau et poste. À 0, aucun besoin.</p>
+  <div class="scenario-days" role="group" aria-label="Jour">
+    @for (day of days(); track day.date) {
+    <button
+      type="button"
+      [attr.aria-label]="day.name"
+      [attr.aria-pressed]="day.date === chosenDay()"
+      (click)="chosenDay.set(day.date)"
+    >
+      {{ day.shortName }}<b>{{ day.dayOfMonth }}</b>
+      <span class="scenario-day-mark">{{ day.isModified ? 'modifié' : '' }}</span>
+    </button>
+    }
+  </div>
+  @for (group of needGroups(); track group.shiftTemplateId) {
+  <section>
+    <h3>{{ group.label }}</h3>
+    @for (row of group.rows; track row.key) {
+    <tr-value-stepper
+      [row]="row"
+      [locked]="locked()"
+      decreaseLabel="Retirer une personne"
+      increaseLabel="Ajouter une personne"
+      (changed)="save('need', $event)"
+    />
+    }
+  </section>
+  } } @else {
+  <p class="meta">Une règle peut devenir plus stricte que la loi, jamais plus souple.</p>
+  <div>
+    @for (row of ruleRows(); track row.key) {
+    <tr-value-stepper
+      [row]="row"
+      [locked]="locked()"
+      decreaseLabel="Diminuer"
+      increaseLabel="Augmenter"
+      (changed)="save('rule', $event)"
+    />
+    }
+  </div>
+  <section>
+    <h3>Toujours appliquées, sans réglage</h3>
+    <ul class="scenario-locked-rules">
+      @for (label of lockedRules(); track label) {
+      <li>{{ label }}</li>
+      }
+    </ul>
+  </section>
+  }
+</div>
+} @else if (scenario.phase() === 'loading') {
+<p class="scenario-body" role="status">Lecture des données du scénario…</p>
+} @else {
+<div class="scenario-body" role="alert">
+  <p>Les données du scénario n’ont pas pu être chargées. Le planning affiché ne change pas.</p>
+  <button type="button" class="scenario-secondary" (click)="reloadRequested.emit()">
+    Réessayer
+  </button>
+</div>
+}
+<div class="scenario-foot" [hidden]="scenario.phase() !== 'ready'">
+  <p #count class="scenario-count" tabindex="-1" role="status">{{ countLabel() }}</p>
+  @if (lines().length > 0) {
+  <button
+    type="button"
+    class="quiet-button"
+    aria-controls="scenario-modifications"
+    [attr.aria-expanded]="listOpen()"
+    (click)="listOpen.set(!listOpen())"
+  >
+    {{ listOpen() ? 'Masquer la liste' : 'Voir la liste' }}
+  </button>
+  <ul id="scenario-modifications" class="scenario-modifications" [hidden]="!listOpen()">
+    @for (line of lines(); track line.key) {
+    <li>
+      <span>{{ line.text }}</span>
+      <button
+        type="button"
+        class="quiet-button"
+        [attr.aria-label]="'Rétablir : ' + line.text"
+        [disabled]="locked()"
+        (click)="restore(line)"
+      >
+        Rétablir
+      </button>
+    </li>
+    }
+  </ul>
+  } @if (run().outcome) {
+  <p class="scenario-outcome" role="status">{{ run().outcome }}</p>
+  }
+  <button
+    type="button"
+    class="action"
+    aria-describedby="scenario-run-note"
+    [disabled]="!run().canRun"
+    (click)="runRequested.emit()"
+  >
+    {{ run().label }}
+  </button>
+  <p id="scenario-run-note" class="meta">{{ run().note }}</p>
+</div>

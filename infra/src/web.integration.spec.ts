@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { chromium, firefox, webkit, type Browser, type Page } from 'playwright';
+import { chromium, firefox, webkit, type Browser, type Locator, type Page } from 'playwright';
 import AxeBuilder from '@axe-core/playwright';
 import { compose, type ComposeOptions } from './lib/compose';
 import {
@@ -229,17 +229,14 @@ describe('Front Guidé construit et chaîne réelle', () => {
     await page.waitForURL((url) => url.origin === web.origin && url.pathname + url.search === path);
   }
 
-  /**
-   * Lance ou relance le calcul de la semaine, puis attend la relecture de cette génération : le
-   * planning d'un navigateur précédent est déjà affiché, il ne prouve rien. Rend son identifiant.
-   */
-  async function generateWeek(page: Page): Promise<string> {
+  /** Lance le premier calcul de la semaine, puis attend la relecture de cette génération. */
+  async function generateWeek(page: Page): Promise<void> {
     const started = page.waitForResponse(
       (response) =>
         response.request().method() === 'POST' &&
         new URL(response.url()).pathname === '/api/v1/schedule-generations',
     );
-    await page.locator('.attempt button').click();
+    await page.getByRole('button', { name: 'Générer le planning', exact: true }).click();
     const response = await started;
     expect(response.status()).toBe(202);
     const { id } = (await response.json()) as { id: string };
@@ -259,7 +256,36 @@ describe('Front Guidé construit et chaîne réelle', () => {
         );
       });
     await page.getByText('Planning proposé.', { exact: true }).waitFor();
-    return id;
+  }
+
+  /**
+   * Affiche un planning de la semaine. Un planning sans modification ne se recalcule pas (US-094) :
+   * seul le premier navigateur le génère, les suivants le relisent.
+   */
+  async function showGeneratedWeek(page: Page): Promise<void> {
+    const start = page.getByRole('button', { name: 'Générer le planning', exact: true });
+    await page.locator('.week-grid').or(start).waitFor();
+    if (await start.isVisible()) await generateWeek(page);
+    await page.locator('.week-grid').waitFor();
+  }
+
+  /** Le besoin de caristes du samedi matin, dans le panneau ouvert. */
+  async function saturdayForkliftStepper(page: Page): Promise<Locator> {
+    await page.getByRole('button', { name: /^Samedi \d+/ }).click();
+    return page.getByRole('group', { name: /^Cariste, Matin, sam\. \d+$/ });
+  }
+
+  /** Lance « Optimiser » depuis le panneau et attend la comparaison, qui s'ouvre d'elle-même. */
+  async function optimise(page: Page): Promise<{ beforeId: string; afterId: string }> {
+    await page.getByRole('button', { name: 'Optimiser', exact: true }).click();
+    await page.waitForURL((url) => url.pathname === '/planning/comparaison', { timeout: 40_000 });
+    await page.getByRole('heading', { name: 'Ce qui a changé', exact: true }).waitFor();
+    const query = new URL(page.url()).searchParams;
+    return { beforeId: query.get('avant') ?? '', afterId: query.get('apres') ?? '' };
+  }
+
+  async function overflowsHorizontally(page: Page): Promise<boolean> {
+    return page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
   }
 
   for (const [name, browserType] of [
@@ -274,7 +300,7 @@ describe('Front Guidé construit et chaîne réelle', () => {
       page.on('pageerror', (error) => errors.push(error.message));
       try {
         await openPlanningAsManager(page);
-        await generateWeek(page);
+        await showGeneratedWeek(page);
 
         expect(await page.locator('.week-grid tr.employee-row').count()).toBe(12);
         const facts = page.locator('.week-facts dd');
@@ -323,30 +349,53 @@ describe('Front Guidé construit et chaîne réelle', () => {
     ['Firefox', firefox],
     ['WebKit', webkit],
   ] as const) {
-    it(`${name} : comparaison ouverte depuis le planning, puis introuvable, accessibilité (US-095)`, async () => {
+    it(`${name} : modifier un besoin, optimiser, puis comparer, accessibilité (US-094, US-095)`, async () => {
       const browser: Browser = await launchTestBrowser(browserType);
       const page = await (await browser.newContext()).newPage();
       const errors: string[] = [];
       page.on('pageerror', (error) => errors.push(error.message));
       try {
         await openPlanningAsManager(page);
-        const beforeId = await generateWeek(page);
-        // Le bouton « Relancer » de US-094 n'existe pas encore : le lancement de l'écran Planning
-        // reçoit la référence que ce bouton enverra, et l'API calcule au plus près (US-065).
-        const startAddress = '**/api/v1/schedule-generations';
-        await page.route(startAddress, async (route) => {
-          const request = route.request();
-          if (request.method() === 'POST') {
-            const body = request.postDataJSON() as Record<string, unknown>;
-            await route.continue({
-              postData: JSON.stringify({ ...body, referenceGenerationId: beforeId }),
-            });
-            return;
-          }
-          await route.continue();
-        });
-        const afterId = await generateWeek(page);
-        await page.unroute(startAddress);
+        await showGeneratedWeek(page);
+        const opener = page.getByRole('button', { name: 'Modifier le scénario', exact: true });
+        const run = page.getByRole('button', { name: 'Optimiser', exact: true });
+        await opener.press('Enter');
+        await page.getByText('Aucune modification depuis le calcul de', { exact: false }).waitFor();
+        expect(await run.isDisabled()).toBe(true);
+        await page.keyboard.press('Escape');
+        expect(await opener.evaluate((button) => button === document.activeElement)).toBe(true);
+
+        await opener.press('Enter');
+        const forklift = await saturdayForkliftStepper(page);
+        await forklift.getByRole('button', { name: 'Retirer une personne', exact: true }).click();
+        const modification = page.getByText(/^Cariste, sam\. \d+ matin : 3 → 2$/);
+        await modification.waitFor();
+        await noViolations(page);
+        await page.emulateMedia({ colorScheme: 'dark' });
+        await noViolations(page);
+        await page.emulateMedia({ colorScheme: 'light' });
+
+        // La modification est enregistrée côté API : un rechargement la retrouve.
+        await openAsManager(page, new URL(page.url()).pathname + new URL(page.url()).search);
+        await page.getByText('À recalculer.', { exact: false }).waitFor();
+
+        await page.setViewportSize({ width: 320, height: 900 });
+        await opener.click();
+        await page.getByRole('button', { name: 'Règles', exact: true }).click();
+        await page.getByRole('group', { name: 'Repos entre deux journées', exact: true }).waitFor();
+        expect(await overflowsHorizontally(page)).toBe(false);
+        await noViolations(page);
+        expect(await run.isEnabled()).toBe(true);
+        await page.setViewportSize({ width: 1280, height: 900 });
+
+        const { beforeId, afterId } = await optimise(page);
+        expect(await page.locator('.comparison-headline').innerText()).toContain(
+          'Aucune affectation ne change.',
+        );
+        expect(await page.locator('.comparison-summary').innerText()).toBe('1 donnée diffère');
+        const query = new URLSearchParams({ site: demo.siteId, semaine: demo.weekStartsOn });
+        await openAsManager(page, `/planning?${query.toString()}`);
+        await page.locator('.week-grid').waitFor();
 
         const before = page.getByRole('button', { name: 'Avant', exact: true });
         const after = page.getByRole('button', { name: 'Après', exact: true });
@@ -359,9 +408,7 @@ describe('Front Guidé construit et chaîne réelle', () => {
         await page.locator('.day-switch').waitFor();
         await after.click();
         await page.getByRole('button', { name: 'Après', exact: true, pressed: true }).waitFor();
-        expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(
-          false,
-        );
+        expect(await overflowsHorizontally(page)).toBe(false);
         await page.setViewportSize({ width: 1280, height: 900 });
 
         const compared = new URLSearchParams({ avant: beforeId, apres: afterId });
@@ -377,34 +424,35 @@ describe('Front Guidé construit et chaîne réelle', () => {
         expect(await page.locator('.comparison-versions').innerText()).toMatch(
           /lancé au plus près du planning d’avant$/,
         );
-        expect(await page.locator('.comparison-summary').innerText()).toBe(
-          'Mêmes données pour les deux calculs',
-        );
         await page.getByRole('heading', { name: 'Preuve du calcul', exact: true }).waitFor();
         await page
           .getByRole('heading', { name: 'Couverture de la semaine', exact: true })
           .waitFor();
-        expect(await page.locator('.comparison-headline').innerText()).toContain(
-          'Aucune affectation ne change.',
-        );
         await noViolations(page);
         await page.emulateMedia({ colorScheme: 'dark' });
         await noViolations(page);
         await page.setViewportSize({ width: 320, height: 900 });
-        expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(
-          false,
-        );
+        expect(await overflowsHorizontally(page)).toBe(false);
 
         // Une génération inconnue : le même message qu'une génération d'un autre espace.
         const unknown = new URLSearchParams({ avant: beforeId, apres: randomUUID() });
         await openAsManager(page, `/planning/comparaison?${unknown.toString()}`);
         await page.getByRole('heading', { name: 'Comparaison introuvable', exact: true }).waitFor();
         await noViolations(page);
+
+        // Le navigateur suivant retrouve le besoin de départ.
+        await page.setViewportSize({ width: 1280, height: 900 });
+        await openAsManager(page, `/planning?${query.toString()}`);
+        await opener.click();
+        const restored = await saturdayForkliftStepper(page);
+        await restored.getByRole('button', { name: 'Ajouter une personne', exact: true }).click();
+        await page.getByText(/^Cariste, sam\. \d+ matin : 2 → 3$/).waitFor();
+        await optimise(page);
         expect(errors).toEqual([]);
       } finally {
         await browser.close();
       }
-    }, 120_000);
+    }, 180_000);
   }
 
   it('ouvre le planning depuis la navigation mobile et montre la vue Jour par défaut', async () => {
@@ -434,11 +482,7 @@ describe('Front Guidé construit et chaîne réelle', () => {
           url.searchParams.get('site') === demo.siteId &&
           url.searchParams.get('semaine') === demo.weekStartsOn,
       );
-      const grid = page.locator('.week-grid');
-      const start = page.getByRole('button', { name: 'Générer le planning', exact: true });
-      await grid.or(start).waitFor();
-      if (await start.isVisible()) await generateWeek(page);
-      await grid.waitFor();
+      await showGeneratedWeek(page);
 
       // Écran étroit : la vue Jour est imposée, le choix Semaine n'est pas proposé.
       expect(await page.getByRole('button', { name: 'Semaine', exact: true }).count()).toBe(0);
