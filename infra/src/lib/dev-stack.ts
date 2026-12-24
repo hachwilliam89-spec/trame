@@ -197,12 +197,26 @@ export interface LoadedDemo {
   weekStartsOn: string;
 }
 
+/** Avec le planning initial demandé au moteur (US-021). */
+export interface PreparedDemo extends LoadedDemo {
+  generationId: string;
+}
+
 /** Charge le jeu de démonstration avec la commande construite, comme au staging. */
-export async function loadDemo(databaseUrl: string, organizationId: string): Promise<LoadedDemo> {
-  const { stdout } = await execFileAsync(
-    process.execPath,
-    [BUILT_LOAD_DEMO_ENTRY, '--organization', organizationId],
-    { env: { ...process.env, DATABASE_URL: databaseUrl }, timeout: 60_000 },
-  );
-  return JSON.parse(stdout) as LoadedDemo;
+export function loadDemo(databaseUrl: string, organizationId: string): Promise<LoadedDemo> {
+  return runLoadDemo<LoadedDemo>(databaseUrl, ['--organization', organizationId]);
+}
+
+/** Charge le jeu et demande son planning initial. */
+export function prepareDemo(databaseUrl: string, organizationId: string): Promise<PreparedDemo> {
+  const args = ['--organization', organizationId, '--with-planning'];
+  return runLoadDemo<PreparedDemo>(databaseUrl, args);
+}
+
+async function runLoadDemo<Output>(databaseUrl: string, args: string[]): Promise<Output> {
+  const { stdout } = await execFileAsync(process.execPath, [BUILT_LOAD_DEMO_ENTRY, ...args], {
+    env: { ...process.env, DATABASE_URL: databaseUrl },
+    timeout: 60_000,
+  });
+  return JSON.parse(stdout) as Output;
 }

@@ -189,7 +189,7 @@ describe('références de valorisation des absences sur PostgreSQL (US-033)', ()
     await absences.add(tuesday, [equalShareOf(camille)]);
     await absences.add(nextMondayMorning, []);
     await absences.add(tuesdayOf(employeeAtOtherSite), [equalShareOf(employeeAtOtherSite)]);
-    const reader = new PrismaWeekAbsencesSnapshotReader(prisma);
+    const reader = new PrismaWeekAbsencesSnapshotReader(new PrismaDatabase(prisma));
 
     const snapshot = await reader.read(
       ORGANIZATION_A,

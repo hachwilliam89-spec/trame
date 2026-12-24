@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { type Prisma, PrismaService, instantToDate, plainDateToDate } from '@trame/api/database';
+import { Database, type Prisma, instantToDate, plainDateToDate } from '@trame/api/database';
 import type {
   ScheduleGenerationRequest,
   ScheduleGenerations,
@@ -12,11 +12,11 @@ import { toScheduleGeneration } from './generation-record';
 
 @Injectable()
 export class PrismaScheduleGenerations implements ScheduleGenerations {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly database: Database) {}
 
   async register(request: ScheduleGenerationRequest): Promise<ScheduleGeneration> {
     const message = scheduleRequestedV1.parse(request.message);
-    return this.prisma.$transaction(
+    return this.database.transaction(
       async (transaction) => {
         const inserted = await insertGeneration(transaction, request);
         if (inserted) {
@@ -49,7 +49,7 @@ export class PrismaScheduleGenerations implements ScheduleGenerations {
     organizationId: string,
     key: IdempotencyKey,
   ): Promise<ScheduleGeneration | undefined> {
-    const record = await this.prisma.scheduleGeneration.findUnique({
+    const record = await this.database.client.scheduleGeneration.findUnique({
       where: { organizationId_idempotencyKey: { organizationId, idempotencyKey: key.value } },
     });
     return record === null ? undefined : toScheduleGeneration(record);
@@ -59,7 +59,7 @@ export class PrismaScheduleGenerations implements ScheduleGenerations {
     organizationId: string,
     generationId: string,
   ): Promise<ScheduleGeneration | undefined> {
-    const record = await this.prisma.scheduleGeneration.findFirst({
+    const record = await this.database.client.scheduleGeneration.findFirst({
       where: { id: generationId, organizationId },
     });
     return record === null ? undefined : toScheduleGeneration(record);
@@ -79,7 +79,7 @@ export class PrismaScheduleGenerations implements ScheduleGenerations {
       { id: 'desc' },
     ];
     // Un seul instantané : une fin de calcul entre les deux lectures ne les rend pas incohérentes.
-    return this.prisma.$transaction(
+    return this.database.transaction(
       async (transaction) => {
         const attempt = await transaction.scheduleGeneration.findFirst({
           where: week,

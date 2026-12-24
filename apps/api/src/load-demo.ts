@@ -3,12 +3,14 @@ import { SystemClock } from '@trame/platform/clock';
 import { UuidV7Generator } from '@trame/platform/ids';
 import { readLoadDemoCommand } from './app/demo/load-demo-command';
 import { LoadDemoWarehouse } from './app/demo/load-demo-warehouse';
+import { PrepareDemo } from './app/demo/prepare-demo';
 import { PrismaDemoUnitOfWork } from './app/demo/prisma-demo-unit-of-work';
 
 /**
  * Commande opérateur, construite avec l'API et lancée dans son conteneur :
  * `node load-demo.js --organization <UUID>`. Elle écrit sur une ligne JSON le site chargé et le
- * lundi de la semaine à calculer, que l'écran Planning ouvre directement.
+ * lundi de la semaine à calculer, que l'écran Planning ouvre directement. Avec `--with-planning`,
+ * elle demande aussi le planning initial au moteur et ajoute l'identifiant de sa génération.
  */
 async function loadDemo(): Promise<void> {
   const command = readLoadDemoCommand(process.argv.slice(2), process.env);
@@ -16,9 +18,11 @@ async function loadDemo(): Promise<void> {
   try {
     const clock = new SystemClock();
     const unitOfWork = new PrismaDemoUnitOfWork(prisma, clock, new UuidV7Generator(clock));
-    const loaded = await new LoadDemoWarehouse(unitOfWork, clock).execute(command.organizationId);
-    const output = { siteId: loaded.siteId, weekStartsOn: loaded.weekStartsOn.toString() };
-    process.stdout.write(JSON.stringify(output) + '\n');
+    const useCase = command.withPlanning
+      ? new PrepareDemo(unitOfWork, clock)
+      : new LoadDemoWarehouse(unitOfWork, clock);
+    // `Temporal.PlainDate` s'écrit en AAAA-MM-JJ.
+    process.stdout.write(JSON.stringify(await useCase.execute(command.organizationId)) + '\n');
   } finally {
     await prisma.$disconnect();
   }

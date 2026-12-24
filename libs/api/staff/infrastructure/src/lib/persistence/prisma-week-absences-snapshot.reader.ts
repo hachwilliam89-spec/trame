@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PrismaService, instantToDate, plainDateToDate } from '@trame/api/database';
+import { Database, instantToDate, plainDateToDate } from '@trame/api/database';
 import type {
   WeekAbsencesSnapshot,
   WeekAbsencesSnapshotReader,
@@ -9,11 +9,12 @@ import { toAbsenceWeekReference } from './absence-week-reference-record';
 
 /**
  * Lit absences et références dans une seule transaction en lecture répétable : les deux lectures
- * voient le même état de la base, même si une absence change entre elles.
+ * voient le même état de la base, même si une absence change entre elles. Dans une unité de travail,
+ * elles gardent l'isolation de celle-ci (ADR-0038).
  */
 @Injectable()
 export class PrismaWeekAbsencesSnapshotReader implements WeekAbsencesSnapshotReader {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly database: Database) {}
 
   read(
     organizationId: string,
@@ -22,7 +23,7 @@ export class PrismaWeekAbsencesSnapshotReader implements WeekAbsencesSnapshotRea
     from: Temporal.Instant,
     to: Temporal.Instant,
   ): Promise<WeekAbsencesSnapshot> {
-    return this.prisma.$transaction(
+    return this.database.transaction(
       async (transaction) => {
         const absences = await transaction.absence.findMany({
           where: {

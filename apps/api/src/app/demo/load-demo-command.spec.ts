@@ -9,7 +9,14 @@ describe('commande de chargement du jeu de démonstration', () => {
     expect(readLoadDemoCommand(['--organization', ORGANIZATION], ENV)).toEqual({
       organizationId: ORGANIZATION,
       databaseUrl: ENV.DATABASE_URL,
+      withPlanning: false,
     });
+  });
+
+  it('demande aussi le planning initial avec --with-planning', () => {
+    const command = readLoadDemoCommand(['--organization', ORGANIZATION, '--with-planning'], ENV);
+
+    expect(command.withPlanning).toBe(true);
   });
 
   it.each([
@@ -17,6 +24,10 @@ describe('commande de chargement du jeu de démonstration', () => {
     ['avec un identifiant qui n’est pas un UUID', ['--organization', 'acme']],
     ['avec une option inconnue', ['--organization', ORGANIZATION, '--force']],
     ['avec un argument en trop', ['--organization', ORGANIZATION, 'encore']],
+    [
+      'avec une valeur donnée à --with-planning',
+      ['--organization', ORGANIZATION, '--with-planning=non'],
+    ],
   ])('refuse un appel %s, en rappelant l’usage', (_case, args) => {
     expect(() => readLoadDemoCommand(args, ENV)).toThrow(LoadDemoUsageError);
     expect(() => readLoadDemoCommand(args, ENV)).toThrow(

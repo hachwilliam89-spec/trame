@@ -5,6 +5,11 @@ import { PrismaService } from './prisma.service';
 /** Client des requêtes : celui de l'application, ou celui d'une transaction déjà ouverte. */
 export type DatabaseClient = Prisma.TransactionClient;
 
+export interface TransactionOptions {
+  /** Par défaut, celle de PostgreSQL : `READ COMMITTED`. */
+  isolationLevel?: Prisma.TransactionIsolationLevel;
+}
+
 /**
  * Accès à la base d'un dépôt. Hors unité de travail, chaque transaction demandée par un dépôt est
  * la sienne. Dans une unité de travail (`runAtomically`), toutes ses requêtes passent par la
@@ -14,8 +19,15 @@ export abstract class Database {
   /** Client des lectures et des écritures. */
   abstract readonly client: DatabaseClient;
 
-  /** Exécute `work` dans une transaction : une nouvelle, ou celle de l'unité de travail en cours. */
-  abstract transaction<Result>(work: (client: DatabaseClient) => Promise<Result>): Promise<Result>;
+  /**
+   * Exécute `work` dans une transaction : une nouvelle, ou celle de l'unité de travail en cours.
+   * L'isolation demandée ne vaut que pour une nouvelle transaction : celle de l'unité est fixée
+   * à son ouverture.
+   */
+  abstract transaction<Result>(
+    work: (client: DatabaseClient) => Promise<Result>,
+    options?: TransactionOptions,
+  ): Promise<Result>;
 }
 
 /** Base de l'application : chaque transaction demandée en ouvre une nouvelle. */
@@ -28,8 +40,11 @@ export class PrismaDatabase extends Database {
     this.client = prisma;
   }
 
-  transaction<Result>(work: (client: DatabaseClient) => Promise<Result>): Promise<Result> {
-    return this.prisma.$transaction(work);
+  transaction<Result>(
+    work: (client: DatabaseClient) => Promise<Result>,
+    options?: TransactionOptions,
+  ): Promise<Result> {
+    return this.prisma.$transaction(work, options);
   }
 }
 

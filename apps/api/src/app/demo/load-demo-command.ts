@@ -2,7 +2,7 @@ import { parseArgs } from 'node:util';
 import { validateEnv } from '@trame/platform/config';
 import { z } from 'zod';
 
-const USAGE = 'Usage : node load-demo.js --organization <UUID de l’organisation>';
+const USAGE = 'Usage : node load-demo.js --organization <UUID de l’organisation> [--with-planning]';
 
 /** Même règle que l'API pour l'adresse de la base (`config/env.schema.ts`). */
 const loadDemoEnvSchema = z.object({
@@ -20,6 +20,8 @@ export class LoadDemoUsageError extends Error {
 export interface LoadDemoCommand {
   organizationId: string;
   databaseUrl: string;
+  /** Demande aussi au moteur le planning initial de la semaine chargée. */
+  withPlanning: boolean;
 }
 
 /**
@@ -30,17 +32,19 @@ export function readLoadDemoCommand(
   args: readonly string[],
   env: Record<string, unknown>,
 ): LoadDemoCommand {
-  const organizationId = readOrganizationId(args);
+  const { organizationId, withPlanning } = readArguments(args);
   const { DATABASE_URL } = validateEnv(loadDemoEnvSchema, env);
-  return { organizationId, databaseUrl: DATABASE_URL };
+  return { organizationId, databaseUrl: DATABASE_URL, withPlanning };
 }
 
-function readOrganizationId(args: readonly string[]): string {
-  let values: { organization?: string };
+function readArguments(
+  args: readonly string[],
+): Pick<LoadDemoCommand, 'organizationId' | 'withPlanning'> {
+  let values: { organization?: string; 'with-planning'?: boolean };
   try {
     values = parseArgs({
       args: [...args],
-      options: { organization: { type: 'string' } },
+      options: { organization: { type: 'string' }, 'with-planning': { type: 'boolean' } },
       strict: true,
       allowPositionals: false,
     }).values;
@@ -51,5 +55,8 @@ function readOrganizationId(args: readonly string[]): string {
   if (!organizationId.success) {
     throw new LoadDemoUsageError('L’organisation doit être un UUID.');
   }
-  return organizationId.data;
+  return {
+    organizationId: organizationId.data,
+    withPlanning: values['with-planning'] ?? false,
+  };
 }

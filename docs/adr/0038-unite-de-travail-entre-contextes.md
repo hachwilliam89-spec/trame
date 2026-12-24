@@ -31,7 +31,7 @@
   - (−) Une unité de travail tient une connexion pendant toute sa durée. Les opérations concurrentes sur les mêmes données restent à ordonner par l'appelant (verrou consultatif du chargement, PR 7b) ; l'isolation est celle par défaut, `READ COMMITTED`.
   - (−) Un dépôt qui doit grouper plusieurs écritures passe par `database.transaction`, jamais par `client.$transaction`, qui n'existe pas dans une transaction interactive.
   - (−) L'unité de travail suppose que les contextes concernés partagent une base. Si l'un d'eux prend la sienne, ses écritures sortent de l'unité et l'opération devra passer par des événements et une compensation.
-  - Les dépôts de `scheduling` gardent `PrismaService` : aucune opération atomique ne les inclut aujourd'hui.
+  - Depuis la préparation de la démonstration (US-021, [#120](https://github.com/hachwilliam89-spec/trame/issues/120)), l'unité de travail comprend aussi la demande de génération et son message d'outbox : les dépôts des générations et des absences d'une semaine reçoivent une `Database`. Ils demandent leur isolation habituelle à `database.transaction`, qui ne l'applique que hors unité de travail : dans l'unité, c'est la sienne, `READ COMMITTED`. Les autres dépôts de `scheduling` gardent `PrismaService`.
 - **Alternatives écartées** :
   - annuler à la main ce qui a été écrit (compensation) : une panne pendant le chargement laisserait des données partielles, et chaque contexte devrait offrir une suppression qui n'a pas d'autre usage ;
   - la transaction ambiante par `AsyncLocalStorage` : voir la comparaison. À reconsidérer, par une nouvelle ADR, si un use case appelé en HTTP doit écrire de façon atomique dans plusieurs contextes ;
