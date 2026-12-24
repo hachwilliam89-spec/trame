@@ -3,6 +3,7 @@ import { UuidV7Generator } from '@trame/platform/ids';
 import { assembleDemoPreparationSteps } from '../demo-planning-steps';
 import { inMemoryDemoRepositories } from '../../../testing/in-memory-demo-repositories';
 import type { DemoUnitOfWork } from '../load-demo-warehouse';
+import type { DemoLoad } from './demo-limits';
 import { type DemoEntrySteps, EnterDemo, EntryRetryExpiredError } from './enter-demo';
 import { InMemoryDemoSessions } from '../../../testing/in-memory-demo-sessions';
 
@@ -10,23 +11,34 @@ import { InMemoryDemoSessions } from '../../../testing/in-memory-demo-sessions';
 const FIRST_ENTRY = 'premiere-entree';
 const SECOND_ENTRY = 'seconde-entree';
 
+const LIMITS = {
+  generationsPerHour: 20,
+  writesPerHour: 200,
+  resetsPerHour: 5,
+  activeSessions: 2,
+  pendingGenerations: 2,
+};
+
 describe('EnterDemo (US-021)', () => {
+  let load: DemoLoad;
   let clock: FixedClock;
   let sessions: InMemoryDemoSessions;
   let enterDemo: EnterDemo;
 
   beforeEach(() => {
+    load = { activeSessions: 0, pendingGenerations: 0 };
     clock = new FixedClock('2026-12-24T10:00:00Z');
     sessions = new InMemoryDemoSessions();
     const ids = new UuidV7Generator(clock);
     const steps = {
       ...assembleDemoPreparationSteps(inMemoryDemoRepositories(), clock, ids),
       sessions,
+      capacity: { lockAndRead: () => Promise.resolve(load) },
     };
     const unitOfWork: DemoUnitOfWork<DemoEntrySteps> = {
       run: (_organizationId, work) => work(steps),
     };
-    enterDemo = new EnterDemo(sessions, unitOfWork, clock, ids);
+    enterDemo = new EnterDemo(sessions, unitOfWork, clock, ids, LIMITS);
   });
 
   it('ouvre une session de 24 heures sur la semaine préparée', async () => {
@@ -84,5 +96,17 @@ describe('EnterDemo (US-021)', () => {
 
     expect(next.session.organizationId).not.toBe(first.session.organizationId);
     expect(next.newToken).toBeDefined();
+  });
+
+  it.each([
+    { activeSessions: 2, pendingGenerations: 0 },
+    { activeSessions: 0, pendingGenerations: 2 },
+  ])('refuse une nouvelle entrée quand la capacité est atteinte : %o', async (fullLoad) => {
+    load = fullLoad;
+
+    await expect(enterDemo.execute({ entryKey: FIRST_ENTRY })).rejects.toMatchObject({
+      kind: 'CAPACITY',
+    });
+    expect(sessions.all()).toEqual([]);
   });
 });

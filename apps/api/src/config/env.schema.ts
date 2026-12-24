@@ -1,5 +1,8 @@
 import { z } from 'zod';
 
+/** Au moins 1 : pour fermer la démonstration, on retire `DEMO_ORIGIN`. */
+const demoLimit = (value: number) => z.coerce.number().int().min(1).max(10_000).default(value);
+
 /** Environnement de l'API, validé au démarrage (`@trame/platform/config`). */
 export const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -23,6 +26,12 @@ export const envSchema = z.object({
       "Une origine seule, sans chemin ni '/' final.",
     )
     .optional(),
+  // Limites de la démonstration, validées avec US-021 ; à ajuster après mesure sur le staging.
+  DEMO_GENERATIONS_PER_HOUR: demoLimit(20),
+  DEMO_WRITES_PER_HOUR: demoLimit(200),
+  DEMO_RESETS_PER_HOUR: demoLimit(5),
+  DEMO_MAX_ACTIVE_SESSIONS: demoLimit(50),
+  DEMO_MAX_PENDING_GENERATIONS: demoLimit(5),
 });
 
 export type Env = z.output<typeof envSchema>;

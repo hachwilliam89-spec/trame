@@ -20,6 +20,10 @@ export type {
   ScheduleGenerations,
   WeekScheduleGenerations,
 } from './lib/generation/schedule-generations';
+export {
+  CountPendingGenerations,
+  type PendingGenerations,
+} from './lib/generation/count-pending-generations';
 export type { WeekPlanningSource } from './lib/generation/week-planning-source';
 export {
   StartScheduleGeneration,
@@ -48,3 +52,7 @@ export {
   type ScheduleGenerationProgressQuery,
   type ScheduleGenerationProgressSnapshot,
 } from './lib/generation/schedule-generation-progress';
+export {
+  PurgeSchedulingData,
+  type SchedulingDataEraser,
+} from './lib/purge/purge-organization-data';

@@ -5,3 +5,4 @@ export { PrismaContractRepository } from './lib/persistence/prisma-contract.repo
 export { PrismaEmployeeRepository } from './lib/persistence/prisma-employee.repository';
 export { PrismaAbsenceWeekReferenceRepository } from './lib/persistence/prisma-absence-week-reference.repository';
 export { PrismaWeekAbsencesSnapshotReader } from './lib/persistence/prisma-week-absences-snapshot.reader';
+export { PrismaStaffDataEraser } from './lib/persistence/prisma-staff-data-eraser';

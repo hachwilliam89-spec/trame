@@ -15,6 +15,12 @@ export const problemTypes = {
   siteCodeAlreadyUsed: `${PROBLEM_TYPE_PREFIX}site-code-already-used`,
   /** La compétence est exigée par au moins un poste : elle ne peut pas être supprimée. */
   skillInUse: `${PROBLEM_TYPE_PREFIX}skill-in-use`,
+  /** Le visiteur a épuisé un quota horaire de la démonstration ; `Retry-After` dit quand réessayer. */
+  demoQuotaExceeded: `${PROBLEM_TYPE_PREFIX}demo-quota-exceeded`,
+  /** Le visiteur a déjà un calcul en cours. */
+  demoGenerationInProgress: `${PROBLEM_TYPE_PREFIX}demo-generation-in-progress`,
+  /** Trop de démonstrations ouvertes ou de calculs en attente, tous visiteurs confondus. */
+  demoCapacityReached: `${PROBLEM_TYPE_PREFIX}demo-capacity-reached`,
 } as const;
 
 export type ProblemType = (typeof problemTypes)[keyof typeof problemTypes];

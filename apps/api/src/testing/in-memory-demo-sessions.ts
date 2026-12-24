@@ -9,6 +9,7 @@ export class InMemoryDemoSessions implements DemoSessions {
   private readonly byId = new Map<string, DemoSession>();
   private readonly idByEntryKey = new Map<string, string>();
   private readonly idByToken = new Map<string, string>();
+  private readonly lastResetKeyById = new Map<string, string>();
 
   findByToken(tokenHash: string): Promise<DemoSession | undefined> {
     return Promise.resolve(this.byId.get(this.idByToken.get(tokenHash) ?? ''));
@@ -28,6 +29,20 @@ export class InMemoryDemoSessions implements DemoSessions {
     }
     this.byId.set(session.id, session);
     this.idByEntryKey.set(entryKeyHash, session.id);
+    return Promise.resolve();
+  }
+
+  findById(sessionId: string): Promise<DemoSession | undefined> {
+    return Promise.resolve(this.byId.get(sessionId));
+  }
+
+  wasLastResetWith(sessionId: string, resetKeyHash: string): Promise<boolean> {
+    return Promise.resolve(this.lastResetKeyById.get(sessionId) === resetKeyHash);
+  }
+
+  moveTo(session: DemoSession, resetKeyHash: string): Promise<void> {
+    this.byId.set(session.id, session);
+    this.lastResetKeyById.set(session.id, resetKeyHash);
     return Promise.resolve();
   }
 

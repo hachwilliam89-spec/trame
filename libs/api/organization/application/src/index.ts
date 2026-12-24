@@ -36,3 +36,7 @@ export { CreatePosition, type CreatePositionCommand } from './lib/positions/crea
 export { GetPosition, type GetPositionQuery } from './lib/positions/get-position';
 export { ListPositions, type ListPositionsQuery } from './lib/positions/list-positions';
 export { PositionNotFoundError, PositionReferenceNotFoundError } from './lib/not-found.errors';
+export {
+  PurgeOrganizationData,
+  type OrganizationDataEraser,
+} from './lib/purge/purge-organization-data';

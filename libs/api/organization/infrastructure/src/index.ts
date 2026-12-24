@@ -4,3 +4,4 @@ export { PrismaPositionRepository } from './lib/persistence/prisma-position.repo
 export { PrismaShiftTemplateRepository } from './lib/persistence/prisma-shift-template.repository';
 export { PrismaSiteRepository } from './lib/persistence/prisma-site.repository';
 export { PrismaSkillRepository } from './lib/persistence/prisma-skill.repository';
+export { PrismaOrganizationDataEraser } from './lib/persistence/prisma-organization-data-eraser';

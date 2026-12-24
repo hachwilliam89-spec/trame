@@ -1,70 +1,40 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { Test } from '@nestjs/testing';
-import { PrismaService } from '@trame/api/database';
-import { type TestDatabase, startTestDatabase } from '@trame/api/database/testing';
-import { CLOCK, FixedClock } from '@trame/platform/clock';
+import type { PrismaService } from '@trame/api/database';
+import { FixedClock } from '@trame/platform/clock';
 import type { DemoSessionV1 } from '@trame/shared/contracts';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
+import {
+  cookieOf,
+  DEMO_ENTRY as ENTRY,
+  DEMO_TEST_ORIGIN as ORIGIN,
+  DemoTestApp,
+  type Visitor,
+} from '../../../testing/demo-app';
 import { DEMO_ROUTES } from './demo-access-policy';
 
-const ORIGIN = 'https://demo.test';
-const ENTRY = '/api/v1/demo/session';
 const START = '2026-12-24T10:00:00Z';
 
-interface Visitor {
-  cookie: string;
-  session: DemoSessionV1;
-}
-
-// L'environnement est lu à l'import d'AppModule, d'où son import après le démarrage de la base.
 describe('accès visiteur à la démonstration, sur PostgreSQL (US-021)', () => {
   const clock = new FixedClock(START);
-  let database: TestDatabase;
+  let demo: DemoTestApp;
   let prisma: PrismaService;
   let app: NestExpressApplication;
 
   beforeAll(async () => {
-    database = await startTestDatabase();
-    process.env['DATABASE_URL'] = database.url;
-    process.env['LOG_LEVEL'] = 'silent';
-    process.env['OIDC_ISSUER_URL'] = 'https://idp.test/realms/trame';
-    process.env['OIDC_AUDIENCE'] = 'trame-api';
-    process.env['OIDC_JWKS_URL'] = 'https://idp.test/realms/trame/certs';
-    process.env['DEMO_ORIGIN'] = ORIGIN;
-    const { AppModule } = await import('../../app.module');
-    const { configureApp } = await import('../../configure-app');
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
-      .overrideProvider(CLOCK)
-      .useValue(clock)
-      .compile();
-    app = moduleRef.createNestApplication<NestExpressApplication>({ logger: false });
-    configureApp(app);
-    await app.init();
-    prisma = app.get(PrismaService);
+    demo = await DemoTestApp.start(clock, { DEMO_MAX_PENDING_GENERATIONS: '100' });
+    ({ app, prisma } = demo);
   }, 120_000);
 
   beforeEach(() => clock.set(START));
 
   afterAll(async () => {
-    await app?.close();
-    await database?.stop();
+    await demo?.stop();
   });
 
-  function enter(key: string = randomUUID(), headers: Record<string, string> = {}) {
-    return request(app.getHttpServer())
-      .post(ENTRY)
-      .set({ origin: ORIGIN, 'idempotency-key': key, ...headers });
-  }
-
-  async function newVisitor(): Promise<Visitor> {
-    const response = await enter().expect(200);
-    return { cookie: cookieOf(response), session: response.body as DemoSessionV1 };
-  }
-
-  function read(path: string, cookie: string) {
-    return request(app.getHttpServer()).get(`/api/v1${path}`).set({ cookie });
-  }
+  const enter = (key?: string, headers?: Record<string, string>) => demo.enter(key, headers);
+  const newVisitor = (): Promise<Visitor> => demo.newVisitor();
+  const read = (path: string, cookie: string) => demo.read(path, cookie);
 
   it('Entrée sans inscription : entrepôt, planning demandé et cookie protégé', async () => {
     const response = await enter().expect(200);
@@ -141,6 +111,11 @@ describe('accès visiteur à la démonstration, sur PostgreSQL (US-021)', () => 
     ]);
     await read(`/sites/${siteId}`, second.cookie).expect(404);
     await read(`/schedule-generations/${generationOfFirst.id}`, second.cookie).expect(404);
+    // Ses propres calculs terminés, le second visiteur n'est arrêté que par l'isolation.
+    await prisma.scheduleGeneration.updateMany({
+      where: { siteId: second.session.siteId },
+      data: { status: 'FAILED', failure: 'PROCESSING_FAILED', finishedAt: new Date(START) },
+    });
     await request(app.getHttpServer())
       .post('/api/v1/schedule-generations')
       .set({ cookie: second.cookie, origin: ORIGIN, 'idempotency-key': randomUUID() })
@@ -249,10 +224,6 @@ describe('accès visiteur à la démonstration, sur PostgreSQL (US-021)', () => 
     await enter(key).expect(200);
   });
 });
-
-function cookieOf(response: request.Response): string {
-  return String(response.headers['set-cookie']).split(';')[0] ?? '';
-}
 
 /** Toutes les routes déclarées dans Express, sauf l'entrée et les sondes, publiques. */
 function protectedRoutesOf(app: NestExpressApplication): string[] {

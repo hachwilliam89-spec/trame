@@ -9,6 +9,7 @@ import { DEMO_VISITOR_ROLE } from './demo-actor-resolver';
 export const DEMO_ROUTES: ReadonlySet<string> = new Set([
   // Écran Planning.
   'GET /api/v1/demo/session',
+  'POST /api/v1/demo/session/reset',
   'GET /api/v1/sites',
   'GET /api/v1/sites/:siteId',
   'GET /api/v1/sites/:siteId/positions',
@@ -41,8 +42,9 @@ export function demoRequestAuthorizer(allowedOrigin: string): RequestAuthorizer 
     if (!actor.roles.includes(DEMO_VISITOR_ROLE)) {
       return true;
     }
-    const isRead = READ_METHODS.has(request.method);
-    return isDemoRoute(request) && (isRead || comesFrom(allowedOrigin, request));
+    return (
+      DEMO_ROUTES.has(routeOf(request)) && (isRead(request) || comesFrom(allowedOrigin, request))
+    );
   };
 }
 
@@ -54,7 +56,12 @@ export function comesFrom(allowedOrigin: string, request: Request): boolean {
   return request.headers.origin === allowedOrigin;
 }
 
-function isDemoRoute(request: Request): boolean {
+export function isRead(request: Request): boolean {
+  return READ_METHODS.has(request.method);
+}
+
+/** Méthode et modèle de la route : `GET /api/v1/sites/:siteId`. */
+export function routeOf(request: Request): string {
   const route = request.route as { path?: string } | undefined;
-  return DEMO_ROUTES.has(`${request.method} ${request.baseUrl}${route?.path ?? ''}`);
+  return `${request.method} ${request.baseUrl}${route?.path ?? ''}`;
 }

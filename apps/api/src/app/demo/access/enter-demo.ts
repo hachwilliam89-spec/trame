@@ -9,6 +9,8 @@ import {
   EntryKeyAlreadyUsedError,
   isActive,
 } from './demo-sessions';
+import { type DemoLimits, ensureRoomForGeneration, ensureRoomForSession } from './demo-limits';
+import type { DemoCapacity } from './demo-usages';
 import { issueSessionToken, sha256Hex } from './session-token';
 
 const SESSION_DURATION = Temporal.Duration.from({ hours: 24 });
@@ -22,6 +24,7 @@ const ENTRY_RETRY_WINDOW = Temporal.Duration.from({ minutes: 10 });
 /** Ce qu'une entrée enregistre d'un bloc : l'entrepôt, son planning initial et la session. */
 export interface DemoEntrySteps extends DemoPreparationSteps {
   sessions: DemoSessions;
+  capacity: DemoCapacity;
 }
 
 export interface EnterDemoCommand {
@@ -55,6 +58,7 @@ export class EnterDemo {
     private readonly unitOfWork: DemoUnitOfWork<DemoEntrySteps>,
     private readonly clock: Clock,
     private readonly ids: IdGenerator,
+    private readonly limits: DemoLimits,
   ) {}
 
   async execute({ entryKey, currentToken }: EnterDemoCommand): Promise<EnteredDemo> {
@@ -90,6 +94,13 @@ export class EnterDemo {
     const organizationId = this.ids.next();
     return this.unitOfWork.run(organizationId, async (steps) => {
       const createdAt = this.clock.now().round('millisecond');
+      const load = await steps.capacity.lockAndRead(createdAt);
+      // Sous le verrou commun, une demande simultanée de la même entrée est déjà terminée.
+      if ((await steps.sessions.findByEntryKey(entryKeyHash)) !== undefined) {
+        throw new EntryKeyAlreadyUsedError();
+      }
+      ensureRoomForSession(load, this.limits);
+      ensureRoomForGeneration(load, this.limits);
       const { siteId, weekStartsOn } = await prepareOrganization(steps, organizationId, this.clock);
       const session: DemoSession = {
         id: this.ids.next(),

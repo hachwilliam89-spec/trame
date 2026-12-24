@@ -18,6 +18,11 @@ describe("environnement de l'API", () => {
       LOG_LEVEL: 'info',
       DATABASE_URL: 'postgresql://localhost/trame',
       ...OIDC,
+      DEMO_GENERATIONS_PER_HOUR: 20,
+      DEMO_WRITES_PER_HOUR: 200,
+      DEMO_RESETS_PER_HOUR: 5,
+      DEMO_MAX_ACTIVE_SESSIONS: 50,
+      DEMO_MAX_PENDING_GENERATIONS: 5,
     });
   });
 

@@ -23,6 +23,11 @@ export interface DemoSessions {
   findByOrganization(organizationId: string): Promise<DemoSession | undefined>;
   /** @throws EntryKeyAlreadyUsedError si la clé d'entrée a déjà ouvert une session. */
   add(session: DemoSession, entryKeyHash: string): Promise<void>;
+  findById(sessionId: string): Promise<DemoSession | undefined>;
+  /** Vrai si le dernier retour au scénario initial portait cette clé. */
+  wasLastResetWith(sessionId: string, resetKeyHash: string): Promise<boolean>;
+  /** Rattache la session à une nouvelle organisation ; son échéance ne change pas. */
+  moveTo(session: DemoSession, resetKeyHash: string): Promise<void>;
   addToken(sessionId: string, tokenHash: string): Promise<void>;
 }
 

@@ -45,3 +45,4 @@ Les ADR 0018, 0020, 0021 et 0022 ont été amendées le 2026-11-01 après la rev
 | [0037](0037-generation-de-demonstration-a-un-worker.md)        | Génération de démonstration : un worker CP-SAT et une graine fixe            | Proposé                                   |
 | [0038](0038-unite-de-travail-entre-contextes.md)               | Unité de travail entre contextes : une transaction, assemblée explicitement  | Proposé                                   |
 | [0039](0039-session-de-demonstration-par-cookie-opaque.md)     | Session de démonstration : un cookie opaque et des routes fermées par défaut | Proposé                                   |
+| [0040](0040-quotas-et-purge-de-la-demonstration.md)            | Démonstration : quotas par session et purge par organisation                 | Proposé                                   |
