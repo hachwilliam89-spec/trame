@@ -8,11 +8,8 @@ import { nextMondayAfter, todayIn } from './demo-week';
  * Unité de travail d'un chargement : `work` s'exécute tout ou rien, et un seul chargement à la
  * fois par organisation (ADR-0038).
  */
-export interface DemoUnitOfWork {
-  run<Result>(
-    organizationId: string,
-    work: (steps: DemoLoadingSteps) => Promise<Result>,
-  ): Promise<Result>;
+export interface DemoUnitOfWork<Steps = DemoLoadingSteps> {
+  run<Result>(organizationId: string, work: (steps: Steps) => Promise<Result>): Promise<Result>;
 }
 
 /** L'organisation a déjà un site : le jeu n'est chargé que dans une organisation vide. */
@@ -42,18 +39,25 @@ export class LoadDemoWarehouse {
   ) {}
 
   execute(organizationId: string): Promise<LoadedDemoWarehouse> {
-    const today = todayIn(this.clock.now(), DEMO_TIME_ZONE);
-    const weekStartsOn = nextMondayAfter(today);
-    const warehouse = demoWarehouse(weekStartsOn, today);
-
-    return this.unitOfWork.run(organizationId, async (steps) => {
-      const existingSites = await steps.listSites.execute({ organizationId, page: { limit: 1 } });
-      if (existingSites.items.length > 0) {
-        throw new DemoAlreadyLoadedError(organizationId);
-      }
-      const writer = new DemoWarehouseWriter(steps, organizationId);
-      const siteId = await writer.write(warehouse, weekStartsOn);
-      return { siteId, weekStartsOn };
-    });
+    return this.unitOfWork.run(organizationId, (steps) =>
+      fillEmptyOrganization(steps, organizationId, this.clock),
+    );
   }
+}
+
+/** Le remplissage seul, à appeler dans une unité de travail. */
+export async function fillEmptyOrganization(
+  steps: DemoLoadingSteps,
+  organizationId: string,
+  clock: Clock,
+): Promise<LoadedDemoWarehouse> {
+  const existingSites = await steps.listSites.execute({ organizationId, page: { limit: 1 } });
+  if (existingSites.items.length > 0) {
+    throw new DemoAlreadyLoadedError(organizationId);
+  }
+  const today = todayIn(clock.now(), DEMO_TIME_ZONE);
+  const weekStartsOn = nextMondayAfter(today);
+  const writer = new DemoWarehouseWriter(steps, organizationId);
+  const siteId = await writer.write(demoWarehouse(weekStartsOn, today), weekStartsOn);
+  return { siteId, weekStartsOn };
 }

@@ -1,10 +1,8 @@
-import type { Database } from '@trame/api/database';
 import {
   DefineWeeklyCoverage,
   type SiteCatalog,
   type WeeklyCoverageRepository,
 } from '@trame/api/demand/application';
-import { PrismaWeeklyCoverageRepository } from '@trame/api/demand/infrastructure';
 import {
   CreatePosition,
   CreateShiftTemplate,
@@ -21,22 +19,12 @@ import {
   type SkillRepository,
 } from '@trame/api/organization/application';
 import {
-  PrismaPositionRepository,
-  PrismaShiftTemplateRepository,
-  PrismaSiteRepository,
-  PrismaSkillRepository,
-} from '@trame/api/organization/infrastructure';
-import {
   type ContractRepository,
   CreateContract,
   CreateEmployee,
   type EmployeeRepository,
   type OrganizationCatalog,
 } from '@trame/api/staff/application';
-import {
-  PrismaContractRepository,
-  PrismaEmployeeRepository,
-} from '@trame/api/staff/infrastructure';
 import type { Clock } from '@trame/platform/clock';
 import type { IdGenerator } from '@trame/platform/ids';
 import { SiteCatalogAdapter } from '../demand/site-catalog.adapter';
@@ -63,19 +51,6 @@ export interface DemoLoadingSteps {
   createEmployee: CreateEmployee;
   createContract: CreateContract;
   defineWeeklyCoverage: DefineWeeklyCoverage;
-}
-
-/** Les dépôts PostgreSQL, tous sur la même base : celle d'une unité de travail (ADR-0038). */
-export function prismaDemoRepositories(database: Database): DemoRepositories {
-  return {
-    sites: new PrismaSiteRepository(database),
-    skills: new PrismaSkillRepository(database),
-    positions: new PrismaPositionRepository(database),
-    shiftTemplates: new PrismaShiftTemplateRepository(database),
-    employees: new PrismaEmployeeRepository(database),
-    contracts: new PrismaContractRepository(database),
-    coverages: new PrismaWeeklyCoverageRepository(database),
-  };
 }
 
 /**

@@ -362,6 +362,14 @@ docker exec trame-staging-api-1 node load-demo.js --organization "$ORGANIZATION_
 
 La commande affiche `{"siteId":"…","weekStartsOn":"AAAA-MM-JJ"}`. L'écran Planning (PR 8) ouvrira cette semaine à l'adresse `https://staging.trame.wkhach.dev/planning?site=<siteId>&semaine=<weekStartsOn>`. Code 1 et message `… a déjà un site …` : rien n'a été écrit.
 
+Pour demander aussi le planning initial au moteur, comme le fera l'accès visiteur (US-021), ajouter `--with-planning` :
+
+```bash
+docker exec trame-staging-api-1 node load-demo.js --organization "$ORGANIZATION_ID" --with-planning
+```
+
+La sortie contient en plus `generationId`. Le calcul est asynchrone : l'écran Planning l'affiche dès qu'il est terminé, avec 50 places pourvues sur 51. Relancée sur la même organisation, cette commande rend le même site et la même génération, sans second calcul. Elle est refusée si l'organisation a un site sans planning initial, y compris celui d'un chargement fait sans l'option.
+
 Retour arrière : retire, dans une seule transaction, ce qui est rattaché au site de démonstration (générations et paramètres des règles compris) et les compétences du jeu que plus rien n'utilise. Le reste de l'organisation n'est pas touché. Si le site donné n'est pas le site `DEMO` de cette organisation, le script s'arrête sans rien supprimer. Coller à l'invite le `siteId` affiché par le chargement :
 
 ```bash

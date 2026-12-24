@@ -4,6 +4,9 @@
 sans espace. Elle conserve exactement sa valeur ; une entrée invalide lève
 `InvalidIdempotencyKeyError`. Aucune configuration ni dépendance métier.
 
+`IdempotencyKey.internal(name)` réserve une clé à un traitement interne. Elle commence par
+`trame-interne:`, que `of` refuse : un client ne peut pas envoyer la même.
+
 La validation de la clé ne garantit pas à elle seule l'idempotence : le consommateur doit
 la conserver avec la réponse ou la ressource, dans une portée explicite, et arbitrer les
 requêtes concurrentes en base. Le diagnostic de scheduling utilise organisation + opération

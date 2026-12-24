@@ -2,11 +2,8 @@ import { PrismaService, runAtomically } from '@trame/api/database';
 import { type TestDatabase, startTestDatabase } from '@trame/api/database/testing';
 import { FixedClock } from '@trame/platform/clock';
 import { SequentialIdGenerator } from '@trame/platform/ids';
-import {
-  type DemoLoadingSteps,
-  assembleDemoLoadingSteps,
-  prismaDemoRepositories,
-} from './demo/demo-loading-steps';
+import { type DemoLoadingSteps, assembleDemoLoadingSteps } from './demo/demo-loading-steps';
+import { prismaDemoPreparationRepositories } from './demo/prisma-demo-repositories';
 
 const ORGANIZATION_COMMITTED = '0190f0a0-0000-7000-8000-00000000000a';
 const ORGANIZATION_CANCELLED = '0190f0a0-0000-7000-8000-00000000000b';
@@ -130,7 +127,7 @@ describe('unité de travail entre organization, staff et demand (ADR-0038)', () 
   it('valide les écritures des trois schémas, que chaque use case relit dans la transaction', async () => {
     await runAtomically(prisma, OPTIONS, async (unit) => {
       await writeOneOfEach(
-        assembleDemoLoadingSteps(prismaDemoRepositories(unit), clock, ids),
+        assembleDemoLoadingSteps(prismaDemoPreparationRepositories(unit), clock, ids),
         ORGANIZATION_COMMITTED,
       );
     });
@@ -141,7 +138,7 @@ describe('unité de travail entre organization, staff et demand (ADR-0038)', () 
   it('annule les écritures des trois schémas quand une erreur survient après la dernière', async () => {
     const loading = runAtomically(prisma, OPTIONS, async (unit) => {
       await writeOneOfEach(
-        assembleDemoLoadingSteps(prismaDemoRepositories(unit), clock, ids),
+        assembleDemoLoadingSteps(prismaDemoPreparationRepositories(unit), clock, ids),
         ORGANIZATION_CANCELLED,
       );
       throw new LatePanic();

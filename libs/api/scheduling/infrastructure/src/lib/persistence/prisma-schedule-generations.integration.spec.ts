@@ -1,4 +1,4 @@
-import { PrismaService } from '@trame/api/database';
+import { PrismaDatabase, PrismaService } from '@trame/api/database';
 import { type TestDatabase, startTestDatabase } from '@trame/api/database/testing';
 import {
   IdempotencyKeyReusedError,
@@ -72,7 +72,7 @@ describe('Enregistrement des générations (PostgreSQL)', () => {
   beforeAll(async () => {
     database = await startTestDatabase();
     prisma = new PrismaService({ url: database.url });
-    generations = new PrismaScheduleGenerations(prisma);
+    generations = new PrismaScheduleGenerations(new PrismaDatabase(prisma));
   });
   beforeEach(async () => {
     await prisma.outboxMessage.deleteMany();

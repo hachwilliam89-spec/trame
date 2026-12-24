@@ -1,7 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { PrismaService } from '@trame/api/database';
+import { PrismaDatabase, PrismaService } from '@trame/api/database';
 import { type TestDatabase, startTestDatabase } from '@trame/api/database/testing';
 import { StartDiagnostic, StartScheduleGeneration } from '@trame/api/scheduling/application';
 import { InMemoryWeekPlanningSource } from '@trame/api/scheduling/application/testing';
@@ -122,7 +122,7 @@ describe('Génération : PostgreSQL, RabbitMQ et vrai moteur Python', () => {
   beforeAll(async () => {
     [database, broker] = await Promise.all([startTestDatabase(), startTestBroker()]);
     prisma = new PrismaService({ url: database.url, requestTimeoutMs: 1_000 });
-    generations = new PrismaScheduleGenerations(prisma);
+    generations = new PrismaScheduleGenerations(new PrismaDatabase(prisma));
     session = await AmqpSession.open(broker.url);
     await session.declare(topology.exchange, [
       topology.parking,

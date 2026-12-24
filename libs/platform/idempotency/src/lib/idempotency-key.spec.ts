@@ -5,6 +5,12 @@ describe('Clé d’idempotence', () => {
       expect(IdempotencyKey.of(key).value).toBe(key);
     }
   });
+  it('réserve une clé interne, qu’aucune valeur reçue ne peut former', () => {
+    const internal = IdempotencyKey.internal('preparation');
+
+    expect(internal.value).toBe('trame-interne:preparation');
+    expect(() => IdempotencyKey.of(internal.value)).toThrow(InvalidIdempotencyKeyError);
+  });
   it.each(
     [
       undefined,
