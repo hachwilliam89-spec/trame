@@ -309,6 +309,19 @@ describe('stacks des environnements déployés (US-005 B2a)', () => {
     });
   });
 
+  it('ouvre la démonstration du staging des deux côtés, sur sa seule adresse publique (US-021)', () => {
+    const web = service('staging', 'web');
+
+    // Ouverte d'un seul côté, l'accueil proposerait une entrée refusée, ou cacherait une entrée ouverte.
+    expect(service('staging', 'api').environment?.['DEMO_ORIGIN']).toBe(
+      'https://staging.trame.wkhach.dev',
+    );
+    expect(web.environment?.['WEB_DEMO_OPEN']).toBe('true');
+    expect(web.labels?.['traefik.http.routers.trame-staging-demo-entry.rule']).toContain(
+      'Host(`staging.trame.wkhach.dev`)',
+    );
+  });
+
   it('ne contient aucun secret : chaque variable sensible vient des modèles, vides', () => {
     let sensitiveVariables = 0;
     for (const { stack, name, service: definition } of allServices()) {

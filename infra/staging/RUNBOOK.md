@@ -382,6 +382,33 @@ docker exec -i -e PGOPTIONS="-c trame.demo_organization=$ORGANIZATION_ID -c tram
   < /opt/trame/source/infra/staging/unload-demo.sql
 ```
 
+### Vérifier la démonstration publique sur le staging **(non répété)**
+
+La démonstration sans compte (US-021, ADR-0039 et 0040) est ouverte sur le staging par `DEMO_ORIGIN` (API) et `WEB_DEMO_OPEN` (front), dans `infra/compose/staging.yml`. Ces contrôles précèdent l'ouverture publique, dans cet ordre : le dernier bloque les entrées depuis l'adresse utilisée.
+
+1. **Parcours**, dans une fenêtre privée : `https://staging.trame.wkhach.dev`, « Essayer la démo », modifier un besoin, optimiser, revenir au scénario initial.
+2. **Journaux**, sur le VPS en root : aucun cookie de session, aucune adresse IP. Attendu : `0`.
+
+```bash
+docker logs trame-staging-api-1 2>&1 | grep -cE '__Host-trame-demo|"(remoteAddress|x-forwarded-for|x-real-ip)"'
+```
+
+3. **Effacement**, plus de 24 heures et dix minutes après l'entrée. Attendu : aucune session expirée, et aucune organisation en retard de purge.
+
+```bash
+docker exec trame-shared-postgres-1 psql --no-psqlrc -U postgres -d trame_staging -c "SELECT (SELECT count(*) FROM demo.sessions WHERE expires_at < now() - interval '15 minutes') AS sessions_expirees, (SELECT count(*) FROM demo.retired_organizations WHERE purge_after < now() - interval '15 minutes') AS purges_en_retard"
+```
+
+4. **Limite d'entrées par adresse**, sur le poste. Sans en-tête `Origin`, l'API refuse chaque entrée (403) sans rien créer ; Traefik les compte quand même. Attendu, si aucune entrée n'a été faite depuis une heure : cinq `403`, puis des `429`.
+
+```bash
+for attempt in 1 2 3 4 5 6 7; do curl -s -o /dev/null -w '%{http_code}\n' -X POST https://staging.trame.wkhach.dev/api/v1/demo/session; done
+```
+
+Aussitôt après, « Essayer la démo » depuis un téléphone en 4G doit encore fonctionner. Refusée elle aussi, l'entrée montrerait que Traefik ne voit pas la vraie adresse des visiteurs : ne pas ouvrir au public. Le poste retrouve une entrée toutes les douze minutes.
+
+Fermer la démonstration : retirer ensemble `DEMO_ORIGIN` et `WEB_DEMO_OPEN` de `staging.yml`, puis déployer. En urgence, revenir à une version d'avant l'ouverture (« Revenir à la version précédente »). Les cookies déjà posés ne donnent alors plus aucun accès.
+
 ### Livraison continue : mise en place (une fois)
 
 Une clé SSH réservée à GitHub, qui ne peut lancer que `deploy <commit>` ou `rollback` (ADR-0035). Prérequis : cette procédure est fusionnée sur `main`, et le clone du VPS est sur un commit qui la contient (`/opt/trame/source/infra/staging/remote/` existe).
