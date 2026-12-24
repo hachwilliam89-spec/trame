@@ -18,7 +18,7 @@ export interface WeekAbsences {
 
 /**
  * Une absence que le prochain calcul lira autrement. `returned` : le salarié était hors du calcul
- * à cause d'une absence sans durée valorisée, qui n'existe plus ; le calcul n'en garde pas la
+ * à cause d'une absence sans durée valorisée, et n'en a plus ; le calcul n'en garde pas la
  * période. `revalued` : le minimum contractuel change, mais aucune absence listée ne l'explique ;
  * `null` quand la durée reste à définir.
  */
@@ -72,7 +72,7 @@ export function absenceModifications(
       period,
     })),
     ...valuationModifications(schedule, current, explained),
-    ...excludedModifications(schedule, absences),
+    ...excludedModifications(schedule, current),
   ];
 }
 
@@ -134,23 +134,25 @@ function calculatedAbsences(schedule: ScheduleGenerationV1): AbsencePeriod[] {
 }
 
 /**
- * Un salarié écarté faute de durée d'absence n'est pas dans l'instantané : seule la date de
- * déclaration distingue l'absence déjà connue du calcul d'une absence nouvelle.
+ * Un salarié écarté faute de durée d'absence n'est pas dans l'instantané. Il y revient dès que sa
+ * valorisation actuelle est définie, même s'il garde d'autres absences ; sans absence, l'API n'en
+ * rend aucune. La date de déclaration distingue ses absences nouvelles.
  */
 function excludedModifications(
   schedule: ScheduleGenerationV1,
-  absences: AbsenceV1[],
+  { absences, valuations }: WeekAbsences,
 ): AbsenceModification[] {
   const modifications: AbsenceModification[] = [];
   for (const { employeeId, reason } of schedule.excludedEmployees) {
     if (reason !== 'ABSENCE_VALUATION_TO_DEFINE') continue;
-    const own = absences.filter((absence) => absence.employeeId === employeeId);
-    const isNew = (absence: AbsenceV1) => isDeclaredAfter(absence, schedule);
-    modifications.push(...own.filter(isNew).map(declared));
-    if (own.every(isNew)) {
-      const key = `absence/${employeeId}/returned`;
-      modifications.push({ kind: 'absence', change: 'returned', key, employeeId });
-    }
+    const added = absences
+      .filter((absence) => absence.employeeId === employeeId)
+      .filter((absence) => isDeclaredAfter(absence, schedule));
+    modifications.push(...added.map(declared));
+    const valuation = valuations.find((candidate) => candidate.employeeId === employeeId);
+    if (valuation?.status === 'TO_DEFINE') continue;
+    const key = `absence/${employeeId}/returned`;
+    modifications.push({ kind: 'absence', change: 'returned', key, employeeId });
   }
   return modifications;
 }

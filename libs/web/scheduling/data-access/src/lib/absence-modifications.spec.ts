@@ -40,10 +40,10 @@ function schedule(
   } as unknown as ScheduleGenerationV1;
 }
 
-/** La valorisation de Yanis ; `null` tant qu'elle reste à définir. */
-function valued(absenceMinutes: number | null) {
+/** La valorisation d'un salarié ; `null` tant qu'elle reste à définir. */
+function valued(absenceMinutes: number | null, employeeId = YANIS) {
   const status = absenceMinutes === null ? 'TO_DEFINE' : 'VALUED';
-  return { employeeId: YANIS, status, absenceMinutes } as EmployeeAbsenceValuationV1;
+  return { employeeId, status, absenceMinutes } as EmployeeAbsenceValuationV1;
 }
 
 function changes(
@@ -132,7 +132,9 @@ describe('Absences modifiées depuis le planning affiché (US-094)', () => {
     it('un salarié écarté pour une absence sans créneau n’est pas dit de retour', () => {
       const excluded = schedule({ excluded: [CAMILLE] });
 
-      expect(changes(excluded, [absence(CAMILLE, sunday, before)])).toEqual([]);
+      const toDefine = [valued(null, CAMILLE)];
+
+      expect(changes(excluded, [absence(CAMILLE, sunday, before)], toDefine)).toEqual([]);
     });
   });
 
@@ -141,7 +143,7 @@ describe('Absences modifiées depuis le planning affiché (US-094)', () => {
     const known = absence(CAMILLE, MONDAY, '2026-12-10T12:00:00.000Z');
 
     it('son absence déjà connue du calcul ne compte pas', () => {
-      expect(changes(planning, [known])).toEqual([]);
+      expect(changes(planning, [known], [valued(null, CAMILLE)])).toEqual([]);
     });
 
     it('son absence supprimée le fait revenir dans le calcul', () => {
@@ -149,7 +151,19 @@ describe('Absences modifiées depuis le planning affiché (US-094)', () => {
     });
 
     it('une absence remplacée compte aussi', () => {
-      expect(changes(planning, [absence(CAMILLE)])).toEqual(['declared', 'returned']);
+      const valuations = [valued(420, CAMILLE)];
+
+      expect(changes(planning, [absence(CAMILLE)], valuations)).toEqual(['declared', 'returned']);
+    });
+
+    it('revient dans le calcul quand l’absence à définir est supprimée, même s’il en garde une autre', () => {
+      expect(changes(planning, [known], [valued(420, CAMILLE)])).toEqual(['returned']);
+    });
+
+    it('reste écarté tant que la durée d’une absence reste à définir', () => {
+      const toDefine = [valued(null, CAMILLE)];
+
+      expect(changes(planning, [absence(CAMILLE)], toDefine)).toEqual(['declared']);
     });
   });
 });

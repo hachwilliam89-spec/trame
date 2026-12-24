@@ -764,4 +764,31 @@ describe('Panneau « Modifier le scénario » (US-094)', () => {
     await click(restore);
     expect(api.declareAbsence.mock.calls[0]?.[1].reason).toBe('OTHER');
   });
+
+  it('permet d’optimiser quand un salarié écarté redevient éligible, même s’il garde une absence', async () => {
+    const createdAt = '2026-12-10T12:00:00.000Z';
+    const mondayMorning = { startsAt: '2026-12-07T05:00:00Z', endsAt: '2026-12-07T09:00:00Z' };
+    const saturday = { startsAt: '2026-12-11T23:00:00Z', endsAt: '2026-12-12T23:00:00Z' };
+    const own = { employeeId: CAMILLE, reason: 'LEAVE', createdAt } as const;
+    const partial: AbsenceV1 = { id: 'partial', ...own, ...mondayMorning };
+    const wholeDay: AbsenceV1 = { id: 'whole-day', ...own, ...saturday };
+    const valuation = { employeeId: CAMILLE, reference: null, daysToDefine: [] };
+    const planning = generation('A');
+    planning.problem.employees = planning.problem.employees.filter(({ id }) => id !== CAMILLE);
+    planning.excludedEmployees = [{ employeeId: CAMILLE, reason: 'ABSENCE_VALUATION_TO_DEFINE' }];
+    api.week.mockResolvedValue({ latestAttempt: planning, latestSchedule: planning });
+    api.absences.mockResolvedValueOnce([partial, wholeDay]).mockResolvedValue([wholeDay]);
+    api.absenceValuations
+      .mockResolvedValueOnce([{ ...valuation, status: 'TO_DEFINE', absenceMinutes: null }])
+      .mockResolvedValue([{ ...valuation, status: 'VALUED', absenceMinutes: 420 }]);
+    await openPanel('Absences');
+    expect(button(panel(), 'Optimiser').disabled).toBe(true);
+
+    await click(
+      button(panel(), 'Supprimer l’absence de Camille Laurent, le lun. 7, de 06:00 à 10:00'),
+    );
+
+    expect(modifications()).toEqual(['Camille Laurent, de nouveau dans le calcul']);
+    expect(button(panel(), 'Optimiser').disabled).toBe(false);
+  });
 });

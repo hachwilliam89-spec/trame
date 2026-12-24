@@ -80,7 +80,7 @@ function absenceLabel(
   weekStartsOn: string,
 ): string {
   if (modification.change === 'returned') {
-    return `${employeeName(modification.employeeId, catalog)}, absence à valoriser supprimée`;
+    return `${employeeName(modification.employeeId, catalog)}, de nouveau dans le calcul`;
   }
   if (modification.change === 'revalued') {
     const { employeeId, before, after } = modification;

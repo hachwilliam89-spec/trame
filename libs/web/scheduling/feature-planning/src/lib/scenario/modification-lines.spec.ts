@@ -83,7 +83,7 @@ describe('Liste des modifications (US-094)', () => {
       },
     ]);
 
-    expect(line?.text).toBe('Camille Laurent, absence à valoriser supprimée');
+    expect(line?.text).toBe('Camille Laurent, de nouveau dans le calcul');
     expect(line?.canRestore).toBe(false);
   });
 
