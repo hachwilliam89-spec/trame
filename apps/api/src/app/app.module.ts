@@ -1,19 +1,20 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { DatabaseModule, DatabaseReadiness } from '@trame/api/database';
+import { Database, DatabaseModule, DatabaseReadiness } from '@trame/api/database';
 import { ScheduleGenerationModule, SchedulingModule } from '@trame/api/scheduling/infrastructure';
 import { OrganizationModule } from '@trame/api/organization/infrastructure';
 import { AuthModule } from '@trame/platform/auth';
-import { CLOCK, type Clock, ClockModule } from '@trame/platform/clock';
+import { CLOCK, ClockModule } from '@trame/platform/clock';
 import { ConfigModule } from '@trame/platform/config';
 import { HealthModule } from '@trame/platform/health';
 import { IdsModule } from '@trame/platform/ids';
 import { LoggingModule } from '@trame/platform/logging';
 import { ProblemDetailsModule } from '@trame/platform/problem-details';
 import { type Env, envSchema } from '../config/env.schema';
+import { DemoAccessModule } from './demo/access/demo-access.module';
 import { demandModule, rulesModule, staffModule } from './context-modules';
 import { SchedulingWeekPlanningModule } from './scheduling/scheduling-week-planning.module';
-import { trameActorResolver } from './trame-actor-resolver';
+import { trameAuthOptions } from './trame-auth-options';
 
 @Module({
   imports: [
@@ -36,10 +37,8 @@ import { trameActorResolver } from './trame-actor-resolver';
     }),
     HealthModule.forRoot({ indicators: [DatabaseReadiness] }),
     AuthModule.forRootAsync({
-      inject: [ConfigService, CLOCK],
-      useFactory: (config: ConfigService<Env, true>, clock: Clock) => ({
-        resolveActor: trameActorResolver(config, clock),
-      }),
+      inject: [ConfigService, CLOCK, Database],
+      useFactory: trameAuthOptions,
     }),
     IdsModule,
     // Contextes métier.
@@ -49,6 +48,7 @@ import { trameActorResolver } from './trame-actor-resolver';
     staffModule,
     demandModule,
     rulesModule,
+    DemoAccessModule,
   ],
 })
 export class AppModule {}

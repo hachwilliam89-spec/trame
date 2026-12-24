@@ -31,25 +31,30 @@ export class PrepareDemo {
   ) {}
 
   execute(organizationId: string): Promise<PreparedDemo> {
-    return this.unitOfWork.run(organizationId, async (steps) => {
-      const existing = await steps.generations.findByKey(organizationId, INITIAL_PLANNING_KEY);
-      if (existing !== undefined) {
-        return preparedDemoOf(existing);
-      }
-      const { siteId, weekStartsOn } = await fillEmptyOrganization(
-        steps,
-        organizationId,
-        this.clock,
-      );
-      const generation = await steps.startScheduleGeneration.execute({
-        organizationId,
-        siteId,
-        weekStartsOn,
-        key: INITIAL_PLANNING_KEY,
-      });
-      return preparedDemoOf(generation);
-    });
+    return this.unitOfWork.run(organizationId, (steps) =>
+      prepareOrganization(steps, organizationId, this.clock),
+    );
   }
+}
+
+/** La préparation seule, à appeler dans une unité de travail. */
+export async function prepareOrganization(
+  steps: DemoPreparationSteps,
+  organizationId: string,
+  clock: Clock,
+): Promise<PreparedDemo> {
+  const existing = await steps.generations.findByKey(organizationId, INITIAL_PLANNING_KEY);
+  if (existing !== undefined) {
+    return preparedDemoOf(existing);
+  }
+  const { siteId, weekStartsOn } = await fillEmptyOrganization(steps, organizationId, clock);
+  const generation = await steps.startScheduleGeneration.execute({
+    organizationId,
+    siteId,
+    weekStartsOn,
+    key: INITIAL_PLANNING_KEY,
+  });
+  return preparedDemoOf(generation);
 }
 
 function preparedDemoOf({ id, siteId, weekStartsOn }: ScheduleGeneration): PreparedDemo {

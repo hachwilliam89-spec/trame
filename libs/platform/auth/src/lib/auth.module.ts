@@ -3,14 +3,22 @@ import {
   type InjectionToken,
   Module,
   type ModuleMetadata,
+  type Provider,
 } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
-import { ACTOR_RESOLVER, type ActorResolver } from './actor';
+import {
+  ACTOR_RESOLVER,
+  type ActorResolver,
+  REQUEST_AUTHORIZER,
+  type RequestAuthorizer,
+} from './actor';
 import { AuthGuard } from './auth.guard';
 
 export interface AuthModuleOptions {
   /** Par défaut, aucun utilisateur n'est reconnu : toute route non publique répond 401. */
   resolveActor?: ActorResolver;
+  /** Par défaut, les rôles seuls décident. */
+  authorizeRequest?: RequestAuthorizer;
 }
 
 export interface AuthModuleAsyncOptions {
@@ -19,7 +27,26 @@ export interface AuthModuleAsyncOptions {
   useFactory(...args: unknown[]): AuthModuleOptions | Promise<AuthModuleOptions>;
 }
 
+const AUTH_OPTIONS = Symbol('AUTH_OPTIONS');
+
 const noActor: ActorResolver = () => undefined;
+const rolesOnly: RequestAuthorizer = () => true;
+
+/** Tirés des mêmes options, résolues une seule fois. */
+const guardProviders: Provider[] = [
+  {
+    provide: ACTOR_RESOLVER,
+    inject: [AUTH_OPTIONS],
+    useFactory: ({ resolveActor }: AuthModuleOptions): ActorResolver => resolveActor ?? noActor,
+  },
+  {
+    provide: REQUEST_AUTHORIZER,
+    inject: [AUTH_OPTIONS],
+    useFactory: ({ authorizeRequest }: AuthModuleOptions): RequestAuthorizer =>
+      authorizeRequest ?? rolesOnly,
+  },
+  { provide: APP_GUARD, useClass: AuthGuard },
+];
 
 /** Enregistre `AuthGuard` comme garde globale de l'application. */
 @Module({})
@@ -27,10 +54,7 @@ export class AuthModule {
   static forRoot(options: AuthModuleOptions = {}): DynamicModule {
     return {
       module: AuthModule,
-      providers: [
-        { provide: ACTOR_RESOLVER, useValue: options.resolveActor ?? noActor },
-        { provide: APP_GUARD, useClass: AuthGuard },
-      ],
+      providers: [{ provide: AUTH_OPTIONS, useValue: options }, ...guardProviders],
     };
   }
 
@@ -41,14 +65,11 @@ export class AuthModule {
       imports: options.imports ?? [],
       providers: [
         {
-          provide: ACTOR_RESOLVER,
+          provide: AUTH_OPTIONS,
           inject: options.inject ?? [],
-          useFactory: async (...args: unknown[]): Promise<ActorResolver> => {
-            const { resolveActor } = await options.useFactory(...args);
-            return resolveActor ?? noActor;
-          },
+          useFactory: options.useFactory,
         },
-        { provide: APP_GUARD, useClass: AuthGuard },
+        ...guardProviders,
       ],
     };
   }

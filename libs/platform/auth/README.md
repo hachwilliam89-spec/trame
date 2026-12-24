@@ -7,6 +7,7 @@ Authentification et rôles, indépendants du fournisseur d'identité.
   - Fournisseur d'identité injoignable (le résolveur lève `IdentityProviderUnavailableError`) : `503`. L'accès n'est jamais accordé dans le doute.
   - Sans aucun des rôles de `@RequireRoles(...)` : `403`, journalisé avec l'identifiant opaque de l'utilisateur, le modèle de route (`/sites/:siteId`, sans query string) et les rôles requis.
 - `AuthModule.forRootAsync({ imports?, inject, useFactory })` : même chose, avec un résolveur construit à partir de dépendances injectées (configuration, horloge).
+- `authorizeRequest?` (dans les mêmes options) : contrôle propre à l'application, appelé après les rôles sur toute route non publique. `false` donne le même `403` journalisé. Trame s'en sert pour fermer par défaut les routes aux visiteurs de la démonstration (ADR-0039).
 - `Actor` : `userId`, `organizationId`, `roles`. Injecté dans un contrôleur par `@CurrentActor()`.
 - `ActorResolver` : la fonction qui retrouve l'utilisateur d'une requête. C'est le seul point à remplacer pour brancher un fournisseur d'identité. Par défaut, aucun utilisateur n'est reconnu.
 

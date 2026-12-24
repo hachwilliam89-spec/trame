@@ -19,6 +19,15 @@ export type ActorResolver = (request: Request) => Actor | undefined | Promise<Ac
 /** Jeton d'injection de l'`ActorResolver`. */
 export const ACTOR_RESOLVER = Symbol('ACTOR_RESOLVER');
 
+/**
+ * Contrôle propre à l'application, appelé après l'authentification et les rôles, sur toute route
+ * non publique. `false` refuse la requête (403, journalisé).
+ */
+export type RequestAuthorizer = (actor: Actor, request: Request) => boolean;
+
+/** Jeton d'injection du `RequestAuthorizer`. */
+export const REQUEST_AUTHORIZER = Symbol('REQUEST_AUTHORIZER');
+
 /** Requête après passage de `AuthGuard`. */
 export interface AuthenticatedRequest extends Request {
   actor?: Actor;

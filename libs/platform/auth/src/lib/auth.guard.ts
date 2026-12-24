@@ -7,7 +7,14 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { ProblemDetailsException } from '@trame/platform/problem-details';
-import { ACTOR_RESOLVER, type Actor, type ActorResolver, type AuthenticatedRequest } from './actor';
+import {
+  ACTOR_RESOLVER,
+  type Actor,
+  type ActorResolver,
+  type AuthenticatedRequest,
+  REQUEST_AUTHORIZER,
+  type RequestAuthorizer,
+} from './actor';
 import { IS_PUBLIC_KEY, REQUIRED_ROLES_KEY } from './decorators';
 import { IdentityProviderUnavailableError } from './identity-provider-unavailable.error';
 
@@ -15,7 +22,8 @@ import { IdentityProviderUnavailableError } from './identity-provider-unavailabl
  * Garde globale : toute route exige un utilisateur authentifié, sauf `@Public()`.
  * - Pas d'utilisateur : 401, avec `WWW-Authenticate: Bearer` (RFC 6750). Jamais le motif du refus.
  * - Fournisseur d'identité injoignable : 503. Faute de pouvoir vérifier, l'accès n'est pas accordé.
- * - Utilisateur sans aucun des rôles de `@RequireRoles()` : 403, journalisé.
+ * - Utilisateur sans aucun des rôles de `@RequireRoles()`, ou refusé par le contrôle propre à
+ *   l'application (`authorizeRequest`) : 403, journalisé.
  */
 @Injectable()
 export class AuthGuard implements CanActivate {
@@ -24,6 +32,7 @@ export class AuthGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
     @Inject(ACTOR_RESOLVER) private readonly resolveActor: ActorResolver,
+    @Inject(REQUEST_AUTHORIZER) private readonly authorizeRequest: RequestAuthorizer,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -42,7 +51,7 @@ export class AuthGuard implements CanActivate {
     request.actor = actor;
 
     const requiredRoles = this.metadata<string[]>(REQUIRED_ROLES_KEY, context) ?? [];
-    if (!hasOneOf(actor, requiredRoles)) {
+    if (!hasOneOf(actor, requiredRoles) || !this.authorizeRequest(actor, request)) {
       this.logDenial(actor, request, requiredRoles);
       throw new ProblemDetailsException({
         status: 403,

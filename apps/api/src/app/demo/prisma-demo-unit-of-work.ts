@@ -24,12 +24,23 @@ export class PrismaDemoUnitOfWork implements DemoUnitOfWork<DemoPreparationSteps
     organizationId: string,
     work: (steps: DemoPreparationSteps) => Promise<Result>,
   ): Promise<Result> {
-    return runAtomically(this.prisma, { timeoutMs: LOADING_TIMEOUT_MS }, async (database) => {
-      await lockDemoLoading(database, organizationId);
+    return runLockedForDemo(this.prisma, organizationId, (database) => {
       const repositories = prismaDemoPreparationRepositories(database);
       return work(assembleDemoPreparationSteps(repositories, this.clock, this.ids));
     });
   }
+}
+
+/** Ouvre la transaction d'une unité de travail et prend d'abord le verrou de l'organisation. */
+export function runLockedForDemo<Result>(
+  prisma: PrismaService,
+  organizationId: string,
+  work: (database: Database) => Promise<Result>,
+): Promise<Result> {
+  return runAtomically(prisma, { timeoutMs: LOADING_TIMEOUT_MS }, async (database) => {
+    await lockDemoLoading(database, organizationId);
+    return work(database);
+  });
 }
 
 /**

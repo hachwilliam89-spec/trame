@@ -50,4 +50,15 @@ describe("environnement de l'API", () => {
       expect(() => validateEnv(envSchema, withoutOne), missing).toThrow(new RegExp(missing));
     }
   });
+
+  it('ferme la démonstration par défaut et n’accepte qu’une origine exacte', () => {
+    const base = { DATABASE_URL: 'postgresql://localhost/trame', ...OIDC };
+    const demoOriginOf = (value: string) =>
+      validateEnv(envSchema, { ...base, DEMO_ORIGIN: value }).DEMO_ORIGIN;
+
+    expect(validateEnv(envSchema, base).DEMO_ORIGIN).toBeUndefined();
+    expect(demoOriginOf('https://demo.test')).toBe('https://demo.test');
+    expect(() => demoOriginOf('https://demo.test/')).toThrow(/DEMO_ORIGIN/);
+    expect(() => demoOriginOf('https://demo.test/planning')).toThrow(/DEMO_ORIGIN/);
+  });
 });
