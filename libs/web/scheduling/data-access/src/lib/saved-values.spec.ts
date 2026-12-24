@@ -82,6 +82,21 @@ describe('Valeurs enregistrées aussitôt (US-094)', () => {
     expect(table.saved().get('samedi')).toBe(2);
   });
 
+  it('enregistre aussi une autre valeur passée à 0 pendant un enregistrement', async () => {
+    const answer = deferred<Table>();
+    store.write.mockReturnValueOnce(answer.promise);
+
+    const saving = table.change('samedi', 1);
+    void table.change('lundi', 0);
+    answer.resolve(tableOf(2, { samedi: 1, lundi: 2 }));
+    await saving;
+
+    expect(store.write).toHaveBeenCalledTimes(2);
+    expect(table.saved().get('samedi')).toBe(1);
+    expect(table.saved().get('lundi')).toBe(0);
+    expect(table.refusal()).toBeUndefined();
+  });
+
   it('regroupe les clics faits pendant un enregistrement : une écriture à la fois, la dernière valeur gagne', async () => {
     const answer = deferred<Table>();
     store.write.mockReturnValueOnce(answer.promise);

@@ -59,12 +59,12 @@
         {{ rulesOpen() ? 'Masquer les règles appliquées' : 'Voir les règles appliquées' }}
       </button>
       } @if (!panelOpen()) {
-      <button #panelOpener type="button" class="scenario-opener" (click)="panelOpen.set(true)">
+      <button #panelOpener type="button" class="scenario-opener" (click)="openPanel()">
         Modifier le scénario
       </button>
       }
     </header>
-    } @if (view(); as view) { @if (changes()) {
+    } @if (view(); as view) { @if (changes() && !panelOpen()) {
     <div class="version-switch view-switch" role="group" aria-label="Version du planning">
       <button type="button" [attr.aria-pressed]="showBefore()" (click)="showBefore.set(true)">
         Avant
@@ -149,11 +149,13 @@
     <!-- Panneau ouvert, il annonce lui-même le décompte et l'issue : une seule annonce à la fois. -->
     <div [class]="'attempt tone-' + message().tone" [attr.role]="panelOpen() ? null : 'status'">
       <p>{{ message().text }}</p>
-      @if (message().action && !panelOpen()) {
-      <button type="button" class="action" [disabled]="isSaving()" (click)="act()">
+      @if (message().action && !panelOpen()) { @if (showsPageAction()) {
+      <button type="button" class="action" [disabled]="!run().canRun" (click)="act()">
         {{ message().actionLabel }}
       </button>
-      }
+      } @else {
+      <p>{{ run().note }}</p>
+      } }
     </div>
     @if (comparisonQuery(); as comparisonQuery) {
     <a

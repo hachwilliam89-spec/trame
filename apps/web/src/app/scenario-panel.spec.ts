@@ -376,6 +376,63 @@ describe('Panneau « Modifier le scénario » (US-094)', () => {
     },
   );
 
+  it('BDD « Rien à recalculer » : panneau fermé, un calcul sans planning ne se relance pas non plus sans modification', async () => {
+    api.start.mockResolvedValueOnce(generation('B', 'INFEASIBLE', 'A'));
+    await openPanel();
+    await removeOneForkliftDriver();
+    await click(button(panel(), 'Optimiser'));
+
+    await click(button(panel(), 'Fermer'));
+    expect(button(page, 'Relancer le calcul').disabled).toBe(false);
+
+    await click(button(page, 'Modifier le scénario'));
+    await click(button(panel(), 'Rétablir : Cariste, sam. 12 matin : 3 → 2'));
+    expect(button(panel(), 'Optimiser').disabled).toBe(true);
+    await click(button(panel(), 'Fermer'));
+
+    expect(page.querySelector('.attempt button')).toBeNull();
+    expect(text(page.querySelector('.attempt'))).toContain(
+      'Modifiez une donnée pour relancer le moteur.',
+    );
+  });
+
+  it('BDD « Semaine sans aucun besoin » : panneau fermé, le premier calcul dit aussi son motif', async () => {
+    api.week.mockResolvedValue({ latestAttempt: null, latestSchedule: null });
+    api.coverage.mockResolvedValue({
+      siteId: SITE,
+      weekStartsOn: MONDAY,
+      needs: [],
+      revision: 2,
+      updatedAt: null,
+    });
+    await openPage();
+
+    expect(page.querySelector('.attempt button')).toBeNull();
+    expect(text(page.querySelector('.attempt'))).toContain('Aucun besoin à couvrir cette semaine');
+  });
+
+  it('laisse lancer le premier calcul quand les données modifiables ne se lisent pas', async () => {
+    api.week.mockResolvedValue({ latestAttempt: null, latestSchedule: null });
+    api.coverage.mockRejectedValue(new TypeError('Failed to fetch'));
+    await openPage();
+
+    expect(button(page, 'Générer le planning').disabled).toBe(false);
+  });
+
+  it('revient au planning d’après à l’ouverture : les modifications se comparent à lui', async () => {
+    const latest = generation('B', 'OPTIMAL', 'A');
+    api.week.mockResolvedValue({ latestAttempt: latest, latestSchedule: latest });
+    await openPage();
+    await click(button(page, 'Avant'));
+    expect(button(page, 'Avant').getAttribute('aria-pressed')).toBe('true');
+
+    await click(button(page, 'Modifier le scénario'));
+    expect(page.querySelector('.version-switch')).toBeNull();
+
+    await click(button(panel(), 'Fermer'));
+    expect(button(page, 'Après').getAttribute('aria-pressed')).toBe('true');
+  });
+
   it('BDD « Modification faite ailleurs entre-temps » : relit, n’écrase rien, propose de remettre', async () => {
     await openPanel();
     api.defineCoverage.mockRejectedValueOnce(new PlanningHttpError(409));

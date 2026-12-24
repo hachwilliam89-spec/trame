@@ -163,7 +163,8 @@ export class PlanningPage {
       hasSchedule: this.planning.latestSchedule() !== null,
       isCalculating: this.planning.isCalculating(),
       isSaving: needs?.saving() === true || rules?.saving() === true,
-      hasNeeds: (needs?.saved().size ?? 0) > 0,
+      // Des besoins illisibles ne sont pas des besoins absents : l'API tranchera.
+      hasNeeds: needs === undefined || needs.saved().size > 0,
       modificationCount: this.modifications().length,
     };
   });
@@ -183,6 +184,8 @@ export class PlanningPage {
   });
   protected readonly isCalculating = this.planning.isCalculating;
   protected readonly isSaving = computed(() => this.runFacts().isSaving);
+  /** Le bouton de la page suit les mêmes conditions que celui du panneau ; il reste en place pendant un enregistrement. */
+  protected readonly showsPageAction = computed(() => this.run().canRun || this.isSaving());
   protected readonly panelOpen = signal(false);
   protected readonly rulesOpen = signal(false);
 
@@ -200,6 +203,7 @@ export class PlanningPage {
 
   /** Lance le calcul ou reprend son suivi, puis montre ce qu'il a changé. */
   protected async act(): Promise<void> {
+    if (!this.run().canRun) return;
     const address = this.address();
     const previousId = this.planning.latestSchedule()?.id;
     if (this.runFacts().message.action === 'resume') await this.planning.resume();
@@ -208,6 +212,12 @@ export class PlanningPage {
     const hasLeft = this.destroyRef.destroyed || this.address() !== address;
     if (hasLeft || comparison === undefined || comparison.apres === previousId) return;
     await this.router.navigate(['/planning/comparaison'], { queryParams: comparison });
+  }
+
+  /** Les modifications se comparent au dernier planning : c'est lui que la page montre alors. */
+  protected openPanel(): void {
+    this.showBefore.set(false);
+    this.panelOpen.set(true);
   }
 
   /** Le bouton d'ouverture reprend le focus une fois la page de nouveau affichée. */

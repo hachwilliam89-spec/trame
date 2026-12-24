@@ -85,7 +85,7 @@ export class SavedValues<Source extends { revision: number }> {
       const source = await this.store.write(this.source().revision, this.values(), this.abandoned);
       if (this.abandoned.aborted) return;
       this.sourceState.set(source);
-      this.draftState.update((draft) => differentFrom(sent, draft));
+      this.draftState.update((draft) => chosenSince(sent, draft));
     } catch (error) {
       if (!this.abandoned.aborted) await this.keepRefused(failureOf(error));
     }
@@ -125,9 +125,14 @@ export class SavedValues<Source extends { revision: number }> {
   }
 }
 
-/** Les valeurs de `candidates` qui ne sont pas déjà dans `reference`. */
-function differentFrom(reference: ScenarioValues, candidates: ScenarioValues): ScenarioValues {
-  return new Map([...candidates].filter(([key, value]) => (reference.get(key) ?? 0) !== value));
+/** Les valeurs choisies depuis un envoi. Une clé absente de l'envoi n'est pas partie, même à 0. */
+function chosenSince(sent: ScenarioValues, draft: ScenarioValues): ScenarioValues {
+  return new Map([...draft].filter(([key, value]) => sent.get(key) !== value));
+}
+
+/** Les valeurs qui diffèrent de la table enregistrée, où une clé absente vaut 0. */
+function differentFrom(saved: ScenarioValues, candidates: ScenarioValues): ScenarioValues {
+  return new Map([...candidates].filter(([key, value]) => (saved.get(key) ?? 0) !== value));
 }
 
 function failureOf(error: unknown): SaveFailure {
