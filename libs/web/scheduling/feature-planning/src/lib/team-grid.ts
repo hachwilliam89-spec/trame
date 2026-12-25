@@ -144,7 +144,12 @@ export class TeamGrid {
     this.searchField()?.nativeElement.focus();
   }
 
+  /** Un second appui sur le même créneau referme son détail. */
   protected inspect(row: TeamRow, date: string, cell: TeamCell): void {
+    if (this.isInspected(row, cell)) {
+      this.selectedCell.set(undefined);
+      return;
+    }
     this.selectedCell.set({ employeeId: row.employeeId, date, shiftId: cell.shiftId });
   }
 

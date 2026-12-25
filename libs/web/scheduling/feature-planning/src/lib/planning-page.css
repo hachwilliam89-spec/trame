@@ -362,16 +362,24 @@ tr-planning-page .day-abbr {
     margin-inline-start: 0;
   }
   tr-planning-page .week-grid .employee-column {
-    width: 49%;
+    width: 44%;
   }
   tr-planning-page .week-grid :is(th, td).weekly-hours {
-    width: 72px;
+    width: 86px;
+    line-height: 1.35;
   }
-}
-@media (pointer: coarse) {
-  tr-planning-page
-    :is(.quiet-button, .view-switch button, .day-switch button, .search input, .week-grid .shift) {
-    min-height: 44px;
+  /* Le tableau est plus long que l'écran : le détail reste sous les yeux, en bas. */
+  tr-planning-page .assignment-detail:not(:empty) {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 1;
+    margin: 0;
+    padding: 14px 18px;
+    border-top: 1px solid var(--line-strong);
+  }
+  /* La fin de la page reste accessible au-dessus du détail. */
+  tr-planning-page:has(.assignment-detail:not(:empty)) {
+    padding-bottom: 76px;
   }
 }
 
@@ -457,8 +465,8 @@ tr-planning-page .engine-pill::before {
   background: var(--brand-warp);
 }
 tr-planning-page .week-facts {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 1px;
   margin: 16px 0 0;
   border: 1px solid var(--line);
@@ -466,7 +474,9 @@ tr-planning-page .week-facts {
   overflow: hidden;
   background: var(--line);
 }
+/* La dernière ligne se remplit toujours : pas de case vide quand les cinq chiffres se replient. */
 tr-planning-page .week-facts > div {
+  flex: 1 1 150px;
   padding: 12px 14px;
   background: var(--surface);
 }
@@ -727,4 +737,40 @@ tr-planning-page .week-facts .version-delta {
 }
 tr-planning-page .week-facts.degraded .version-delta {
   color: var(--warning);
+}
+
+@media (max-width: 560px) {
+  /* Les jours sur une seule ligne. */
+  tr-planning-page .day-switch {
+    display: flex;
+    flex-wrap: nowrap;
+  }
+  tr-planning-page .day-switch button {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 4px 0;
+    line-height: 1.35;
+  }
+}
+
+/* Au doigt : 44 px au moins. En dernier, pour l'emporter sur les tailles de base. */
+@media (pointer: coarse) {
+  tr-planning-page .week-step {
+    width: 44px;
+    height: 44px;
+  }
+  tr-planning-page :is(.planning-change-week, .planning-comparison-link) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin-block: 0;
+  }
+  /* Le raccourci « / » demande un clavier. */
+  tr-planning-page .search kbd {
+    display: none;
+  }
+  tr-planning-page
+    :is(.quiet-button, .view-switch button, .day-switch button, .search input, .week-grid .shift) {
+    min-height: 44px;
+  }
 }
