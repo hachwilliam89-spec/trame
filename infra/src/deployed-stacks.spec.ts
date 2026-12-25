@@ -17,7 +17,7 @@ const KEYCLOAK_DOCKERFILE = join(__dirname, '../docker/keycloak.Dockerfile');
 const APPLICATION_IMAGE = /^ghcr\.io\/hachwilliam89-spec\/trame-[a-z]+@sha256:[0-9a-f]{64}$/;
 const SENSITIVE_VARIABLE = /PASSWORD|SECRET|TOKEN|DATABASE_URL|AMQP_URL/;
 const KEYCLOAK_PUBLIC_RULE =
-  'Host(`auth.trame.wkhach.dev`) && (PathPrefix(`/realms/trame-staging/`) || PathPrefix(`/resources/`))';
+  'Host(`auth.trame.wkhach.dev`) && (PathPrefix(`/realms/trame-staging/`) || PathPrefix(`/realms/trame-production/`) || PathPrefix(`/resources/`))';
 
 interface NamedService {
   stack: string;
@@ -127,7 +127,7 @@ describe('stacks des environnements déployés (US-005 B2a)', () => {
     }
   });
 
-  it('n’ouvre de Keycloak que le realm de staging et les ressources des pages de connexion', () => {
+  it('n’ouvre de Keycloak que les realms du staging et de la production, et les ressources des pages de connexion', () => {
     const labels = service('shared', 'keycloak').labels ?? {};
 
     expect(labels['traefik.http.routers.trame-auth.rule']).toBe(KEYCLOAK_PUBLIC_RULE);
@@ -188,6 +188,19 @@ describe('stacks des environnements déployés (US-005 B2a)', () => {
     expect(limit('demo-entry', 'average') + limit('demo-entry', 'burst')).toBe(10);
     expect(labels['traefik.http.middlewares.trame-staging-writes.ratelimit.period']).toBe('1m');
     expect(limit('writes', 'average')).toBeGreaterThan(0);
+  });
+
+  it('laisse plusieurs visiteurs d’un même réseau ouvrir leur planning ensemble (US-092)', () => {
+    const labels = service('staging', 'web').labels ?? {};
+    const limit = (key: string) =>
+      Number(labels[`traefik.http.middlewares.trame-staging-ratelimit.ratelimit.${key}`]);
+    // Mesuré le 25 décembre 2026 sur le staging, dans un navigateur sans cache.
+    const requestsPerOpening = 26;
+    const simultaneousVisitors = 5;
+
+    expect(limit('burst')).toBeGreaterThanOrEqual(simultaneousVisitors * requestsPerOpening);
+    // La réserve se remplit au rythme d'au moins une ouverture par seconde.
+    expect(limit('average')).toBeGreaterThanOrEqual(requestsPerOpening);
   });
 
   it('désigne chaque image applicative par son digest, jamais par une étiquette', () => {

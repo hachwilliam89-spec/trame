@@ -12,6 +12,7 @@ import { MemorySampler } from './lib/rehearsal/container-watch';
 import {
   type ProbeTarget,
   containerAddresses,
+  hostGatewayAddress,
   openAdminTunnel,
   publishedPorts,
   reachableFromOutside,
@@ -103,6 +104,7 @@ describe('répétition du staging (US-005 B2a, étape 4)', () => {
   };
   let versions: RehearsedVersions;
   let authority: TestAuthority;
+  let hostGateway: string;
   let adminTunnel: Server | undefined;
   let browser: Browser | undefined;
   let journey: Journey | undefined;
@@ -122,6 +124,7 @@ describe('répétition du staging (US-005 B2a, étape 4)', () => {
     await trustAuthorityInBrowser(browserTrustDirectory(), authority.certificatePath);
     await writeSecretFiles(root, secrets);
     await runCommand('docker', ['network', 'create', 'edge']);
+    hostGateway = await hostGatewayAddress();
     await containerEvents.start();
     sampler.start();
     await edge('up', '--detach', '--wait', '--wait-timeout', '120');
@@ -238,7 +241,11 @@ describe('répétition du staging (US-005 B2a, étape 4)', () => {
 
   function edge(...args: string[]): Promise<string> {
     return runCommand('docker', ['compose', '--file', EDGE_FILE, ...args], {
-      environment: { ...process.env, TRAME_REHEARSAL_CERTIFICATES: authority.serverDirectory },
+      environment: {
+        ...process.env,
+        TRAME_REHEARSAL_CERTIFICATES: authority.serverDirectory,
+        TRAME_REHEARSAL_HOST_GATEWAY: hostGateway,
+      },
     });
   }
 

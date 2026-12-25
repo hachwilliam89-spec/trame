@@ -66,3 +66,15 @@ it('n’annonce la démonstration que si elle est ouverte explicitement (US-021)
 
   await expect(configure({ WEB_DEMO_OPEN: 'oui' })).rejects.toMatchObject({ code: 1 });
 });
+
+it('prépare la CSP envoyée par nginx avec la seule origine de connexion configurée (US-092)', async () => {
+  await configure();
+  const headers = await readFile(join(directory, 'security-headers.conf'), 'utf8');
+
+  expect(headers).toMatch(/^add_header Content-Security-Policy "[^"\n]+";\n$/);
+  expect(headers).toContain("default-src 'self';");
+  expect(headers).toContain("script-src 'self';");
+  expect(headers).toContain("connect-src 'self' https://auth.trame.wkhach.dev;");
+  expect(headers).toContain("form-action 'self' https://auth.trame.wkhach.dev");
+  expect(headers).not.toContain('AUTH_ORIGIN');
+});

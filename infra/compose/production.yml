@@ -1,0 +1,203 @@
+# Stack de production (US-005 C, #39, ADR-0041) : la même que celle du staging (staging.yml), à ses
+# noms et à la démonstration près. `production-stack.spec.ts` refuse tout autre écart.
+# Lancée par infra/staging/deploy.sh --environment production, avec les digests de la version en
+# service sur le staging. Elle suppose la stack partagée démarrée et provisionnée (shared.yml,
+# infra/provisioning).
+#
+# Variables : TRAME_SECRETS_DIR, dossier des secrets (modèles dans secrets.example/production), et
+# TRAME_<SERVICE>_DIGEST pour chacune des six images.
+# Aucun port publié : seul le front rejoint `edge`, et relaie /api/ vers l'API (ADR-0016).
+name: trame-production
+
+x-application: &application
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ['no-new-privileges:true']
+  tmpfs: ['/tmp:rw,noexec,nosuid,size=64m,mode=1777']
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: '10m', max-file: '3' }
+
+services:
+  migrator:
+    <<: *application
+    image: ghcr.io/hachwilliam89-spec/trame-migrator@${TRAME_MIGRATOR_DIGEST:?}
+    # Ponctuel : applique les migrations puis s'arrête. Redémarré, il masquerait un échec que le
+    # déploiement doit voir.
+    restart: 'no'
+    # DATABASE_URL, avec le rôle trame_production_migrator.
+    env_file:
+      - path: ${TRAME_SECRETS_DIR:?}/migrator.env
+        required: true
+    networks: [data]
+    mem_limit: 256m
+
+  api:
+    <<: *application
+    image: ghcr.io/hachwilliam89-spec/trame-api@${TRAME_API_DIGEST:?}
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: '3000'
+      LOG_LEVEL: info
+      # L'émetteur est l'adresse publique, égale à l'`iss` des jetons ; les clés se lisent en interne.
+      OIDC_ISSUER_URL: https://auth.trame.wkhach.dev/realms/trame-production
+      OIDC_JWKS_URL: http://keycloak:8080/realms/trame-production/protocol/openid-connect/certs
+      OIDC_AUDIENCE: trame-api
+      # Démonstration sans compte, ouverte au public (ADR-0039, ADR-0041).
+      # Pour la fermer, retirer aussi WEB_DEMO_OPEN du front.
+      DEMO_ORIGIN: https://trame.wkhach.dev
+    # DATABASE_URL, avec le rôle trame_production_api.
+    env_file:
+      - path: ${TRAME_SECRETS_DIR:?}/api.env
+        required: true
+    depends_on:
+      migrator: { condition: service_completed_successfully }
+    networks: [production, data, auth]
+    mem_limit: 384m
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3000/api/v1/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  relay:
+    <<: *application
+    image: ghcr.io/hachwilliam89-spec/trame-relay@${TRAME_RELAY_DIGEST:?}
+    # DATABASE_URL (rôle trame_production_api) et AMQP_URL (trame_production_relay, vhost trame-production).
+    env_file:
+      - path: ${TRAME_SECRETS_DIR:?}/relay.env
+        required: true
+    environment: { RELAY_LIVENESS_FILE: /tmp/trame-relay-alive }
+    depends_on:
+      migrator: { condition: service_completed_successfully }
+    networks: [production, data]
+    mem_limit: 256m
+    # La boucle du relais touche RELAY_LIVENESS_FILE toutes les 5 s quand elle tourne connectée
+    # (apps/relay/src/liveness.ts) : sans RabbitMQ ni PostgreSQL, `deploy.sh` revient en arrière.
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "process.exit(Date.now() - require('node:fs').statSync('/tmp/trame-relay-alive').mtimeMs < 20000 ? 0 : 1)",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+
+  engine:
+    <<: *application
+    image: ghcr.io/hachwilliam89-spec/trame-engine@${TRAME_ENGINE_DIGEST:?}
+    # Un seul worker CP-SAT et un CPU, comme au staging (ADR-0041).
+    environment: { ENGINE_MAX_WORKERS: '1' }
+    networks: [production]
+    cpus: 1
+    mem_limit: 512m
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'python',
+          '-c',
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)",
+        ]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  worker:
+    <<: *application
+    image: ghcr.io/hachwilliam89-spec/trame-worker@${TRAME_WORKER_DIGEST:?}
+    environment: { ENGINE_MAX_WORKERS: '1' }
+    # AMQP_URL (trame_production_worker, vhost trame-production).
+    env_file:
+      - path: ${TRAME_SECRETS_DIR:?}/worker.env
+        required: true
+    networks: [production, data]
+    cpus: 1
+    mem_limit: 512m
+    # La boucle du worker touche un fichier à chaque tour, calcul compris. Sans connexion à
+    # RabbitMQ, il vieillit : le conteneur devient malsain et `deploy.sh` revient en arrière.
+    healthcheck:
+      test: ['CMD', 'python', '-m', 'trame_engine.worker.health']
+      interval: 5s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+
+  web:
+    <<: *application
+    image: ghcr.io/hachwilliam89-spec/trame-web@${TRAME_WEB_DIGEST:?}
+    environment:
+      WEB_AUTH_SERVER_URL: https://auth.trame.wkhach.dev
+      WEB_AUTH_REALM: trame-production
+      WEB_AUTH_CLIENT_ID: trame-web
+      WEB_DEMO_OPEN: 'true'
+    # nginx résout `api` une seule fois, au démarrage. Recréée par un déploiement, l'API peut changer
+    # d'adresse : Compose redémarre alors le front, même quand son image n'a pas changé.
+    depends_on:
+      api: { condition: service_healthy, restart: true }
+    networks: [production, edge]
+    mem_limit: 64m
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:8080/health']
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=edge
+      - traefik.http.routers.trame-production-web.rule=Host(`trame.wkhach.dev`)
+      - traefik.http.routers.trame-production-web.entrypoints=websecure
+      - traefik.http.routers.trame-production-web.middlewares=trame-production-ratelimit
+      # Mesuré en ligne le 25 décembre 2026 : ouvrir le planning envoie 26 requêtes presque d'un coup.
+      # Des visiteurs derrière une même box partagent une adresse : une rafale de 50 en refusait dès
+      # la deuxième ouverture. 200 en laissent passer sept ensemble.
+      - traefik.http.middlewares.trame-production-ratelimit.ratelimit.average=50
+      - traefik.http.middlewares.trame-production-ratelimit.ratelimit.burst=200
+      # Entrées en démonstration (US-021) : par adresse IP, cinq d'un coup puis cinq par heure, donc
+      # jamais plus de dix sur une heure. Traefik garde l'adresse, Trame ne l'enregistre pas.
+      - traefik.http.routers.trame-production-demo-entry.rule=Host(`trame.wkhach.dev`) && Path(`/api/v1/demo/session`) && Method(`POST`)
+      - traefik.http.routers.trame-production-demo-entry.entrypoints=websecure
+      - traefik.http.routers.trame-production-demo-entry.priority=300
+      - traefik.http.routers.trame-production-demo-entry.service=trame-production-web
+      - traefik.http.routers.trame-production-demo-entry.middlewares=trame-production-ratelimit,trame-production-demo-entry
+      - traefik.http.middlewares.trame-production-demo-entry.ratelimit.average=5
+      - traefik.http.middlewares.trame-production-demo-entry.ratelimit.period=1h
+      - traefik.http.middlewares.trame-production-demo-entry.ratelimit.burst=5
+      # Toute autre écriture, quel que soit le compte ou la session (US-092). À mesurer, comme les
+      # quotas de l'API : une personne qui modifie le scénario à la main reste loin en dessous.
+      - traefik.http.routers.trame-production-writes.rule=Host(`trame.wkhach.dev`) && PathPrefix(`/api/`) && !Method(`GET`) && !Method(`HEAD`)
+      - traefik.http.routers.trame-production-writes.entrypoints=websecure
+      - traefik.http.routers.trame-production-writes.priority=200
+      - traefik.http.routers.trame-production-writes.service=trame-production-web
+      - traefik.http.routers.trame-production-writes.middlewares=trame-production-ratelimit,trame-production-writes
+      - traefik.http.middlewares.trame-production-writes.ratelimit.average=30
+      - traefik.http.middlewares.trame-production-writes.ratelimit.period=1m
+      - traefik.http.middlewares.trame-production-writes.ratelimit.burst=40
+      - traefik.http.services.trame-production-web.loadbalancer.server.port=8080
+
+networks:
+  # Les services de la production entre eux, sans accès extérieur.
+  production:
+    name: trame-production
+    internal: true
+  data:
+    name: trame-data
+    external: true
+  auth:
+    name: trame-auth
+    external: true
+  edge:
+    name: edge
+    external: true

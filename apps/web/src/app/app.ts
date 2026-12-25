@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -10,7 +11,14 @@ import {
   DestroyRef,
 } from '@angular/core';
 import { DemoVisit, isDemoVisitor, WebSession } from '@trame/web/auth/data-access';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import {
+  isActive,
+  type IsActiveMatchOptions,
+  Router,
+  RouterLink,
+  RouterLinkActive,
+  RouterOutlet,
+} from '@angular/router';
 import {
   canManagePlanning,
   ComparisonState,
@@ -26,6 +34,17 @@ import { DEMO_ENDED, entryNotice } from './demo/demo-notice';
 import { LandingPage } from './landing/landing-page';
 import { ThemePreference } from './theme/theme-preference';
 import { ThemeSwitch } from './theme/theme-switch';
+
+const LEGAL_ADDRESS = '/mentions-legales';
+
+/** Le planning et sa comparaison forment une seule rubrique, quels que soient leurs paramètres. */
+const PLANNING_SECTION: IsActiveMatchOptions = {
+  paths: 'subset',
+  queryParams: 'ignored',
+  matrixParams: 'ignored',
+  fragment: 'ignored',
+};
+
 @Component({
   selector: 'tr-root',
   imports: [DemoBar, RouterLink, RouterLinkActive, RouterOutlet, LandingPage, ThemeSwitch],
@@ -45,6 +64,18 @@ export class App {
   protected readonly canOpenPlanning = computed(() => canManagePlanning(this.session.identity()));
   /** L'accueil reste affiché jusqu'au planning : la page de diagnostic n'apparaît pas entre-temps. */
   protected readonly isOpeningDemo = signal(false);
+  private readonly opensOnLegalPage = inject(Location).path().split('?')[0] === LEGAL_ADDRESS;
+  private readonly isLegalAddress = isActive(LEGAL_ADDRESS, this.router);
+  /** Avant la fin de la première navigation, seule l'adresse dit quelle page s'ouvre. */
+  private readonly isLegalPage = computed(() => {
+    const isFirstPageOpening = this.router.lastSuccessfulNavigation() === null;
+    return this.isLegalAddress() || (isFirstPageOpening && this.opensOnLegalPage);
+  });
+  /** Les mentions légales se lisent sans compte ; toute autre page demande une session. */
+  protected readonly isPageShown = computed(
+    () =>
+      this.isLegalPage() || (this.session.status() === 'authenticated' && !this.isOpeningDemo()),
+  );
   private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');
   protected readonly isVisitor = computed(() => isDemoVisitor(this.session.identity()));
   /** Un visiteur a une seule semaine préparée : le menu la rouvre directement. */
@@ -52,6 +83,7 @@ export class App {
     const session = this.demo.session();
     return session === undefined ? null : demoPlanningQuery(session);
   });
+  protected readonly planningSection = PLANNING_SECTION;
   protected readonly demoNotice = computed(() => {
     const failure = this.demo.failure();
     if (failure !== undefined) return entryNotice(failure);

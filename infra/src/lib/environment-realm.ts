@@ -1,6 +1,6 @@
 import { BROWSER_FLOW_ALIAS, MANDATORY_TOTP_FLOWS } from './mandatory-totp-flow';
 
-/** Paramètres d'un realm d'environnement déployé (staging, puis production). */
+/** Paramètres d'un realm d'environnement déployé (staging ou production). */
 export interface RealmEnvironment {
   /** Nom du realm, qui fixe l'émetteur : `https://auth.trame.wkhach.dev/realms/<nom>`. */
   realmName: string;
@@ -17,6 +17,11 @@ export const DEPLOYED_REALMS: Record<string, RealmEnvironment> = {
     realmName: 'trame-staging',
     displayName: 'Trame — staging',
     applicationOrigin: 'https://staging.trame.wkhach.dev',
+  },
+  'trame-production': {
+    realmName: 'trame-production',
+    displayName: 'Trame',
+    applicationOrigin: 'https://trame.wkhach.dev',
   },
 };
 

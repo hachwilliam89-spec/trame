@@ -10,6 +10,20 @@ import { resolve, extname, sep } from 'node:path';
 
 import type { TestCertificate } from './test-certificate';
 
+/** Les routes de l'application, servies par `index.html` comme le fait nginx (`try_files`). */
+const APPLICATION_ROUTES = [
+  '/',
+  '/oidc-callback',
+  '/planning',
+  '/planning/comparaison',
+  '/mentions-legales',
+];
+
+const CONTENT_SECURITY_POLICY_FILE = resolve(
+  __dirname,
+  '../../docker/web/content-security-policy.txt',
+);
+
 /** Sert le vrai build Angular et son proxy, sur une origine isolée de chaque test. */
 export async function startWebServer(options: {
   port: number;
@@ -86,10 +100,8 @@ async function serveAsset(
     );
     return;
   }
-  // Les routes de l'application, servies par `index.html` comme le fait nginx (`try_files`).
-  const relative = ['/', '/oidc-callback', '/planning', '/planning/comparaison'].includes(path)
-    ? '/index.html'
-    : decodeURIComponent(path);
+  response.setHeader('Content-Security-Policy', await contentSecurityPolicy(options.issuerOrigin));
+  const relative = APPLICATION_ROUTES.includes(path) ? '/index.html' : decodeURIComponent(path);
   const file = resolve(root, '.' + relative);
   if (!file.startsWith(root + sep)) {
     response.writeHead(404);
@@ -111,4 +123,10 @@ async function serveAsset(
     response.writeHead(404);
     response.end();
   }
+}
+
+/** La CSP de production : les parcours dans les navigateurs échouent si elle bloque l'application. */
+async function contentSecurityPolicy(issuerOrigin: string): Promise<string> {
+  const policy = await readFile(CONTENT_SECURITY_POLICY_FILE, 'utf8');
+  return policy.replaceAll('AUTH_ORIGIN', issuerOrigin).replaceAll('\n', ' ').trim();
 }

@@ -1,6 +1,6 @@
 <a class="skip-link" href="#main">Aller au contenu</a>
 <div class="app-window">
-  <header class="app-header">
+  <header class="app-header" [class.visitor-header]="isVisitor()">
     <a class="brand-home" routerLink="/" aria-label="Trame, accueil">
       <img
         [src]="theme() === 'dark' ? '/trame-logo-dark.svg' : '/trame-logo.svg'"
@@ -25,6 +25,7 @@
         routerLink="/planning"
         [queryParams]="planningQuery()"
         routerLinkActive="active"
+        [routerLinkActiveOptions]="planningSection"
         ariaCurrentWhenActive="page"
         >Planning</a
       >
@@ -43,10 +44,12 @@
   <tr-demo-bar role="region" aria-label="Votre démonstration" [session]="demoSession" />
   }
   <main #main id="main" class="main-content" tabindex="-1">
-    @if (session.status() === 'authenticated' && !isOpeningDemo()) {<router-outlet /> @if
-    (!isVisitor()) {
-    <footer>
+    @if (isPageShown()) {<router-outlet /> @if (session.status() === 'authenticated') {
+    <footer class="app-footer">
+      <a routerLink="/mentions-legales">Mentions légales</a>
+      @if (!isVisitor()) {
       <button type="button" class="text-action" (click)="logout()">Se déconnecter</button>
+      }
     </footer>
     } } @else if (session.status() === 'loading') {
     <h1>Préparation de votre espace…</h1>

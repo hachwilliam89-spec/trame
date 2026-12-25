@@ -369,6 +369,12 @@ describe('Page Planning', () => {
     expect(buttons.map((button) => button.getAttribute('aria-pressed'))).toEqual(['false', 'true']);
     expect(text(page.querySelector('.assignment-detail'))).toContain('19 h–21 h');
 
+    // Un second appui referme le détail, qui recouvre le bas de l'écran sur téléphone.
+    buttons[1]?.click();
+    await fixture.whenStable();
+    expect(buttons[1]?.getAttribute('aria-pressed')).toBe('false');
+    expect(text(page.querySelector('.assignment-detail'))).toBe('');
+
     buttonNamed(page, '.view-switch button', 'Jour').click();
     await fixture.whenStable();
     buttonNamed(page, '.day-switch button', 'Lun. 23').click();

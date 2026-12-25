@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import type { DemoNotice } from '../demo/demo-notice';
 import { ThemePreference } from '../theme/theme-preference';
 
@@ -10,6 +11,7 @@ import { ThemePreference } from '../theme/theme-preference';
  */
 @Component({
   selector: 'tr-landing-page',
+  imports: [RouterLink],
   templateUrl: './landing-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

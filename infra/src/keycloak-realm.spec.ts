@@ -82,6 +82,7 @@ interface ClientScopes {
 describe.each([
   ['de développement', '../keycloak/trame-realm.json'],
   ['du staging', '../keycloak/generated/trame-staging-realm.json'],
+  ['de la production', '../keycloak/generated/trame-production-realm.json'],
 ])('clients applicatifs du realm %s', (_environment, realmFile) => {
   let applicationClients: ClientScopes[];
 

@@ -252,6 +252,8 @@ Les autres contrôles arrivent avec le risque qu'ils couvrent :
 
 > Cadrage dans [#39](https://github.com/hachwilliam89-spec/trame/issues/39) et [docs/deploiement.md](deploiement.md). Première tranche : images et preuve locale/CI ([#40](https://github.com/hachwilliam89-spec/trame/issues/40)), scénarios et plan validés par Kim le 5 novembre 2026 ; livrée par [#42](https://github.com/hachwilliam89-spec/trame/pull/42). Publication des images (B1, [#44](https://github.com/hachwilliam89-spec/trame/issues/44)) livrée le 6 novembre 2026 par [#45](https://github.com/hachwilliam89-spec/trame/pull/45) : images scannées, avec SBOM et provenance, signées sans clé pour leur commit, et un manifeste de version signé. Reste le staging (B2), après US-013, qui reste préalable à la mise en service. Livraison continue révisée le 16 novembre 2026 (ADR-0035) : déploiement à la demande, répété sur le commit visé puis approuvé, plutôt qu'à chaque fusion.
 
+> Production cadrée et plan validé par Kim le 25 décembre 2026 ([ADR-0041](adr/0041-production-sur-le-vps-partage.md)) : promotion du commit en service sur le staging, sans attendre les tags de semantic-release ; production fermée par sa configuration plutôt que par une authentification Traefik ; moteur à la taille du staging. Les sauvegardes hors du serveur (US-008) suivent l'ouverture.
+
 ```gherkin
 Scénario: Livraison continue sur staging
   Quand une PR est mergée sur main
@@ -293,6 +295,8 @@ Inclus :
 ### US-007 — Observabilité de base et alertes (S)
 
 > **Reportée le 6 novembre 2026** avant l'ouverture de la démo publique (US-092) : le métier passe d'abord. Les logs structurés et les sondes existants suffisent au staging.
+
+> **Découpée le 25 décembre 2026**, avec Kim. Avant l'ouverture : une surveillance extérieure du site toutes les 3 minutes, et le parcours d'un visiteur contrôlé quatre fois par jour par GitHub (`visitor-check.yml`). Après l'ouverture : tout ce qui suit.
 
 - OpenTelemetry dans l'API et le moteur. Une trace relie la requête HTTP, le message RabbitMQ et la résolution.
 - Prometheus, Loki, Tempo et Grafana avec des rétentions bornées. Un dashboard « Santé » : latence, erreurs, durée des résolutions, files.
@@ -895,6 +899,7 @@ Scénario: Délai de prévenance
 - Conforme à la maquette « Trame — planning moderne » (US-012) et performante avec 40 employés × 7 jours : en-tête de semaine et navigation, chiffres de la semaine, couverture par créneau en tête de chaque jour, salariés groupés par poste, heures face aux bornes du contrat, recherche d'un salarié, panneau du créneau choisi, thèmes clair et sombre, mobile.
 - Intégrée par tranches, après chaque capacité back du jalon 2. Les actions dont le back n'existe pas encore ne sont pas affichées.
 - Découpage validé le 24 novembre, une PR par tranche : (1) en-tête, navigation entre semaines, pastille du moteur, chiffres de la semaine (« Contraintes du moteur respectées » et le nombre de règles de `outcome.checkedRules`), heures face au contrat et absences, lues dans l'instantané de la génération affichée (#114) ; (2) grille : couverture en tête de chaque jour, groupes par poste le plus souvent occupé, habilitations et leur échéance relue dans la semaine affichée, horaires réels, bande d'heures sur le maximum hebdomadaire du calcul, recherche, vues Semaine, Jour et Par poste, qui remplace la section « Couverture du site » (#117) ; (3) panneau du créneau, mobile, thème sombre et parcours Playwright avec axe sur Chromium, Firefox et WebKit. « Publier la semaine » et « Pourquoi ce manque / Pistes » attendent leur back.
+- Finitions pour téléphone validées par Kim le 25 décembre 2026 : détail d'un créneau en bas de l'écran, en-tête du visiteur sur une ligne, commandes de 44 px au moins au toucher.
 
 ### US-072 — Drag & drop avec PE
 
@@ -1040,7 +1045,7 @@ Scénario: Quota de génération
 ### US-093 — Licence, sécurité et mentions légales
 
 - `LICENSE` (MIT) et `SECURITY.md` vérifiés (présents depuis US-002).
-- Page de mentions légales sur la démo (éditeur, hébergeur OVH).
+- Page de mentions légales sur la démo (`/mentions-legales` : éditeur non professionnel, hébergeur OVH, données, cookies). Elle annonce que le journal des visites ne garde pas l'adresse IP : la publier après le changement correspondant de `vps-edge`.
 - Aucun traceur, donc pas de bandeau cookies.
 
 ### US-094 — Scénario de démonstration manipulable

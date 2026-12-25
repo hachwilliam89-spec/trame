@@ -1,5 +1,13 @@
 import { randomUUID } from 'node:crypto';
-import { chromium, firefox, webkit, type Browser, type Locator, type Page } from 'playwright';
+import {
+  chromium,
+  devices,
+  firefox,
+  webkit,
+  type Browser,
+  type Locator,
+  type Page,
+} from 'playwright';
 import AxeBuilder from '@axe-core/playwright';
 import { compose, type ComposeOptions } from './lib/compose';
 import {
@@ -258,6 +266,138 @@ describe('Front Guidé construit et chaîne réelle', () => {
       }
     }, 180_000);
   }
+
+  /** Hauteur des commandes visibles, sous le seuil de 44 px retenu pour le toucher. */
+  async function smallTouchTargets(page: Page): Promise<string[]> {
+    return page
+      .locator('main :is(button, select, a[href], summary, .scenario-check):visible')
+      .evaluateAll((controls) =>
+        controls
+          .map((control) => ({
+            name: control.getAttribute('aria-label') ?? control.textContent?.trim() ?? '',
+            height: Math.round(control.getBoundingClientRect().height),
+          }))
+          .filter((control) => control.height < 44)
+          .map((control) => `${control.name} : ${control.height} px`),
+      );
+  }
+
+  /** L'élément tient entièrement dans l'écran, sans défiler. */
+  async function isWhollyOnScreen(element: Locator): Promise<boolean> {
+    return element.evaluate((node) => {
+      const box = node.getBoundingClientRect();
+      return box.height > 0 && box.top >= 0 && box.bottom <= innerHeight;
+    });
+  }
+
+  for (const [name, browserType, device] of [
+    ['Chromium', chromium, devices['Galaxy S24']],
+    ['WebKit', webkit, devices['iPhone 13']],
+  ] as const) {
+    it(`${name} : le visiteur lit et touche son planning sur téléphone (US-071)`, async () => {
+      const browser: Browser = await launchTestBrowser(browserType);
+      const context = await browser.newContext({ ...device, ignoreHTTPSErrors: true });
+      const page = await context.newPage();
+      try {
+        await page.goto(demoWeb.origin);
+        await page.getByRole('button', { name: 'Essayer la démo' }).tap();
+        await page.locator('.week-grid').waitFor({ timeout: 60_000 });
+        const header = page.getByRole('banner');
+        const headerHeight = await header.evaluate((node) => node.getBoundingClientRect().height);
+        // Une seule ligne : le logo mesure 36 px, le sélecteur de thème 40 px.
+        expect.soft(headerHeight).toBeLessThan(80);
+        const firstFigure = page.locator('.week-facts dd').first();
+        expect.soft(await isWhollyOnScreen(firstFigure)).toBe(true);
+        expect.soft(await smallTouchTargets(page)).toEqual([]);
+
+        const lastShift = page.locator('.week-grid .shift').last();
+        await lastShift.tap();
+        const detail = page.locator('.assignment-detail');
+        await detail.getByText('de travail effectif').waitFor();
+        expect.soft(await isWhollyOnScreen(detail)).toBe(true);
+        await noViolations(page);
+        // Le détail recouvre le bas de l'écran : un second appui le referme.
+        await lastShift.tap();
+        await page.locator('.assignment-detail:empty').waitFor({ state: 'attached' });
+        expect(await overflowsHorizontally(page)).toBe(false);
+
+        await page.getByRole('button', { name: 'Modifier le scénario', exact: true }).tap();
+        for (const tab of ['Absences', 'Besoins', 'Créneaux', 'Règles']) {
+          await page.getByRole('button', { name: tab, exact: true }).tap();
+          expect.soft(await smallTouchTargets(page), tab).toEqual([]);
+        }
+        await noViolations(page);
+        await page.getByRole('button', { name: 'Fermer', exact: true }).tap();
+
+        await addOneForklift(page);
+        await optimise(page);
+        expect.soft(await smallTouchTargets(page), 'Comparaison').toEqual([]);
+        await noViolations(page);
+      } finally {
+        await browser.close();
+      }
+    }, 180_000);
+  }
+
+  it('ouvre directement les mentions légales, sans montrer l’accueil (US-093)', async () => {
+    const browser: Browser = await launchTestBrowser(chromium);
+    const context = await browser.newContext({ ignoreHTTPSErrors: true });
+    const page = await context.newPage();
+    try {
+      await page.addInitScript(() => {
+        const watcher = new MutationObserver(() => {
+          if (document.querySelector('tr-landing-page') !== null) {
+            sessionStorage.setItem('accueil-vu', 'oui');
+          }
+        });
+        watcher.observe(document, { childList: true, subtree: true });
+      });
+      await page.goto(`${demoWeb.origin}/mentions-legales`);
+      await page.getByRole('heading', { name: 'Mentions légales', level: 1 }).waitFor();
+      expect(await page.evaluate(() => sessionStorage.getItem('accueil-vu'))).toBeNull();
+
+      // Témoin : l'observateur voit bien l'accueil quand il s'affiche.
+      await page.goto(demoWeb.origin);
+      await page.getByRole('button', { name: 'Essayer la démo' }).waitFor();
+      expect(await page.evaluate(() => sessionStorage.getItem('accueil-vu'))).toBe('oui');
+    } finally {
+      await browser.close();
+    }
+  }, 60_000);
+
+  it('ouvre les mentions légales sans compte, puis ramène le visiteur à sa démonstration (US-093)', async () => {
+    const browser: Browser = await launchTestBrowser(chromium);
+    const context = await browser.newContext({ ignoreHTTPSErrors: true });
+    const page = await context.newPage();
+    const title = page.getByRole('heading', { name: 'Mentions légales', level: 1 });
+    try {
+      await page.goto(`${demoWeb.origin}/mentions-legales`);
+      await title.waitFor();
+      await noViolations(page);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.emulateMedia({ colorScheme: 'dark' });
+      await noViolations(page);
+      expect(await overflowsHorizontally(page)).toBe(false);
+
+      await page.getByRole('link', { name: 'Retour à l’accueil' }).click();
+      await page.getByRole('button', { name: 'Essayer la démo' }).click();
+      await page.locator('.week-grid').waitFor({ timeout: 60_000 });
+      const planningAddress = page.url();
+
+      await page.getByRole('link', { name: 'Mentions légales' }).click();
+      await title.waitFor();
+      // Le lien est en bas du planning : la page doit s'ouvrir sur son titre.
+      expect(await title.evaluate((element) => element.getBoundingClientRect().top)).toBeLessThan(
+        844,
+      );
+      await noViolations(page);
+      await page.getByRole('link', { name: 'Retour à la démonstration' }).click();
+      await page.locator('.week-grid').waitFor();
+      expect(page.url()).toBe(planningAddress);
+    } finally {
+      await browser.close();
+    }
+  }, 120_000);
 
   it('annonce au visiteur l’heure du prochain calcul quand son quota est atteint (US-021)', async () => {
     const browser: Browser = await launchTestBrowser(chromium);

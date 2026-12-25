@@ -81,6 +81,19 @@ tr-scenario-panel .scenario-field :is(select, input) {
   font-size: 16px;
   font-weight: 400;
 }
+/* Safari ignore la hauteur d'une liste native : on retire son apparence, puis on redessine le chevron. */
+tr-planning-page :is(.scenario-field, .planning-picker) select {
+  appearance: none;
+  padding-inline-end: 32px;
+  background-image:
+    linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(-45deg, transparent 50%, currentColor 50%);
+  background-position:
+    right 17px center,
+    right 11px center;
+  background-size: 6px 6px;
+  background-repeat: no-repeat;
+}
 tr-scenario-panel .scenario-check {
   display: flex;
   align-items: center;
@@ -98,7 +111,7 @@ tr-scenario-panel .scenario-fields :is(select, input):focus-visible {
   outline-offset: 2px;
 }
 tr-scenario-panel .scenario-fields:disabled :is(select, input) {
-  background: var(--soft);
+  background-color: var(--soft);
   color: var(--muted);
 }
 tr-scenario-panel .scenario-modifications small {

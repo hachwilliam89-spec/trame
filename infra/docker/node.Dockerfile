@@ -96,6 +96,7 @@ USER root
 RUN apk upgrade --no-cache
 COPY --from=web-assets /workspace/dist/apps/web/browser /usr/share/nginx/html
 COPY infra/docker/web/nginx.conf /etc/nginx/nginx.conf
+COPY infra/docker/web/content-security-policy.txt /content-security-policy.txt
 COPY --chmod=555 infra/docker/web/entrypoint.sh /trame-entrypoint.sh
 USER 101
 EXPOSE 8080

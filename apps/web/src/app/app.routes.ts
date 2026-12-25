@@ -22,5 +22,9 @@ export const appRoutes: Route[] = [
     loadComponent: () =>
       import('@trame/web/scheduling/feature-planning').then((module) => module.PlanningPage),
   },
+  {
+    path: 'mentions-legales',
+    loadComponent: () => import('./legal/legal-page').then((module) => module.LegalPage),
+  },
   { path: '**', redirectTo: '' },
 ];

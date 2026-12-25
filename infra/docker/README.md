@@ -43,7 +43,7 @@ Le bundle Angular reste identique d'un environnement à l'autre. nginx sert `/co
 - `WEB_DEMO_OPEN` : `true` pour proposer « Essayer la démo », avec `DEMO_ORIGIN` sur l'API ; facultatif, `false` par défaut ;
 - le chemin API fixe `/api/v1`, sur la même origine que le front.
 
-Les trois variables `WEB_AUTH_*` sont obligatoires. Aucune valeur rejetée n'est journalisée. La configuration de développement du build Angular est retirée de l'image finale. nginx ne journalise pas les accès ; ses erreurs sont limitées au niveau critique pour éviter les URL et en-têtes présents dans ses diagnostics de requête. La CSP du front reste appliquée par l'application, les en-têtes mutualisés par Traefik seront vérifiés dans la tranche staging.
+Les trois variables `WEB_AUTH_*` sont obligatoires. Aucune valeur rejetée n'est journalisée. La configuration de développement du build Angular est retirée de l'image finale. nginx ne journalise pas les accès ; ses erreurs sont limitées au niveau critique pour éviter les URL et en-têtes présents dans ses diagnostics de requête. nginx envoie la CSP avec chaque page : ses règles sont dans `web/content-security-policy.txt`, et `entrypoint.sh` y place l'origine de connexion. Les autres en-têtes de sécurité viennent de Traefik. `nx serve web` n'envoie pas de CSP ; les tests navigateur (`infra:integration`) appliquent celle de production.
 
 L'API et le relais exigent `DATABASE_URL` ; l'API exige aussi les variables OIDC existantes. Le worker exige `AMQP_URL`. Le migrateur exige une URL dédiée, sans valeur de repli locale. Aucun secret n'est un argument de build. Le fichier de topologie AMQP versionné est inclus dans les images relais et Python.
 

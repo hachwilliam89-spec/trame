@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Déploie sur le staging la version publiée d'un commit de main, ou revient à la version
-# précédente (US-005 B2a, étape 3b, #47).
+# précédente (US-005 B2a, étape 3b, #47). Promeut aussi en production la version en service sur le
+# staging (US-005 C, #39, ADR-0041).
 #
 #   infra/staging/deploy.sh <commit>     déploie la version publiée de ce commit de main
 #   infra/staging/deploy.sh --rollback   revient à la version précédente, de nouveau vérifiée
+#   infra/staging/deploy.sh --environment production <commit> | --rollback
 #
 # Lancé sur le VPS, en root, depuis le clone /opt/trame/source. Déroulé, fichiers et codes de
 # sortie : infra/staging/README.md.
@@ -11,9 +13,6 @@ set -euo pipefail
 # Digests, sauvegardes et journaux ne sont lisibles que par root.
 umask 077
 
-readonly PROJECT='trame-staging'
-readonly PUBLIC_URL='https://staging.trame.wkhach.dev'
-readonly EXPECTED_ISSUER='https://auth.trame.wkhach.dev/realms/trame-staging'
 readonly WAIT_SECONDS=60
 # Contrôles de l'adresse publique : 60 secondes en tout, requêtes et pauses comprises.
 readonly PUBLIC_CHECK_MILLISECONDS=60000
@@ -30,14 +29,6 @@ readonly RUNNING_SERVICES
 script_directory="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly VERIFIER="$script_directory/../../tools/release-images/verify-release.sh"
 
-# TRAME_ROOT ne sert qu'aux tests : sur le VPS, tout est sous /opt/trame.
-readonly root="${TRAME_ROOT:-/opt/trame}"
-readonly source_clone="$root/source"
-readonly environment_directory="$root/staging"
-readonly releases="$environment_directory/releases"
-readonly backups="$environment_directory/backups"
-readonly secrets="$environment_directory/secrets"
-
 fail() {
   echo "$1" >&2
   exit 1
@@ -49,13 +40,47 @@ unavailable() {
 }
 
 usage() {
-  echo 'Usage : deploy.sh <commit de 40 caractères hexadécimaux> | deploy.sh --rollback' >&2
+  echo 'Usage : deploy.sh [--environment staging|production] <commit de 40 caractères' \
+    'hexadécimaux> | --rollback' >&2
   exit 2
 }
 
 step() {
   echo "→ $1"
 }
+
+target_environment='staging'
+if [ "${1:-}" = '--environment' ] && [ "$#" -ge 2 ]; then
+  target_environment="$2"
+  shift 2
+fi
+readonly target_environment
+case "$target_environment" in
+  staging)
+    readonly PUBLIC_URL='https://staging.trame.wkhach.dev'
+    readonly SERVED_WHERE='sur le staging'
+    readonly ITS_SERVICES='services du staging'
+    ;;
+  production)
+    readonly PUBLIC_URL='https://trame.wkhach.dev'
+    readonly SERVED_WHERE='en production'
+    readonly ITS_SERVICES='services de la production'
+    ;;
+  *) usage ;;
+esac
+# Projet Compose, realm et base : les noms posés par le provisionnement (infra/provisioning).
+readonly PROJECT="trame-$target_environment"
+readonly EXPECTED_ISSUER="https://auth.trame.wkhach.dev/realms/trame-$target_environment"
+readonly DATABASE="trame_$target_environment"
+readonly STACK_FILE="infra/compose/$target_environment.yml"
+
+# TRAME_ROOT ne sert qu'aux tests : sur le VPS, tout est sous /opt/trame.
+readonly root="${TRAME_ROOT:-/opt/trame}"
+readonly source_clone="$root/source"
+readonly environment_directory="$root/$target_environment"
+readonly releases="$environment_directory/releases"
+readonly backups="$environment_directory/backups"
+readonly secrets="$environment_directory/secrets"
 
 if [ "$#" -ne 1 ]; then
   usage
@@ -125,7 +150,7 @@ compose_version() {
   done <<<"$assignments"
   env "${environment[@]}" TRAME_SECRETS_DIR="$secrets" docker compose --project-name "$PROJECT" \
     --env-file "$releases/$version.env" \
-    --file "$releases/$version/infra/compose/staging.yml" "$@"
+    --file "$releases/$version/$STACK_FILE" "$@"
 }
 
 # Le vérificateur nomme lui-même le défaut d'une version refusée.
@@ -165,8 +190,8 @@ extract_release_files() {
   step "Extraction des fichiers de $version"
   fetch_commit "$version"
   if ! git -C "$source_clone" archive --output "$work_directory/files.tar" "$version" \
-    infra/compose/staging.yml 2>/dev/null; then
-    fail "infra/compose/staging.yml absent du commit $version : rien n'est préchargé, migré \
+    "$STACK_FILE" 2>/dev/null; then
+    fail "$STACK_FILE absent du commit $version : rien n'est préchargé, migré \
 ni redémarré."
   fi
   rm -rf "$directory.partial"
@@ -194,17 +219,17 @@ find_shared_postgres() {
 
 # Un filet local avant la migration, en attendant la sauvegarde chiffrée hors du VPS (US-008).
 back_up_database() {
-  step 'Sauvegarde de trame_staging'
+  step "Sauvegarde de $DATABASE"
   local container
   if ! container="$(find_shared_postgres)"; then
     fail "PostgreSQL de trame-shared introuvable : rien n'est migré ni redémarré."
   fi
   local backup
-  backup="$backups/trame_staging-$(date -u +%Y%m%dT%H%M%SZ)-avant-${1:0:12}.dump"
-  if ! docker exec "$container" pg_dump --username postgres --dbname trame_staging \
+  backup="$backups/$DATABASE-$(date -u +%Y%m%dT%H%M%SZ)-avant-${1:0:12}.dump"
+  if ! docker exec "$container" pg_dump --username postgres --dbname "$DATABASE" \
     --format custom >"$backup.partial"; then
     rm -f "$backup.partial"
-    fail "Sauvegarde de trame_staging en échec : rien n'est migré ni redémarré."
+    fail "Sauvegarde de $DATABASE en échec : rien n'est migré ni redémarré."
   fi
   mv "$backup.partial" "$backup"
   echo "Sauvegarde : $backup"
@@ -213,7 +238,7 @@ back_up_database() {
 # Avant la bascule, et à part : lancée par `up`, une migration en échec laisserait déjà recréés
 # les services qui n'en dépendent pas.
 migrate_database() {
-  step "Migration de trame_staging vers $1"
+  step "Migration de $DATABASE vers $1"
   if ! compose_version "$1" run --rm --no-deps migrator; then
     fail "Migration vers $1 en échec : les services restent sur la version en service. \
 Procédure : infra/staging/README.md."
@@ -362,14 +387,14 @@ intervention_required() {
   exit 4
 }
 
-# Premier déploiement : il n'y a rien à restaurer. Seuls les services du staging sont arrêtés,
+# Premier déploiement : il n'y a rien à restaurer. Seuls les services de l'environnement sont arrêtés,
 # avec leurs conteneurs gardés pour le diagnostic ; volumes et stack partagée ne sont pas touchés.
 stop_first_version() {
   if ! compose_version "$1" stop; then
-    intervention_required 'Arrêt des services du staging en échec.'
+    intervention_required "Arrêt des $ITS_SERVICES en échec."
   fi
   clear_switch_marker
-  fail "Premier déploiement en échec : services du staging arrêtés. Volumes, données et stack \
+  fail "Premier déploiement en échec : $ITS_SERVICES arrêtés. Volumes, données et stack \
 partagée intacts."
 }
 
@@ -421,7 +446,7 @@ record_success() {
   fi
   write_state current "$version"
   clear_switch_marker
-  echo "Version $version en service sur le staging."
+  echo "Version $version en service $SERVED_WHERE."
 }
 
 check_host() {
@@ -434,7 +459,7 @@ check_host() {
   local directory
   for directory in "$source_clone" "$secrets"; do
     if [ ! -d "$directory" ]; then
-      unavailable "$directory introuvable (runbook du staging)."
+      unavailable "$directory introuvable (runbook : infra/$target_environment/RUNBOOK.md)."
     fi
   done
 }
@@ -454,8 +479,26 @@ check_restorable() {
     return
   fi
   if ! verified_digest_assignments "$1" >/dev/null ||
-    [ ! -f "$releases/$1/infra/compose/staging.yml" ]; then
+    [ ! -f "$releases/$1/$STACK_FILE" ]; then
     unavailable "point de restauration $1 incomplet dans $releases."
+  fi
+}
+
+# Une promotion reprend la version que le staging sert en ce moment : le même commit, donc les
+# mêmes digests signés. Un retour arrière n'y est pas soumis : sa version a déjà été promue.
+check_promotable() {
+  local staging_releases="$root/staging/releases"
+  if [ -f "$staging_releases/$SWITCH_MARKER" ]; then
+    unavailable "une bascule du staging est en cours ou s'est interrompue : l'état du staging est \
+incertain."
+  fi
+  local staging_version=''
+  if [ -f "$staging_releases/current" ]; then
+    staging_version="$(cat "$staging_releases/current")"
+  fi
+  if [ "$1" != "$staging_version" ]; then
+    fail "$1 n'est pas la version en service sur le staging (${staging_version:-aucune}) : rien \
+n'est promu."
   fi
 }
 
@@ -471,6 +514,9 @@ if [ "$mode" = 'rollback' ]; then
   fi
 else
   version="$1"
+  if [ "$target_environment" = 'production' ]; then
+    check_promotable "$version"
+  fi
 fi
 check_restorable "$restore_point"
 verify_release "$version"

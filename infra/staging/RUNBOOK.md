@@ -409,6 +409,35 @@ Aussitôt après, « Essayer la démo » depuis un téléphone en 4G doit encore
 
 Fermer la démonstration : retirer ensemble `DEMO_ORIGIN` et `WEB_DEMO_OPEN` de `staging.yml`, puis déployer. En urgence, revenir à une version d'avant l'ouverture (« Revenir à la version précédente »). Les cookies déjà posés ne donnent alors plus aucun accès.
 
+### Joindre Sigstore en IPv4 (une fois)
+
+`cosign` lit les clés publiques de Sigstore à `tuf-repo-cdn.sigstore.dev`. Depuis le 24 décembre 2026 au moins, cette adresse refuse l'IPv6 du VPS (403) et accepte son IPv4. Comme l'IPv6 est essayé d'abord, toute version est refusée. `trame-sigstore-ipv4.conf` bloque cette seule adresse IPv6 : les connexions passent alors en IPv4. La vérification des signatures ne change pas.
+
+Le blocage complète la configuration réseau de l'hôte. Une route posée à la main ne suffit pas : `systemd-networkd` l'efface quand il est relancé, par exemple par une mise à jour, même sans redémarrage du serveur.
+
+```bash
+network_file="$(networkctl status ens3 --no-pager | sed -n 's/^ *Network File: //p')"
+echo "$network_file"
+```
+
+Attendu : un chemin terminé par `.network`, comme `/run/systemd/network/10-netplan-ens3.network`. Sinon, s'arrêter.
+
+```bash
+install -D -o root -g root -m 644 /opt/trame/source/infra/staging/trame-sigstore-ipv4.conf "/etc/systemd/network/$(basename "$network_file").d/trame-sigstore-ipv4.conf"
+ip -6 route replace unreachable 2600:1901:0:3235::/128
+```
+
+La seconde commande agit tout de suite, le fichier à la prochaine relance du réseau. Après un redémarrage du serveur :
+
+```bash
+ip -6 route show | grep 2600:1901:0:3235
+HOME=$(mktemp -d) cosign initialize >/dev/null 2>&1 && echo 'cosign : ok' || echo 'cosign : refusé'
+```
+
+Attendu : une ligne `unreachable 2600:1901:0:3235::` avec `proto static`, puis `cosign : ok`. Si Sigstore change d'adresse, `cosign` sera de nouveau refusé : comparer avec `getent ahostsv6 tuf-repo-cdn.sigstore.dev`, et corriger le fichier.
+
+Retour arrière : supprimer `trame-sigstore-ipv4.conf` de ce dossier, puis `ip -6 route del unreachable 2600:1901:0:3235::/128`.
+
 ### Livraison continue : mise en place (une fois)
 
 Une clé SSH réservée à GitHub, qui ne peut lancer que `deploy <commit>` ou `rollback` (ADR-0035). Prérequis : cette procédure est fusionnée sur `main`, et le clone du VPS est sur un commit qui la contient (`/opt/trame/source/infra/staging/remote/` existe).

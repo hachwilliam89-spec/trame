@@ -1,0 +1,10 @@
+default-src 'self';
+script-src 'self';
+style-src 'self';
+img-src 'self';
+font-src 'self';
+connect-src 'self' AUTH_ORIGIN;
+object-src 'none';
+base-uri 'self';
+frame-src 'none';
+form-action 'self' AUTH_ORIGIN

@@ -38,7 +38,7 @@ tools/
   dependency-graph/   soumission des dépendances au graphe de GitHub (ADR-0029)
   release-images/     publication des images scannées et signées, vérification d'une version (US-005 B1)
 infra/
-  compose/    dev.yml, staging.yml, prod.yml (US-004, US-005)
+  compose/    dev.yml, shared.yml, staging.yml, production.yml (US-004, US-005)
   keycloak/   export du realm (versionné, US-020)
 docs/
   adr/        une décision par fichier (format MADR)
