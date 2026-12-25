@@ -16,13 +16,11 @@ import {
   planningReturnAddress,
 } from '@trame/web/scheduling/data-access';
 import { appConfig } from './app/app.config';
-import { applyBrowserPolicy } from './app/browser-policy';
 import { App } from './app/app';
 import { browserStorage } from './app/browser-storage';
 
 async function startApplication(): Promise<void> {
   const configuration = await loadWebConfiguration();
-  applyBrowserPolicy(configuration.authServerUrl);
   const session = new WebSession(
     new KeycloakDriver(configuration, location.origin + '/oidc-callback'),
   );
