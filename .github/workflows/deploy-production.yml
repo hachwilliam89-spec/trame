@@ -1,0 +1,82 @@
+name: Mise en production
+
+# Promotion en production de la version en service sur le staging (US-005 C, ADR-0041), à la demande :
+#   gh workflow run deploy-production.yml -f version=<commit en service sur le staging>
+# Pas de répétition ici : cette version a été répétée, puis servie par le staging. deploy.sh refuse
+# toute autre version. Kim approuve l'environnement « production » avant que sa clé, distincte de
+# celle du staging, ne touche le VPS.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Commit en service sur le staging, à promouvoir (40 caractères)
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+# Une seule mise en production à la fois, sans attendre les approbations du staging ; une demande en
+# attente n'en annule pas une autre en cours.
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: Commit de main
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Vérifier que la version est un commit complet de main
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          if [[ ! "$VERSION" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::La version doit être un commit complet (40 caractères hexadécimaux)."
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$VERSION" origin/main; then
+            echo "::error::$VERSION n'est pas sur main : seule une version fusionnée est publiée."
+            exit 1
+          fi
+
+  deploy:
+    name: Déploiement sur le VPS
+    needs: version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    # Approbation de Kim exigée par l'environnement ; ses secrets ne sont lus qu'après elle.
+    environment:
+      name: production
+      url: https://trame.wkhach.dev
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Promouvoir par la commande imposée
+        env:
+          VERSION: ${{ inputs.version }}
+          DEPLOY_KEY: ${{ secrets.PRODUCTION_DEPLOY_KEY }}
+          KNOWN_HOSTS: ${{ secrets.PRODUCTION_KNOWN_HOSTS }}
+        run: infra/staging/remote/ci-ssh.sh "deploy $VERSION"
+
+  public-check:
+    name: Contrôle de l'adresse publique
+    needs: deploy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Vérifier la production et la fermeture de master
+        run: infra/staging/remote/public-check.sh production

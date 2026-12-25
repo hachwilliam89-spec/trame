@@ -49,9 +49,10 @@ describe('commande imposée de la clé de déploiement (trame-deploy-ssh)', () =
     rmSync(workspace, { recursive: true, force: true });
   });
 
-  function request(command: string | undefined): Run {
+  /** Les arguments sont ceux de la commande imposée dans authorized_keys, jamais ceux du client. */
+  function request(command: string | undefined, imposedArguments: string[] = []): Run {
     const requestEnv = command === undefined ? env : { ...env, SSH_ORIGINAL_COMMAND: command };
-    return run(SSH_SCRIPT, [], requestEnv);
+    return run(SSH_SCRIPT, imposedArguments, requestEnv);
   }
 
   function sudoCalls(): string[] {
@@ -78,7 +79,29 @@ describe('commande imposée de la clé de déploiement (trame-deploy-ssh)', () =
     expect(sudoCalls()).toEqual(['-n /usr/local/sbin/trame-deploy rollback']);
   });
 
+  it('ne promeut en production que par la clé de production', () => {
+    const commit = 'a'.repeat(40);
+
+    const promotion = request(`deploy ${commit}`, ['production']);
+    const rollback = request('rollback', ['production']);
+
+    expect(promotion.exitCode).toBe(0);
+    expect(rollback.exitCode).toBe(0);
+    expect(sudoCalls()).toEqual([
+      `-n /usr/local/sbin/trame-deploy --environment production deploy ${commit}`,
+      '-n /usr/local/sbin/trame-deploy --environment production rollback',
+    ]);
+  });
+
+  it('refuse une clé posée pour un environnement inconnu', () => {
+    const result = request('rollback', ['recette']);
+
+    expect(result.exitCode).toBe(64);
+    expect(sudoCalls()).toEqual([]);
+  });
+
   it.each([
+    ['la production demandée avec la clé du staging', '--environment production rollback'],
     ['une session interactive', undefined],
     ['un shell', 'bash'],
     ['un commit abrégé', 'deploy c3f82dd'],
@@ -170,8 +193,24 @@ describe('script root du déploiement (trame-deploy)', () => {
     expect(deployCalls()).toEqual(['A --rollback']);
   });
 
+  it('lance la promotion et le retour arrière de la production', () => {
+    const commit = commitDeployScript('B');
+
+    const promotion = run(ROOT_SCRIPT, ['--environment', 'production', 'deploy', commit], env);
+    const rollback = run(ROOT_SCRIPT, ['--environment', 'production', 'rollback'], env);
+
+    expect(promotion.exitCode).toBe(0);
+    expect(rollback.exitCode).toBe(0);
+    expect(deployCalls()).toEqual([
+      `B --environment production ${commit}`,
+      'B --environment production --rollback',
+    ]);
+  });
+
   it.each([
     ['aucun argument', []],
+    ['un environnement inconnu', ['--environment', 'recette', 'rollback']],
+    ['un environnement sans action', ['--environment', 'production']],
     ['une action inconnue', ['shell']],
     ['un commit abrégé', ['deploy', 'c3f82dd']],
     ['un argument en trop', ['deploy', 'a'.repeat(40), '--rollback']],
@@ -238,5 +277,54 @@ describe('envoi depuis GitHub (ci-ssh.sh)', () => {
 
     expect(result.exitCode).not.toBe(0);
     expect(() => readFileSync(record, 'utf8')).toThrow();
+  });
+});
+
+describe('contrôle de l’adresse publique (public-check.sh)', () => {
+  const CHECK_SCRIPT = join(__dirname, '../staging/remote/public-check.sh');
+  const AUTH_URL = 'https://auth.trame.wkhach.dev';
+  let workspace: string;
+  let record: string;
+
+  /** Un faux curl qui consigne l'adresse demandée, et répond 404 à ce qui doit rester fermé. */
+  beforeEach(() => {
+    workspace = mkdtempSync(join(tmpdir(), 'trame-public-check-'));
+    record = join(workspace, 'curl.log');
+    const fakeCurl = join(workspace, 'curl');
+    writeFileSync(
+      fakeCurl,
+      [
+        '#!/usr/bin/env bash',
+        'url="${!#}"',
+        `echo "$url" >> '${record}'`,
+        'case "$url" in */master/*) printf 404 ;; *) printf 200 ;; esac',
+      ].join('\n'),
+    );
+    chmodSync(fakeCurl, 0o755);
+  });
+
+  afterEach(() => {
+    rmSync(workspace, { recursive: true, force: true });
+  });
+
+  function check(...args: string[]): Run {
+    return run(CHECK_SCRIPT, args, { PATH: `${workspace}:${process.env['PATH'] ?? ''}` });
+  }
+
+  it.each([
+    ['le staging par défaut', [], 'https://staging.trame.wkhach.dev/', 'trame-staging'],
+    ['la production', ['production'], 'https://trame.wkhach.dev/', 'trame-production'],
+  ])('contrôle %s et la fermeture de master', (_case, args, publicUrl, realm) => {
+    expect(check(...args).exitCode).toBe(0);
+    expect(readFileSync(record, 'utf8').trim().split('\n')).toEqual([
+      publicUrl,
+      `${AUTH_URL}/realms/${realm}/.well-known/openid-configuration`,
+      `${AUTH_URL}/realms/master/.well-known/openid-configuration`,
+      `${AUTH_URL}/admin/master/console/`,
+    ]);
+  });
+
+  it('refuse un environnement inconnu', () => {
+    expect(check('recette').exitCode).toBe(64);
   });
 });

@@ -252,6 +252,8 @@ Les autres contrôles arrivent avec le risque qu'ils couvrent :
 
 > Cadrage dans [#39](https://github.com/hachwilliam89-spec/trame/issues/39) et [docs/deploiement.md](deploiement.md). Première tranche : images et preuve locale/CI ([#40](https://github.com/hachwilliam89-spec/trame/issues/40)), scénarios et plan validés par Kim le 5 novembre 2026 ; livrée par [#42](https://github.com/hachwilliam89-spec/trame/pull/42). Publication des images (B1, [#44](https://github.com/hachwilliam89-spec/trame/issues/44)) livrée le 6 novembre 2026 par [#45](https://github.com/hachwilliam89-spec/trame/pull/45) : images scannées, avec SBOM et provenance, signées sans clé pour leur commit, et un manifeste de version signé. Reste le staging (B2), après US-013, qui reste préalable à la mise en service. Livraison continue révisée le 16 novembre 2026 (ADR-0035) : déploiement à la demande, répété sur le commit visé puis approuvé, plutôt qu'à chaque fusion.
 
+> Production cadrée et plan validé par Kim le 25 décembre 2026 ([ADR-0041](adr/0041-production-sur-le-vps-partage.md)) : promotion du commit en service sur le staging, sans attendre les tags de semantic-release ; production fermée par sa configuration plutôt que par une authentification Traefik ; moteur à la taille du staging. Les sauvegardes hors du serveur (US-008) suivent l'ouverture.
+
 ```gherkin
 Scénario: Livraison continue sur staging
   Quand une PR est mergée sur main

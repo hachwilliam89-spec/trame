@@ -1,0 +1,26 @@
+# ADR-0041 — Production sur le VPS partagé : promue du staging, fermée par sa configuration
+
+- **Statut** : Proposé (2026-12-25). Plan validé par Kim le même jour. Précise ADR-0011, ADR-0016 et US-005 C, et remplace le mode de fermeture prévu par ADR-0025.
+- **Contexte** :
+  - La démonstration publique doit ouvrir au plus tard le 3 janvier 2027. Kim n'a pas d'autre serveur que le VPS du staging (6 vCPU, 11,4 Gio), qui héberge aussi KCD Formes et Équilibre.
+  - Le 25 décembre 2026, 9 Gio étaient disponibles, staging en service. C'est un relevé ponctuel, pas un essai en charge.
+  - Le cadrage prévoyait un moteur à 4 CPU et 1,5 Gio, mais une génération de démonstration ne demande qu'un worker CP-SAT (ADR-0037).
+  - Le backlog fermait la production par une authentification Traefik. L'authentification HTTP simple utilise l'en-tête `Authorization`, qui porte aussi le jeton des comptes : la connexion serait impossible. Les contrôles publics de `deploy.sh` échoueraient aussi.
+- **Décision** :
+  - La production est une stack `trame-production` à côté de `trame-staging`. PostgreSQL, RabbitMQ et Keycloak restent partagés, avec une base, un vhost et un realm propres. Les secrets sont distincts.
+  - `production.yml` reprend `staging.yml` à l'identique, limites comprises : moteur et worker à 1 CPU et 512 Mio chacun. Un test refuse tout écart autre que les noms et la démonstration.
+  - Seule la version en service sur le staging peut être promue. `deploy.sh --environment production` refuse tout autre commit. Même commit, donc mêmes digests signés. Les tags de semantic-release viendront après la démonstration.
+  - GitHub promeut et revient en arrière par deux workflows à la demande, comme pour le staging (ADR-0035), avec l'approbation de Kim sur un environnement `production` distinct. Sa clé SSH est distincte elle aussi : l'environnement est fixé par la commande imposée dans `authorized_keys`, si bien que la clé du staging ne peut pas toucher la production.
+  - Avant l'ouverture, la production est fermée par sa configuration : `DEMO_ORIGIN` absent, `WEB_DEMO_OPEN` à `false`, et aucun compte dans le realm.
+  - Les sauvegardes chiffrées hors du serveur (US-008) suivent l'ouverture, car la démonstration ne porte que des données fictives effacées après 24 heures. Elles deviennent obligatoires avant toute donnée réelle.
+- **Conséquences** :
+  - (+) Ce qui tourne en production a déjà tourné sur le staging, à la même taille.
+  - (+) Retirer la production ne touche ni le staging ni les autres projets.
+  - (−) Une panne du VPS, de PostgreSQL, de RabbitMQ ou de Keycloak arrête les deux environnements.
+  - (−) Un correctif urgent passe d'abord par le staging.
+  - (−) L'accueil et la page de connexion de la production sont visibles avant l'ouverture, sans rien permettre.
+- **Alternatives écartées** :
+  - un second serveur : aucun n'est disponible ;
+  - ouvrir le staging au public : plus aucun endroit où essayer une version avant les visiteurs ;
+  - un seul fichier Compose à variables pour les deux environnements : il renommerait `staging.yml`, que lisent les versions déjà déployées et leur retour arrière.
+- **Références** : [Traefik, BasicAuth](https://doc.traefik.io/traefik/reference/routing-configuration/http/middlewares/basicauth/) ; `infra/production/RUNBOOK.md` ; `infra/src/production-stack.spec.ts` ; `infra/src/production-deploy.spec.ts`.
