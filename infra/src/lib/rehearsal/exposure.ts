@@ -39,6 +39,18 @@ export async function containerAddresses(container: string): Promise<string[]> {
   return output.split(' ').filter((address) => address.trim() !== '');
 }
 
+/** L'adresse de l'hôte que Docker donne aux conteneurs pour `host-gateway`. */
+export async function hostGatewayAddress(): Promise<string> {
+  const output = await runCommand('docker', [
+    'network',
+    'inspect',
+    'bridge',
+    '--format',
+    '{{(index .IPAM.Config 0).Gateway}}',
+  ]);
+  return output.trim();
+}
+
 /**
  * Tente chaque connexion TCP depuis un client « extérieur » : un conteneur sur un réseau à lui, qui
  * joint l'hôte par host-gateway, comme un client d'Internet joint le VPS. Rend les cibles
