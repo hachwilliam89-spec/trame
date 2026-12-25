@@ -2,16 +2,25 @@
 # image et même configuration, avec les certificats d'une autorité de test. Jamais déployé : sur
 # le VPS, ce rôle revient à vps-edge.
 #
-# Variable : TRAME_REHEARSAL_CERTIFICATES, dossier du certificat et de la clé du serveur.
+# Variables :
+#   TRAME_REHEARSAL_CERTIFICATES   dossier du certificat et de la clé du serveur
+#   TRAME_REHEARSAL_HOST_GATEWAY   adresse de l'hôte vue des conteneurs (host-gateway)
 name: trame-rehearsal-edge
 
 services:
   traefik:
     image: traefik:v3.7@sha256:f4bb143d1135a579b630ed491e17ec50f6f7c9c6a30585ff3d385471d2a86f5a
+    # Deux adresses précises, et non toutes : sur une partie des machines de GitHub, un service de
+    # l'hébergeur écoute déjà 127.0.0.2:443, ce qui interdit de publier 443 sur toutes les adresses
+    # (actions/runner-images#15496). 127.0.0.1 sert les noms publics et le navigateur ; l'autre
+    # adresse, le client « extérieur » qui vérifie les ports ouverts.
     ports:
-      - '80:80'
-      - '443:443'
-      - '443:443/udp'
+      - '127.0.0.1:80:80'
+      - '127.0.0.1:443:443'
+      - '127.0.0.1:443:443/udp'
+      - '${TRAME_REHEARSAL_HOST_GATEWAY:?}:80:80'
+      - '${TRAME_REHEARSAL_HOST_GATEWAY:?}:443:443'
+      - '${TRAME_REHEARSAL_HOST_GATEWAY:?}:443:443/udp'
     volumes:
       - ../rehearsal/traefik.yml:/etc/traefik/traefik.yml:ro
       - ../rehearsal/dynamic:/etc/traefik/dynamic:ro
