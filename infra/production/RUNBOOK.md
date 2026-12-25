@@ -210,6 +210,22 @@ Premier essai sans surprise : promouvoir la version déjà en production. Elle e
 
 Retour arrière : retirer la ligne `trame-deploy-ssh production` de `authorized_keys`, puis supprimer les deux secrets et la clé du poste.
 
+## Activer les alertes, à l'ouverture (US-007)
+
+Une fois la démonstration ouverte, essayer d'abord le parcours visiteur, puis l'activer. GitHub le lance alors quatre fois par jour, et envoie un e-mail en cas d'échec si les notifications d'Actions du compte sont actives.
+
+```bash
+gh workflow run visitor-check.yml -f environment=production
+```
+
+Attendu : un run vert, avec « démonstration ouverte, planning reçu ».
+
+```bash
+gh variable set VISITOR_CHECK_ENABLED --body true
+```
+
+Retour arrière : `gh variable delete VISITOR_CHECK_ENABLED`.
+
 ## Promouvoir une version
 
 La version doit d'abord être en service sur le staging, et y avoir été vérifiée :

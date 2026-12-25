@@ -1,0 +1,42 @@
+name: Parcours visiteur
+
+# Ouvre une démonstration et attend son planning (US-007). En cas d'échec, GitHub écrit à Kim par
+# e-mail. À la demande, sur l'environnement choisi :
+#   gh workflow run visitor-check.yml -f environment=staging
+# Le contrôle automatique vise la production. Il ne fait rien tant que la variable du dépôt
+# VISITOR_CHECK_ENABLED ne vaut pas « true » (runbook de production).
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environnement à contrôler
+        type: choice
+        options: [staging, production]
+        default: staging
+  schedule:
+    # Quatre fois par jour, en UTC, hors des heures rondes où GitHub retarde le plus les tâches.
+    - cron: '17 5,11,17,23 * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: visitor-check
+  cancel-in-progress: false
+
+jobs:
+  visitor-check:
+    name: Démonstration et planning
+    if: github.event_name == 'workflow_dispatch' || vars.VISITOR_CHECK_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Ouvrir une démonstration et attendre le planning
+        env:
+          ENVIRONMENT: ${{ inputs.environment || 'production' }}
+        run: infra/staging/remote/visitor-check.sh "$ENVIRONMENT"

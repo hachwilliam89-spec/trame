@@ -296,6 +296,8 @@ Inclus :
 
 > **Reportée le 6 novembre 2026** avant l'ouverture de la démo publique (US-092) : le métier passe d'abord. Les logs structurés et les sondes existants suffisent au staging.
 
+> **Découpée le 25 décembre 2026**, avec Kim. Avant l'ouverture : une surveillance extérieure du site toutes les 3 minutes, et le parcours d'un visiteur contrôlé quatre fois par jour par GitHub (`visitor-check.yml`). Après l'ouverture : tout ce qui suit.
+
 - OpenTelemetry dans l'API et le moteur. Une trace relie la requête HTTP, le message RabbitMQ et la résolution.
 - Prometheus, Loki, Tempo et Grafana avec des rétentions bornées. Un dashboard « Santé » : latence, erreurs, durée des résolutions, files.
 - Objectifs de service : disponibilité de 99 % sur 30 jours, PE p95 < 200 ms, résolution hebdomadaire < 30 s. Alertes Grafana par e-mail.
