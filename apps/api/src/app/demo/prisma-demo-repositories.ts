@@ -9,6 +9,7 @@ import {
 import { PrismaSiteRuleParametersRepository } from '@trame/api/rules/infrastructure';
 import { PrismaScheduleGenerations } from '@trame/api/scheduling/infrastructure';
 import {
+  PrismaAbsenceRepository,
   PrismaAbsenceWeekReferenceRepository,
   PrismaContractRepository,
   PrismaEmployeeRepository,
@@ -27,6 +28,7 @@ export function prismaDemoPreparationRepositories(database: Database): DemoPrepa
     contracts: new PrismaContractRepository(database),
     coverages: new PrismaWeeklyCoverageRepository(database),
     ruleParameters: new PrismaSiteRuleParametersRepository(database),
+    absences: new PrismaAbsenceRepository(database),
     absenceReferences: new PrismaAbsenceWeekReferenceRepository(database),
     weekAbsences: new PrismaWeekAbsencesSnapshotReader(database),
     generations: new PrismaScheduleGenerations(database),

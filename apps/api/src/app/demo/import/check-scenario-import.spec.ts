@@ -76,6 +76,26 @@ describe('contrôle d’un import (US-096)', () => {
     expect(errorsAfter(change)).toEqual([{ pointer, code: 'unknown_reference' }]);
   });
 
+  it.each([
+    [
+      'un nom proche',
+      'Caristes',
+      '« Caristes » n’est pas dans votre liste de postes. Vouliez-vous dire « Cariste » ? Sinon, ajoutez ce poste à la feuille Postes.',
+    ],
+    [
+      'un nom sans ressemblance',
+      'Soudeur',
+      '« Soudeur » n’est pas dans votre liste de postes. Ajoutez ce poste à la feuille Postes.',
+    ],
+  ])('explique comment corriger un poste inconnu : %s', (_label, position, detail) => {
+    const scenario = validScenarioImport();
+    Object.assign(scenario.needs[0] ?? {}, { position });
+
+    expect(findImportErrors(scenario)).toEqual([
+      { pointer: '#/needs/0/position', detail, code: 'unknown_reference' },
+    ]);
+  });
+
   it('retrouve une référence malgré la casse et les espaces', () => {
     const errors = errorsAfter(({ needs, qualifications }) => {
       Object.assign(needs[0] ?? {}, { position: ' CARISTE ' });

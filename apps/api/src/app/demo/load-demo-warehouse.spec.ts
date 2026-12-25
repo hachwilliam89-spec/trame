@@ -1,16 +1,6 @@
-import { InMemoryWeeklyCoverageRepository } from '@trame/api/demand/application/testing';
-import {
-  InMemoryPositionRepository,
-  InMemoryShiftTemplateRepository,
-  InMemorySiteRepository,
-  InMemorySkillRepository,
-} from '@trame/api/organization/application/testing';
-import {
-  InMemoryContractRepository,
-  InMemoryEmployeeRepository,
-} from '@trame/api/staff/application/testing';
 import { FixedClock } from '@trame/platform/clock';
 import { SequentialIdGenerator } from '@trame/platform/ids';
+import { inMemoryDemoRepositories } from '../../testing/in-memory-demo-repositories';
 import { type DemoRepositories, assembleDemoLoadingSteps } from './demo-loading-steps';
 import {
   DemoAlreadyLoadedError,
@@ -27,15 +17,7 @@ describe('LoadDemoWarehouse', () => {
   let loadDemoWarehouse: LoadDemoWarehouse;
 
   beforeEach(() => {
-    repositories = {
-      sites: new InMemorySiteRepository(),
-      skills: new InMemorySkillRepository(),
-      positions: new InMemoryPositionRepository(),
-      shiftTemplates: new InMemoryShiftTemplateRepository(),
-      employees: new InMemoryEmployeeRepository(),
-      contracts: new InMemoryContractRepository(),
-      coverages: new InMemoryWeeklyCoverageRepository(),
-    };
+    repositories = inMemoryDemoRepositories();
     // Mardi 17 novembre 2026 à Paris : la semaine de démonstration commence le lundi 23.
     const clock = new FixedClock('2026-11-17T08:00:00Z');
     const steps = assembleDemoLoadingSteps(repositories, clock, new SequentialIdGenerator());

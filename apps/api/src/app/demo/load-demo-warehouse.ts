@@ -1,6 +1,6 @@
 import type { Clock } from '@trame/platform/clock';
 import type { DemoLoadingSteps } from './demo-loading-steps';
-import { DEMO_TIME_ZONE, demoWarehouse } from './demo-warehouse';
+import { DEMO_TIME_ZONE, type DemoWarehouseBuilder, demoWarehouse } from './demo-warehouse';
 import { DemoWarehouseWriter } from './demo-warehouse-writer';
 import { nextMondayAfter, todayIn } from './demo-week';
 
@@ -50,6 +50,7 @@ export async function fillEmptyOrganization(
   steps: DemoLoadingSteps,
   organizationId: string,
   clock: Clock,
+  buildWarehouse: DemoWarehouseBuilder = demoWarehouse,
 ): Promise<LoadedDemoWarehouse> {
   const existingSites = await steps.listSites.execute({ organizationId, page: { limit: 1 } });
   if (existingSites.items.length > 0) {
@@ -58,6 +59,6 @@ export async function fillEmptyOrganization(
   const today = todayIn(clock.now(), DEMO_TIME_ZONE);
   const weekStartsOn = nextMondayAfter(today);
   const writer = new DemoWarehouseWriter(steps, organizationId);
-  const siteId = await writer.write(demoWarehouse(weekStartsOn, today), weekStartsOn);
+  const siteId = await writer.write(buildWarehouse(weekStartsOn, today), weekStartsOn);
   return { siteId, weekStartsOn };
 }

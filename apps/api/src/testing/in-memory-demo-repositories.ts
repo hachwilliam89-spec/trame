@@ -32,6 +32,7 @@ export function inMemoryDemoRepositories(
     contracts: new InMemoryContractRepository(),
     coverages: new InMemoryWeeklyCoverageRepository(),
     ruleParameters: new InMemorySiteRuleParametersRepository(),
+    absences,
     absenceReferences: references,
     weekAbsences: new InMemoryWeekAbsencesSnapshotReader(absences, references),
     generations,
