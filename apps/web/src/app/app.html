@@ -1,6 +1,6 @@
 <a class="skip-link" href="#main">Aller au contenu</a>
 <div class="app-window">
-  <header class="app-header">
+  <header class="app-header" [class.visitor-header]="isVisitor()">
     <a class="brand-home" routerLink="/" aria-label="Trame, accueil">
       <img
         [src]="theme() === 'dark' ? '/trame-logo-dark.svg' : '/trame-logo.svg'"
@@ -25,6 +25,7 @@
         routerLink="/planning"
         [queryParams]="planningQuery()"
         routerLinkActive="active"
+        [routerLinkActiveOptions]="planningSection"
         ariaCurrentWhenActive="page"
         >Planning</a
       >

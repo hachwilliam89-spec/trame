@@ -73,3 +73,10 @@ tr-legal-page ul {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+@media (pointer: coarse) {
+  .app-footer a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}

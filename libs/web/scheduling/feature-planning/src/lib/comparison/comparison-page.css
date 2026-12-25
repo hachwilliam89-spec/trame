@@ -300,3 +300,13 @@ tr-comparison-page .comparison-status {
   font-family: var(--font-mono);
   font-size: 12px;
 }
+
+@media (pointer: coarse) {
+  tr-comparison-page :is(.comparison-back, .comparison-unchanged summary) {
+    min-height: 44px;
+    align-content: center;
+  }
+  tr-comparison-page .comparison-back {
+    display: inline-block;
+  }
+}

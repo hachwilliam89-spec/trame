@@ -143,6 +143,18 @@ describe('Parcours du visiteur (US-021)', () => {
     expect(document.activeElement?.id).toBe('main');
   });
 
+  it('Sur la comparaison : le menu garde « Planning » comme rubrique active', async () => {
+    await enterDemo();
+
+    await TestBed.inject(Router).navigateByUrl(
+      '/planning/comparaison?avant=019b0a10-0000-7000-8000-0000000000a1&apres=019b0a10-0000-7000-8000-0000000000b2',
+    );
+    await fixture.whenStable();
+
+    const planningLink = page.querySelector('nav a[href^="/planning"]');
+    expect(planningLink?.getAttribute('aria-current')).toBe('page');
+  });
+
   it('Ancienne adresse : un entrepôt remplacé mène à la démonstration en cours', async () => {
     api.current.mockResolvedValue(RENEWED);
     await openApp();

@@ -895,6 +895,7 @@ Scénario: Délai de prévenance
 - Conforme à la maquette « Trame — planning moderne » (US-012) et performante avec 40 employés × 7 jours : en-tête de semaine et navigation, chiffres de la semaine, couverture par créneau en tête de chaque jour, salariés groupés par poste, heures face aux bornes du contrat, recherche d'un salarié, panneau du créneau choisi, thèmes clair et sombre, mobile.
 - Intégrée par tranches, après chaque capacité back du jalon 2. Les actions dont le back n'existe pas encore ne sont pas affichées.
 - Découpage validé le 24 novembre, une PR par tranche : (1) en-tête, navigation entre semaines, pastille du moteur, chiffres de la semaine (« Contraintes du moteur respectées » et le nombre de règles de `outcome.checkedRules`), heures face au contrat et absences, lues dans l'instantané de la génération affichée (#114) ; (2) grille : couverture en tête de chaque jour, groupes par poste le plus souvent occupé, habilitations et leur échéance relue dans la semaine affichée, horaires réels, bande d'heures sur le maximum hebdomadaire du calcul, recherche, vues Semaine, Jour et Par poste, qui remplace la section « Couverture du site » (#117) ; (3) panneau du créneau, mobile, thème sombre et parcours Playwright avec axe sur Chromium, Firefox et WebKit. « Publier la semaine » et « Pourquoi ce manque / Pistes » attendent leur back.
+- Finitions pour téléphone validées par Kim le 25 décembre 2026 : détail d'un créneau en bas de l'écran, en-tête du visiteur sur une ligne, commandes de 44 px au moins au toucher.
 
 ### US-072 — Drag & drop avec PE
 

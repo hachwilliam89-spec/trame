@@ -455,4 +455,15 @@ footer {
   h1 {
     font-size: 26px;
   }
+  /* Le bandeau dit déjà qu'il s'agit d'une démonstration, et le logo mène au planning. */
+  .visitor-header {
+    padding-block: 10px;
+  }
+  .visitor-header :is(.app-navigation, .environment, .account) {
+    display: none;
+  }
+  /* Le logo et le thème tiennent sur une ligne dès 360 px. */
+  .visitor-header .theme-option span {
+    padding-inline: 7px;
+  }
 }
