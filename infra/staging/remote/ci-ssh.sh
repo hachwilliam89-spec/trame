@@ -7,6 +7,7 @@
 # de sortie est celui de deploy.sh (README du staging, « Codes de sortie »).
 set -euo pipefail
 
+# Le VPS est le même pour les deux environnements : la clé décide de celui qu'elle peut toucher.
 readonly HOST='staging.trame.wkhach.dev'
 readonly DEPLOY_USER='trame-deploy'
 
@@ -14,8 +15,8 @@ if [ "$#" -ne 1 ]; then
   echo "Usage : ci-ssh.sh \"deploy <commit>\" | rollback" >&2
   exit 64
 fi
-: "${DEPLOY_KEY:?Clé de déploiement absente (secret STAGING_DEPLOY_KEY).}"
-: "${KNOWN_HOSTS:?Empreinte du VPS absente (secret STAGING_KNOWN_HOSTS).}"
+: "${DEPLOY_KEY:?Clé de déploiement absente (secret GitHub).}"
+: "${KNOWN_HOSTS:?Empreinte du VPS absente (secret GitHub).}"
 
 umask 077
 directory="$(mktemp -d)"

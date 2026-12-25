@@ -156,7 +156,77 @@ curl -s -o /dev/null -w '%{http_code}\n' -X POST -H 'Origin: https://trame.wkhac
 
 Attendu : `404`, jamais `200`.
 
+## 8. Livraison par GitHub (une fois)
+
+Une seconde clé SSH, réservée à la production (ADR-0041). L'ordre compte : les scripts installés avant cette étape ignorent l'environnement demandé, et la nouvelle clé agirait sur le staging.
+
+**D'abord, sur le VPS**, en root, les deux scripts à jour :
+
+```bash
+install -o root -g root -m 755 /opt/trame/source/infra/staging/remote/trame-deploy-ssh /usr/local/sbin/trame-deploy-ssh
+install -o root -g root -m 755 /opt/trame/source/infra/staging/remote/trame-deploy /usr/local/sbin/trame-deploy
+grep -c 'environment production' /usr/local/sbin/trame-deploy-ssh /usr/local/sbin/trame-deploy
+```
+
+Attendu : au moins `1` pour chaque fichier. Sinon, s'arrêter.
+
+**Sur le poste**, la clé, sans phrase de passe puisque GitHub l'utilise seul :
+
+```bash
+ssh-keygen -t ed25519 -N '' -C trame-deploy-production-github -f ~/.ssh/trame-deploy-production-github
+scp ~/.ssh/trame-deploy-production-github.pub ubuntu@staging.trame.wkhach.dev:/tmp/trame-deploy-production-github.pub
+```
+
+**Sur le VPS**, en root, la clé ajoutée à la suite de celle du staging :
+
+```bash
+printf 'restrict,command="/usr/local/sbin/trame-deploy-ssh production" %s\n' "$(cat /tmp/trame-deploy-production-github.pub)" >> /home/trame-deploy/.ssh/authorized_keys
+rm /tmp/trame-deploy-production-github.pub
+grep -c '^restrict,command=' /home/trame-deploy/.ssh/authorized_keys
+```
+
+Attendu : `2`.
+
+**Sur le poste**, la clé refusée hors de sa commande, puis l'empreinte du VPS :
+
+```bash
+ssh -i ~/.ssh/trame-deploy-production-github -o IdentitiesOnly=yes trame-deploy@staging.trame.wkhach.dev bash
+ssh-keyscan -t ed25519 staging.trame.wkhach.dev 2>/dev/null > /tmp/trame-known-hosts
+ssh-keygen -lf /tmp/trame-known-hosts
+```
+
+Attendu : `Commande refusée`, puis l'empreinte que donne `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` sur le VPS. Une empreinte différente arrête tout.
+
+L'environnement GitHub, approuvé par Kim seul et réservé à `main`, puis ses secrets :
+
+```bash
+gh api -X PUT repos/hachwilliam89-spec/trame/environments/production -F "reviewers[][type]=User" -F "reviewers[][id]=$(gh api user --jq .id)" -F "deployment_branch_policy[protected_branches]=true" -F "deployment_branch_policy[custom_branch_policies]=false"
+gh secret set PRODUCTION_DEPLOY_KEY --env production < ~/.ssh/trame-deploy-production-github
+gh secret set PRODUCTION_KNOWN_HOSTS --env production < /tmp/trame-known-hosts
+rm /tmp/trame-known-hosts
+```
+
+Premier essai sans surprise : promouvoir la version déjà en production. Elle est redéployée, et `previous` ne change pas.
+
+Retour arrière : retirer la ligne `trame-deploy-ssh production` de `authorized_keys`, puis supprimer les deux secrets et la clé du poste.
+
+## Promouvoir une version
+
+La version doit d'abord être en service sur le staging, et y avoir été vérifiée :
+
+```bash
+gh workflow run deploy-production.yml -f version=<commit en service sur le staging>
+```
+
+Puis approuver l'environnement `production` sur la page du run. À la main, si GitHub est indisponible : la commande de l'étape 6.
+
 ## Revenir à la version précédente
+
+```bash
+gh workflow run rollback-production.yml
+```
+
+Avec la même approbation. À la main, sur le VPS :
 
 ```bash
 /opt/trame/source/infra/staging/deploy.sh --environment production --rollback
