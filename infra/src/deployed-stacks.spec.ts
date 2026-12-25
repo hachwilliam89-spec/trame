@@ -190,6 +190,19 @@ describe('stacks des environnements déployés (US-005 B2a)', () => {
     expect(limit('writes', 'average')).toBeGreaterThan(0);
   });
 
+  it('laisse plusieurs visiteurs d’un même réseau ouvrir leur planning ensemble (US-092)', () => {
+    const labels = service('staging', 'web').labels ?? {};
+    const limit = (key: string) =>
+      Number(labels[`traefik.http.middlewares.trame-staging-ratelimit.ratelimit.${key}`]);
+    // Mesuré le 25 décembre 2026 sur le staging, dans un navigateur sans cache.
+    const requestsPerOpening = 26;
+    const simultaneousVisitors = 5;
+
+    expect(limit('burst')).toBeGreaterThanOrEqual(simultaneousVisitors * requestsPerOpening);
+    // La réserve se remplit au rythme d'au moins une ouverture par seconde.
+    expect(limit('average')).toBeGreaterThanOrEqual(requestsPerOpening);
+  });
+
   it('désigne chaque image applicative par son digest, jamais par une étiquette', () => {
     expect(Object.keys(stacks['staging']?.services ?? {}).sort()).toEqual(
       [...APPLICATION_SERVICES].sort(),
