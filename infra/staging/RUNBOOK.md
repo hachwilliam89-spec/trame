@@ -411,20 +411,32 @@ Fermer la démonstration : retirer ensemble `DEMO_ORIGIN` et `WEB_DEMO_OPEN` de 
 
 ### Joindre Sigstore en IPv4 (une fois)
 
-`cosign` lit les clés publiques de Sigstore à `tuf-repo-cdn.sigstore.dev`. Depuis le 24 décembre 2026 au moins, cette adresse refuse l'IPv6 du VPS (403) et accepte son IPv4. Comme l'IPv6 est essayé d'abord, toute version est refusée. Le service `trame-sigstore-ipv4` bloque cette seule adresse IPv6, à chaque démarrage : les connexions passent alors en IPv4. La vérification des signatures ne change pas.
+`cosign` lit les clés publiques de Sigstore à `tuf-repo-cdn.sigstore.dev`. Depuis le 24 décembre 2026 au moins, cette adresse refuse l'IPv6 du VPS (403) et accepte son IPv4. Comme l'IPv6 est essayé d'abord, toute version est refusée. `trame-sigstore-ipv4.conf` bloque cette seule adresse IPv6 : les connexions passent alors en IPv4. La vérification des signatures ne change pas.
+
+Le blocage complète la configuration réseau de l'hôte. Une route posée à la main ne suffit pas : `systemd-networkd` l'efface quand il est relancé, par exemple par une mise à jour, même sans redémarrage du serveur.
 
 ```bash
-install -o root -g root -m 644 /opt/trame/source/infra/staging/trame-sigstore-ipv4.service /etc/systemd/system/trame-sigstore-ipv4.service
-systemctl daemon-reload
-systemctl enable --now trame-sigstore-ipv4.service
-systemctl is-active trame-sigstore-ipv4.service
+network_file="$(networkctl status ens3 --no-pager | sed -n 's/^ *Network File: //p')"
+echo "$network_file"
+```
+
+Attendu : un chemin terminé par `.network`, comme `/run/systemd/network/10-netplan-ens3.network`. Sinon, s'arrêter.
+
+```bash
+install -D -o root -g root -m 644 /opt/trame/source/infra/staging/trame-sigstore-ipv4.conf "/etc/systemd/network/$(basename "$network_file").d/trame-sigstore-ipv4.conf"
+ip -6 route replace unreachable 2600:1901:0:3235::/128
+```
+
+La seconde commande agit tout de suite, le fichier à la prochaine relance du réseau. Après un redémarrage du serveur :
+
+```bash
 ip -6 route show | grep 2600:1901:0:3235
 HOME=$(mktemp -d) cosign initialize >/dev/null 2>&1 && echo 'cosign : ok' || echo 'cosign : refusé'
 ```
 
-Attendu : `active`, une ligne `unreachable 2600:1901:0:3235::`, puis `cosign : ok`. Si Sigstore change d'adresse, `cosign` sera de nouveau refusé : comparer avec `getent ahostsv6 tuf-repo-cdn.sigstore.dev`, et corriger le service.
+Attendu : une ligne `unreachable 2600:1901:0:3235::` avec `proto static`, puis `cosign : ok`. Si Sigstore change d'adresse, `cosign` sera de nouveau refusé : comparer avec `getent ahostsv6 tuf-repo-cdn.sigstore.dev`, et corriger le fichier.
 
-Retour arrière : `systemctl disable --now trame-sigstore-ipv4.service`, puis `rm /etc/systemd/system/trame-sigstore-ipv4.service` et `systemctl daemon-reload`.
+Retour arrière : supprimer `trame-sigstore-ipv4.conf` de ce dossier, puis `ip -6 route del unreachable 2600:1901:0:3235::/128`.
 
 ### Livraison continue : mise en place (une fois)
 
