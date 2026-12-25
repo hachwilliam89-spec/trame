@@ -1,9 +1,19 @@
 #!/usr/bin/env bash
-# Après un déploiement par GitHub (ADR-0035) : le staging répond, son realm aussi, et le realm
+# Après un déploiement par GitHub (ADR-0035) : l'environnement répond, son realm aussi, et le realm
 # master comme la console d'administration restent fermés à Internet (tunnel SSH seulement).
+#
+#   infra/staging/remote/public-check.sh [staging|production]
 set -euo pipefail
 
-readonly PUBLIC_URL='https://staging.trame.wkhach.dev'
+readonly environment="${1:-staging}"
+case "$environment" in
+  staging) readonly PUBLIC_URL='https://staging.trame.wkhach.dev' ;;
+  production) readonly PUBLIC_URL='https://trame.wkhach.dev' ;;
+  *)
+    echo 'Usage : public-check.sh [staging|production]' >&2
+    exit 64
+    ;;
+esac
 readonly AUTH_URL='https://auth.trame.wkhach.dev'
 
 status_of() {
@@ -23,7 +33,7 @@ expect_status() {
 
 failures=0
 expect_status "$PUBLIC_URL/" 200 || failures=$((failures + 1))
-expect_status "$AUTH_URL/realms/trame-staging/.well-known/openid-configuration" 200 ||
+expect_status "$AUTH_URL/realms/trame-$environment/.well-known/openid-configuration" 200 ||
   failures=$((failures + 1))
 expect_status "$AUTH_URL/realms/master/.well-known/openid-configuration" 404 ||
   failures=$((failures + 1))
