@@ -5,6 +5,7 @@ import { Database, PrismaService } from '@trame/api/database';
 import { CLOCK, type Clock } from '@trame/platform/clock';
 import { ID_GENERATOR, type IdGenerator } from '@trame/platform/ids';
 import type { Env } from '../../../config/env.schema';
+import { ScenarioImportController } from '../import/scenario-import.controller';
 import { AdmitDemoRequest } from './admit-demo-request';
 import type { DemoLimits } from './demo-limits';
 import { DemoPurgeSchedule } from './demo-purge-schedule';
@@ -22,7 +23,7 @@ import { ResetDemo } from './reset-demo';
 const DEMO_LIMITS = Symbol('DEMO_LIMITS');
 
 @Module({
-  controllers: [DemoSessionController],
+  controllers: [DemoSessionController, ScenarioImportController],
   providers: [
     {
       provide: DEMO_LIMITS,

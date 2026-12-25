@@ -3,11 +3,11 @@ import { pageOfV1 } from '../common/page.v1';
 import { requiredText } from '../common/text.v1';
 
 /** Heure locale du site, à la minute : `22:00`. */
-const localTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+export const localTimeV1 = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 
 /** Pause d'un créneau : son heure de début, en heure locale du site, et sa durée. */
 const shiftBreak = z.object({
-  startTime: localTime,
+  startTime: localTimeV1,
   durationMinutes: z.int().min(1).max(1439),
 });
 
@@ -17,8 +17,8 @@ const shiftBreak = z.object({
  */
 export const createShiftTemplateRequestV1 = z.object({
   label: requiredText(50),
-  startTime: localTime,
-  endTime: localTime,
+  startTime: localTimeV1,
+  endTime: localTimeV1,
   /** Règle métier (US-030) : un créneau type a toujours une pause positionnée. */
   break: shiftBreak,
 });
@@ -41,8 +41,8 @@ export const shiftTemplateV1 = z.object({
   id: z.uuid(),
   siteId: z.uuid(),
   label: z.string(),
-  startTime: localTime,
-  endTime: localTime,
+  startTime: localTimeV1,
+  endTime: localTimeV1,
   break: shiftBreak,
   /** Vrai si le créneau finit le lendemain de son début. */
   crossesMidnight: z.boolean(),

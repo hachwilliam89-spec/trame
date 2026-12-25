@@ -10,7 +10,9 @@ export {
 export { TimeZone } from './lib/site/time-zone';
 export { ShiftBreak } from './lib/shift-template/shift-break';
 export {
+  ensureValidShiftHours,
   type ShiftDurations,
+  type ShiftHours,
   ShiftTemplate,
   type ShiftTemplateDefinition,
   type ShiftTemplateProperties,
