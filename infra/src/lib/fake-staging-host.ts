@@ -12,7 +12,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { delimiter, dirname, join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import {
   type ComposeCall,
   type InterpolatedDigests,
@@ -20,6 +20,7 @@ import {
   readInterpolatedDigests,
   readToolCalls,
 } from './fake-tool-records';
+import { type PublicResponse, responseText } from './fake-public-response';
 
 const DEPLOY_SCRIPT = join(__dirname, '../../staging/deploy.sh');
 const FAKE_TOOLS = join(__dirname, '../fixtures/staging-host');
@@ -34,10 +35,10 @@ export const PUBLIC_URL = 'https://staging.trame.wkhach.dev';
 export const EXPECTED_ISSUER = 'https://auth.trame.wkhach.dev/realms/trame-staging';
 export const OPENID_CONFIGURATION = `${EXPECTED_ISSUER}/.well-known/openid-configuration`;
 
-/** Une réponse de l'adresse publique, et le temps qu'elle prend (instantanée par défaut). */
-export type PublicResponse =
-  | { status: number; contentType: string; body?: string; seconds?: number }
-  | { connectionError: string; seconds?: number };
+export const PRODUCTION_URL = 'https://trame.wkhach.dev';
+export const PRODUCTION_ISSUER = 'https://auth.trame.wkhach.dev/realms/trame-production';
+
+export type DeployedEnvironment = 'staging' | 'production';
 
 export interface DeployRun {
   exitCode: number | null;
@@ -65,6 +66,7 @@ export class FakeStagingHost {
 
   constructor() {
     mkdirSync(join(this.root, 'staging', 'secrets'), { recursive: true });
+    mkdirSync(join(this.root, 'production', 'secrets'), { recursive: true });
     mkdirSync(join(this.state, 'docker'), { recursive: true });
     mkdirSync(join(this.state, 'releases'));
     mkdirSync(this.home);
@@ -76,14 +78,16 @@ export class FakeStagingHost {
     this.git(this.directory, 'init', '--quiet', '--initial-branch', 'main', this.origin);
     this.commitVersion('initiale');
     this.git(this.directory, 'clone', '--quiet', this.origin, join(this.root, 'source'));
-    this.servesHealthyPublicAddress();
+    this.servesHealthyPublicAddress(PUBLIC_URL, EXPECTED_ISSUER);
+    this.servesHealthyPublicAddress(PRODUCTION_URL, PRODUCTION_ISSUER);
   }
 
-  /** Un nouveau commit de main sur l'origine, avec son propre fichier Compose du staging. */
+  /** Un nouveau commit de main sur l'origine, avec ses propres fichiers Compose. */
   commitVersion(label: string): string {
-    const composeFile = join(this.origin, 'infra', 'compose', 'staging.yml');
-    mkdirSync(dirname(composeFile), { recursive: true });
-    writeFileSync(composeFile, composeFileContent(label));
+    const composeDirectory = join(this.origin, 'infra', 'compose');
+    mkdirSync(composeDirectory, { recursive: true });
+    writeFileSync(join(composeDirectory, 'staging.yml'), composeFileContent(label));
+    writeFileSync(join(composeDirectory, 'production.yml'), composeFileContent(label));
     this.git(this.origin, 'add', '.');
     this.git(this.origin, 'commit', '--quiet', '--message', `version ${label}`);
     return this.git(this.origin, 'rev-parse', 'HEAD').trim();
@@ -210,6 +214,10 @@ export class FakeStagingHost {
     return { exitCode: result.status, stdout: result.stdout, stderr: result.stderr };
   }
 
+  deployToProduction(...args: string[]): DeployRun {
+    return this.deploy('--environment', 'production', ...args);
+  }
+
   /** Prend le verrou des déploiements, comme le ferait un déploiement en cours. */
   async holdDeployLock(): Promise<() => void> {
     const holder: ChildProcess = spawn(
@@ -231,8 +239,11 @@ export class FakeStagingHost {
   }
 
   /** La version notée en service, ou la précédente ; undefined si aucune. */
-  recordedVersion(kind: 'current' | 'previous'): string | undefined {
-    const file = this.releasesPath(kind);
+  recordedVersion(
+    kind: 'current' | 'previous',
+    environment: DeployedEnvironment = 'staging',
+  ): string | undefined {
+    const file = this.environmentPath(environment, 'releases', kind);
     if (!existsSync(file)) {
       return undefined;
     }
@@ -240,11 +251,15 @@ export class FakeStagingHost {
   }
 
   releasesPath(...segments: string[]): string {
-    return join(this.root, 'staging', 'releases', ...segments);
+    return this.environmentPath('staging', 'releases', ...segments);
   }
 
-  backups(): string[] {
-    const directory = join(this.root, 'staging', 'backups');
+  environmentPath(environment: DeployedEnvironment, ...segments: string[]): string {
+    return join(this.root, environment, ...segments);
+  }
+
+  backups(environment: DeployedEnvironment = 'staging'): string[] {
+    const directory = this.environmentPath(environment, 'backups');
     if (!existsSync(directory)) {
       return [];
     }
@@ -274,20 +289,20 @@ export class FakeStagingHost {
     rmSync(this.directory, { recursive: true, force: true });
   }
 
-  private servesHealthyPublicAddress(): void {
-    this.publicAddressResponds(`${PUBLIC_URL}/health`, { status: 200, contentType: 'text/plain' });
-    this.publicAddressResponds(`${PUBLIC_URL}/api/v1/health/ready`, {
+  private servesHealthyPublicAddress(publicUrl: string, issuer: string): void {
+    this.publicAddressResponds(`${publicUrl}/health`, { status: 200, contentType: 'text/plain' });
+    this.publicAddressResponds(`${publicUrl}/api/v1/health/ready`, {
       status: 200,
       contentType: 'application/json; charset=utf-8',
     });
-    this.publicAddressResponds(`${PUBLIC_URL}/api/v1/sites`, {
+    this.publicAddressResponds(`${publicUrl}/api/v1/sites`, {
       status: 401,
       contentType: 'application/problem+json; charset=utf-8',
     });
-    this.publicAddressResponds(OPENID_CONFIGURATION, {
+    this.publicAddressResponds(`${issuer}/.well-known/openid-configuration`, {
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({ issuer: EXPECTED_ISSUER }),
+      body: JSON.stringify({ issuer }),
     });
   }
 
@@ -347,12 +362,4 @@ export class FakeStagingHost {
 
 export function composeFileContent(label: string): string {
   return `# Compose du staging, version ${label}\n`;
-}
-
-function responseText(response: PublicResponse): string {
-  const duration = `${Math.round((response.seconds ?? 0) * 1000)}\n`;
-  if ('connectionError' in response) {
-    return `${duration}erreur ${response.connectionError}\n`;
-  }
-  return `${duration}${response.status} ${response.contentType}\n${response.body ?? ''}`;
 }

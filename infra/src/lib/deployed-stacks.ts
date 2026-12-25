@@ -2,8 +2,8 @@ import { execFile } from 'node:child_process';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 
-/** Les deux stacks des environnements déployés (US-005 B2a, #47). */
-export type DeployedStack = 'shared' | 'staging';
+/** Les stacks des environnements déployés (US-005, #39 et #47). */
+export type DeployedStack = 'shared' | 'staging' | 'production';
 
 export interface ServiceVolume {
   type: string;

@@ -257,6 +257,8 @@ Versions vérifiées le 1er novembre 2026 sur npm et PyPI, épinglées au scaffo
 
 > Domaines retenus le 5 novembre 2026 : `trame.wkhach.dev` (prod), `staging.trame.wkhach.dev` (staging), `auth.trame.wkhach.dev` (Keycloak partagé). API sous `/api/v1` sur chaque domaine applicatif. Cadrage et préalables dans [deploiement.md](deploiement.md) ; DNS et déploiement restent à effectuer.
 
+> Production, 25 décembre 2026 ([ADR-0041](adr/0041-production-sur-le-vps-partage.md)) : pour la démonstration, le moteur et le worker de production gardent la taille du staging (1 CPU et 0,5 Gio chacun), et non les 4 CPU et 1,5 Gio ci-dessous. La production reste fermée par sa configuration, sans authentification Traefik.
+
 ### Budget mémoire estimé (staging + prod)
 
 | Service                        | RAM                                      |

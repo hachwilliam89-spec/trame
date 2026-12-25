@@ -110,9 +110,9 @@ services:
     labels:
       - traefik.enable=true
       - traefik.docker.network=edge
-      # Seuls le realm de staging et les ressources des pages de connexion sont publics : ni
+      # Seuls les realms des environnements et les ressources des pages de connexion sont publics : ni
       # /admin/ ni /realms/master/ (recommandations de Keycloak sur les chemins exposés).
-      - traefik.http.routers.trame-auth.rule=Host(`auth.trame.wkhach.dev`) && (PathPrefix(`/realms/trame-staging/`) || PathPrefix(`/resources/`))
+      - traefik.http.routers.trame-auth.rule=Host(`auth.trame.wkhach.dev`) && (PathPrefix(`/realms/trame-staging/`) || PathPrefix(`/realms/trame-production/`) || PathPrefix(`/resources/`))
       - traefik.http.routers.trame-auth.entrypoints=websecure
       - traefik.http.routers.trame-auth.middlewares=trame-auth-ratelimit
       # Mesuré par la répétition (étape 4) : une première connexion complète, avec enrôlement du
