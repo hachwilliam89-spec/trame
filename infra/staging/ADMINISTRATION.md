@@ -33,10 +33,17 @@ La commande n'affiche rien et ne rend pas la main : le tunnel est ouvert. Ouvrir
 
 ## Créer un compte applicatif
 
-Un compte de Trame appartient à une organisation et porte un rôle : `admin`, `manager` ou `employee`. Dans la console, choisir le realm **trame-staging** (et non `master`) dans le sélecteur en haut à gauche.
+Un compte de Trame appartient à une organisation et porte un rôle : `admin`, `manager` ou `employee`. Dans la console, ouvrir **Manage realms**, puis choisir le realm de l'environnement, jamais `master` :
+
+| Environnement | Realm              | Adresse de connexion               |
+| ------------- | ------------------ | ---------------------------------- |
+| Staging       | `trame-staging`    | `https://staging.trame.wkhach.dev` |
+| Production    | `trame-production` | `https://trame.wkhach.dev`         |
+
+Si le formulaire de création ne montre pas de champ **Organisation**, le realm ouvert est `master` : ne rien créer et changer de realm.
 
 1. **Users**, **Add user** : renseigner le nom d'utilisateur, l'adresse, le prénom et le nom.
-2. Renseigner `organization_id` :
+2. Renseigner **Organisation**, qui remplit l'attribut `organization_id` :
    - pour rejoindre une organisation existante, copier la valeur d'un compte de cette organisation ;
    - pour une nouvelle organisation, générer un identifiant sur le poste avec `uuidgen | tr 'A-Z' 'a-z'`, et le garder : toutes les données de cette organisation le portent.
 3. **Create**.
@@ -44,13 +51,15 @@ Un compte de Trame appartient à une organisation et porte un rôle : `admin`, `
 5. Onglet **Role mapping**, **Assign role** : choisir le rôle parmi les rôles du realm.
 6. Transmettre le nom d'utilisateur et le mot de passe provisoire par un canal sûr, jamais dans une issue ni dans un commit.
 
-À sa première connexion sur `https://staging.trame.wkhach.dev`, la personne enrôle un code TOTP et choisit son mot de passe.
+À sa première connexion, la personne enrôle un code TOTP, avec Google Authenticator par exemple, et choisit son mot de passe.
+
+**Required user actions** reste vide à la création, et c'est normal : le code TOTP est exigé par le flux de connexion du realm, après le mot de passe. Il n'y a rien à ajouter à la main.
 
 Deux comptes d'organisations différentes ne voient jamais les données l'un de l'autre : une erreur sur `organization_id` donne un compte qui ne voit rien, ou qui voit les données d'une autre organisation. La vérifier avant de transmettre le compte.
 
 ## Réinitialiser un accès
 
-Dans le realm **trame-staging**, **Users**, ouvrir le compte.
+Dans le realm de l'environnement (`trame-staging` ou `trame-production`), **Users**, ouvrir le compte.
 
 | Besoin                    | Geste                                                                                       |
 | ------------------------- | ------------------------------------------------------------------------------------------- |
