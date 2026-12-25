@@ -7,6 +7,15 @@ sudo /opt/trame/source/infra/staging/deploy.sh <commit>    # commit complet, 40 
 sudo /opt/trame/source/infra/staging/deploy.sh --rollback
 ```
 
+Le même script promeut en production la version en service sur le staging (US-005 C, ADR-0041) :
+
+```bash
+sudo /opt/trame/source/infra/staging/deploy.sh --environment production <commit>
+sudo /opt/trame/source/infra/staging/deploy.sh --environment production --rollback
+```
+
+Le déroulé ci-dessous est identique, avec `/opt/trame/production`, `trame_production` et `https://trame.wkhach.dev`. Un seul contrôle s'ajoute, avant tout le reste : un commit qui n'est pas la version `current` du staging est refusé. Installation : [runbook de production](../production/RUNBOOK.md).
+
 Il suppose la stack `trame-shared` démarrée et provisionnée (`infra/compose/shared.yml`, `infra/provisioning`), ainsi que `docker`, `git`, `tar`, `curl`, `python3`, `oras` et `cosign` installés. `oras` et `cosign` s'installent par `install-release-tools.sh`, aux versions et sommes de contrôle de la CI qui signe les versions :
 
 ```bash

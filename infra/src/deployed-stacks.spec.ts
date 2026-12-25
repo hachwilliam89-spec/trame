@@ -17,7 +17,7 @@ const KEYCLOAK_DOCKERFILE = join(__dirname, '../docker/keycloak.Dockerfile');
 const APPLICATION_IMAGE = /^ghcr\.io\/hachwilliam89-spec\/trame-[a-z]+@sha256:[0-9a-f]{64}$/;
 const SENSITIVE_VARIABLE = /PASSWORD|SECRET|TOKEN|DATABASE_URL|AMQP_URL/;
 const KEYCLOAK_PUBLIC_RULE =
-  'Host(`auth.trame.wkhach.dev`) && (PathPrefix(`/realms/trame-staging/`) || PathPrefix(`/resources/`))';
+  'Host(`auth.trame.wkhach.dev`) && (PathPrefix(`/realms/trame-staging/`) || PathPrefix(`/realms/trame-production/`) || PathPrefix(`/resources/`))';
 
 interface NamedService {
   stack: string;
@@ -127,7 +127,7 @@ describe('stacks des environnements déployés (US-005 B2a)', () => {
     }
   });
 
-  it('n’ouvre de Keycloak que le realm de staging et les ressources des pages de connexion', () => {
+  it('n’ouvre de Keycloak que les realms du staging et de la production, et les ressources des pages de connexion', () => {
     const labels = service('shared', 'keycloak').labels ?? {};
 
     expect(labels['traefik.http.routers.trame-auth.rule']).toBe(KEYCLOAK_PUBLIC_RULE);
