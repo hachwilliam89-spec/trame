@@ -158,11 +158,11 @@ services:
       - traefik.http.routers.trame-staging-web.rule=Host(`staging.trame.wkhach.dev`)
       - traefik.http.routers.trame-staging-web.entrypoints=websecure
       - traefik.http.routers.trame-staging-web.middlewares=trame-staging-ratelimit
-      # Mesuré par la répétition (étape 4) : la connexion et un diagnostic envoient 14 requêtes
-      # au front, sous la rafale de 50 même envoyées d'un coup. À revoir pour la production, où les
-      # utilisateurs d'un même site partagent une adresse.
-      - traefik.http.middlewares.trame-staging-ratelimit.ratelimit.average=20
-      - traefik.http.middlewares.trame-staging-ratelimit.ratelimit.burst=50
+      # Mesuré en ligne le 25 décembre 2026 : ouvrir le planning envoie 26 requêtes presque d'un coup.
+      # Des visiteurs derrière une même box partagent une adresse : une rafale de 50 en refusait dès
+      # la deuxième ouverture. 200 en laissent passer sept ensemble.
+      - traefik.http.middlewares.trame-staging-ratelimit.ratelimit.average=50
+      - traefik.http.middlewares.trame-staging-ratelimit.ratelimit.burst=200
       # Entrées en démonstration (US-021) : par adresse IP, cinq d'un coup puis cinq par heure, donc
       # jamais plus de dix sur une heure. Traefik garde l'adresse, Trame ne l'enregistre pas.
       - traefik.http.routers.trame-staging-demo-entry.rule=Host(`staging.trame.wkhach.dev`) && Path(`/api/v1/demo/session`) && Method(`POST`)
