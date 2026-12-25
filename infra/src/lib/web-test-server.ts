@@ -10,6 +10,15 @@ import { resolve, extname, sep } from 'node:path';
 
 import type { TestCertificate } from './test-certificate';
 
+/** Les routes de l'application, servies par `index.html` comme le fait nginx (`try_files`). */
+const APPLICATION_ROUTES = [
+  '/',
+  '/oidc-callback',
+  '/planning',
+  '/planning/comparaison',
+  '/mentions-legales',
+];
+
 /** Sert le vrai build Angular et son proxy, sur une origine isolée de chaque test. */
 export async function startWebServer(options: {
   port: number;
@@ -86,10 +95,7 @@ async function serveAsset(
     );
     return;
   }
-  // Les routes de l'application, servies par `index.html` comme le fait nginx (`try_files`).
-  const relative = ['/', '/oidc-callback', '/planning', '/planning/comparaison'].includes(path)
-    ? '/index.html'
-    : decodeURIComponent(path);
+  const relative = APPLICATION_ROUTES.includes(path) ? '/index.html' : decodeURIComponent(path);
   const file = resolve(root, '.' + relative);
   if (!file.startsWith(root + sep)) {
     response.writeHead(404);

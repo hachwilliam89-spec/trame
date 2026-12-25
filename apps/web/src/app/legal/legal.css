@@ -1,0 +1,75 @@
+/* Mentions légales (US-093) : une colonne de lecture. */
+tr-legal-page {
+  display: block;
+  max-width: 720px;
+  margin: 0 auto;
+  font-size: 16px;
+  line-height: 26px;
+}
+tr-legal-page h1 {
+  margin: var(--space-5) 0 12px;
+}
+/* Reçoit le focus à l'ouverture, sans être une commande. */
+tr-legal-page h1:focus {
+  outline: none;
+}
+tr-legal-page section {
+  margin-top: 32px;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+}
+tr-legal-page a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+tr-legal-page dl {
+  display: block;
+  margin: 0 0 16px;
+}
+tr-legal-page dl div {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr);
+  gap: 4px 24px;
+  margin-bottom: 16px;
+}
+tr-legal-page dt {
+  font-weight: 600;
+}
+tr-legal-page dd {
+  text-align: left;
+}
+tr-legal-page ul {
+  margin: 0 0 16px;
+  padding-left: 22px;
+  list-style: disc;
+}
+.legal-lead {
+  font-size: 18px;
+  line-height: 28px;
+}
+.legal-date {
+  margin-top: 32px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.landing-footer a,
+.app-footer a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.app-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 20px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+@media (max-width: 650px) {
+  tr-legal-page dl div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

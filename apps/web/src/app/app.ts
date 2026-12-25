@@ -10,7 +10,7 @@ import {
   DestroyRef,
 } from '@angular/core';
 import { DemoVisit, isDemoVisitor, WebSession } from '@trame/web/auth/data-access';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { isActive, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import {
   canManagePlanning,
   ComparisonState,
@@ -45,6 +45,12 @@ export class App {
   protected readonly canOpenPlanning = computed(() => canManagePlanning(this.session.identity()));
   /** L'accueil reste affiché jusqu'au planning : la page de diagnostic n'apparaît pas entre-temps. */
   protected readonly isOpeningDemo = signal(false);
+  private readonly isLegalPage = isActive('/mentions-legales', this.router);
+  /** Les mentions légales se lisent sans compte ; toute autre page demande une session. */
+  protected readonly isPageShown = computed(
+    () =>
+      this.isLegalPage() || (this.session.status() === 'authenticated' && !this.isOpeningDemo()),
+  );
   private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');
   protected readonly isVisitor = computed(() => isDemoVisitor(this.session.identity()));
   /** Un visiteur a une seule semaine préparée : le menu la rouvre directement. */
