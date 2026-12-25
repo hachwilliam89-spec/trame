@@ -8,7 +8,7 @@
 
 Le projet part d'un besoin vécu : pendant quatre ans et demi en logistique, j'ai construit ces plannings à la main.
 
-**[Essayer la démonstration](https://staging.trame.wkhach.dev)** · [Présentation en images](https://www.wkhach.dev/projets/trame)
+**[Essayer la démonstration](https://trame.wkhach.dev)** · [Présentation en images](https://www.wkhach.dev/projets/trame)
 
 La démonstration s'ouvre sans compte : chaque visiteur reçoit un entrepôt fictif et son planning de la semaine, effacés après 24 heures. Déclarez par exemple un cariste absent, puis relancez le calcul pour voir ce qui change.
 
