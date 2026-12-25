@@ -37,6 +37,9 @@ export interface ShiftTemplateDefinition {
   break: ShiftBreak;
 }
 
+/** Les heures d'un créneau, sans son libellé ni son identité. */
+export type ShiftHours = Pick<ShiftTemplateDefinition, 'start' | 'end' | 'break'>;
+
 /** Durées réelles d'un créneau commencé à une date donnée. */
 export interface ShiftDurations {
   startsAt: Temporal.Instant;
@@ -87,15 +90,7 @@ export class ShiftTemplate {
     if (properties.label.trim() === '') {
       throw new BlankShiftTemplateLabelError();
     }
-    assertWholeMinutes(properties);
-
-    const lengthMinutes = wallClockMinutesBetween(properties.start, properties.end);
-    if (lengthMinutes === 0) {
-      throw new EmptyShiftError();
-    }
-    if (!breakFits(properties.break, properties.start, lengthMinutes)) {
-      throw new BreakOutsideShiftError();
-    }
+    ensureValidShiftHours(properties);
     return new ShiftTemplate(properties);
   }
 
@@ -171,6 +166,22 @@ export class ShiftTemplate {
   }
 }
 
+/**
+ * Vérifie des heures avant de créer un créneau : l'import d'un scénario (US-096) les contrôle ainsi
+ * avec les mêmes règles, sans rien enregistrer.
+ */
+export function ensureValidShiftHours(hours: ShiftHours): void {
+  assertWholeMinutes(hours);
+
+  const lengthMinutes = wallClockMinutesBetween(hours.start, hours.end);
+  if (lengthMinutes === 0) {
+    throw new EmptyShiftError();
+  }
+  if (!breakFits(hours.break, hours.start, lengthMinutes)) {
+    throw new BreakOutsideShiftError();
+  }
+}
+
 /** Vrai si la pause commence et finit pendant le créneau, en heure d'horloge murale. */
 function breakFits(
   shiftBreak: ShiftBreak,
@@ -186,8 +197,8 @@ function breakFits(
  * Les heures sont enregistrées à la minute. Des secondes viendraient d'une erreur de programmation
  * (le contrat n'en accepte pas) : on refuse plutôt que de les perdre en silence.
  */
-function assertWholeMinutes(properties: ShiftTemplateProperties): void {
-  const times = [properties.start, properties.end, properties.break.start];
+function assertWholeMinutes(hours: ShiftHours): void {
+  const times = [hours.start, hours.end, hours.break.start];
   for (const time of times) {
     if (!isWholeMinute(time)) {
       throw new RangeError(`Heure de créneau à la minute attendue, reçu ${time.toString()}.`);

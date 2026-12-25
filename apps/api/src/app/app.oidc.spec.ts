@@ -69,6 +69,15 @@ describe('API : jetons OIDC', () => {
     expect(response.status).toBe(403);
   });
 
+  it('ferme à un compte manager l’import réservé à la démonstration (US-096)', async () => {
+    const response = await request(app.getHttpServer())
+      .post('/api/v1/demo/scenario-import/check')
+      .set('authorization', `Bearer ${await accessToken(['manager'])}`)
+      .send({});
+
+    expect(response.status).toBe(403);
+  });
+
   it('refuse un jeton signé par une autre clé', async () => {
     const otherKey = (await generateKeyPair('RS256')).privateKey;
 
