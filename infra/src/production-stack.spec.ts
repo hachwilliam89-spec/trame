@@ -7,7 +7,7 @@ import {
 /**
  * Stack de production (US-005 C, #39, ADR-0041), vérifiée sur la configuration que Docker
  * appliquerait. `deployed-stacks.spec.ts` porte la politique du staging ; la production la reprend
- * à l'identique, à ses noms et à la démonstration près.
+ * à l'identique, à ses noms près.
  */
 describe('stack de production (US-005 C)', () => {
   let production: DeployedStackConfig;
@@ -27,19 +27,21 @@ describe('stack de production (US-005 C)', () => {
     return JSON.parse(renamed) as DeployedStackConfig;
   }
 
-  it('reprend le staging à l’identique, aux noms et à la démonstration près', () => {
-    const expected = stagingRenamedForProduction();
-    const expectedApi = expected.services['api']?.environment ?? {};
-    const expectedWeb = expected.services['web']?.environment ?? {};
-    delete expectedApi['DEMO_ORIGIN'];
-    expectedWeb['WEB_DEMO_OPEN'] = 'false';
-
-    expect(production).toEqual(expected);
+  it('reprend le staging à l’identique, aux noms près', () => {
+    expect(production).toEqual(stagingRenamedForProduction());
   });
 
-  it('reste fermée au public : la démonstration n’est ouverte ni dans l’API ni dans le front', () => {
-    expect(production.services['api']?.environment).not.toHaveProperty('DEMO_ORIGIN');
-    expect(production.services['web']?.environment?.['WEB_DEMO_OPEN']).toBe('false');
+  it('ouvre la démonstration des deux côtés, sur la seule adresse de production (US-021)', () => {
+    const web = production.services['web'];
+
+    // Ouverte d'un seul côté, l'accueil proposerait une entrée refusée, ou cacherait une entrée ouverte.
+    expect(production.services['api']?.environment?.['DEMO_ORIGIN']).toBe(
+      'https://trame.wkhach.dev',
+    );
+    expect(web?.environment?.['WEB_DEMO_OPEN']).toBe('true');
+    expect(web?.labels?.['traefik.http.routers.trame-production-demo-entry.rule']).toContain(
+      'Host(`trame.wkhach.dev`)',
+    );
   });
 
   it('ne partage avec le staging que les réseaux de données, d’authentification et edge', () => {

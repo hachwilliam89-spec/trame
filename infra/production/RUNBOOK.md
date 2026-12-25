@@ -2,11 +2,11 @@
 
 Installation de la production sur le VPS, à côté du staging (ADR-0041). Les règles du [runbook du staging](../staging/RUNBOOK.md) s'appliquent : Kim lance chaque commande, un bloc à la fois, et une sortie différente de l'attendu arrête le déroulé. Sauf mention « sur le poste », les commandes se lancent sur le VPS, en root (`sudo -i`), dans une même session `tmux`.
 
-**Non répété** : cette installation n'a jamais été jouée. Les scripts de provisionnement et `deploy.sh` sont ceux du staging, testés pour les deux environnements.
+**Fait** par Kim le 25 décembre 2026, étapes 1 à 7, sur la version `e75c8be` : 8792 Mio disponibles après le lancement, aucun conteneur tué ni relancé, autres sites inchangés. Les scripts de provisionnement et `deploy.sh` sont ceux du staging, testés pour les deux environnements.
 
 ## 1. Préalables
 
-1. Dans l'espace client OVH, prendre un snapshot du VPS. Le restaurer ramène **tout** le serveur en arrière, KCD Formes compris : c'est un dernier recours.
+1. Dans l'espace client OVH, prendre un snapshot du VPS. Tous les sites du serveur sont inaccessibles pendant sa prise, et un VPS n'en garde qu'un à la fois ([guide OVH](https://docs.ovhcloud.com/fr/guides/bare-metal-cloud/virtual-private-servers/using-snapshots-on-a-vps)). Le restaurer ramène **tout** le serveur en arrière, KCD Formes compris : c'est un dernier recours.
 2. Le staging est en service sur une version qui contient `infra/compose/production.yml`, et sa démonstration fonctionne.
 3. La mémoire et les autres sites :
 
@@ -225,6 +225,34 @@ gh variable set VISITOR_CHECK_ENABLED --body true
 ```
 
 Retour arrière : `gh variable delete VISITOR_CHECK_ENABLED`.
+
+## 9. Ouvrir la démonstration
+
+La version qui porte `DEMO_ORIGIN` et `WEB_DEMO_OPEN` dans `production.yml` est promue comme les autres (section suivante). Contrôles, dans cet ordre, avant de publier l'adresse : le dernier bloque les entrées depuis l'adresse utilisée.
+
+1. **Parcours**, dans une fenêtre privée et sur un téléphone : `https://trame.wkhach.dev`, « Essayer la démo », modifier un besoin, optimiser, revenir au scénario initial.
+2. **Journaux**, sur le VPS en root : aucun cookie de session, aucune adresse IP. Attendu : `0`.
+
+```bash
+docker logs trame-production-api-1 2>&1 | grep -cE '__Host-trame-demo|"(remoteAddress|x-forwarded-for|x-real-ip)"'
+```
+
+3. **Limite d'entrées par adresse**, sur le poste. Attendu, si aucune entrée n'a été faite depuis une heure : cinq `403`, puis des `429`.
+
+```bash
+for attempt in 1 2 3 4 5 6 7; do curl -s -o /dev/null -w '%{http_code}\n' -X POST https://trame.wkhach.dev/api/v1/demo/session; done
+```
+
+Aussitôt après, « Essayer la démo » depuis un téléphone en 4G doit encore fonctionner. Sinon, ne pas publier l'adresse.
+
+4. **Lien public** : remplacer `https://staging.trame.wkhach.dev` par `https://trame.wkhach.dev` sur le portfolio.
+5. **Effacement**, plus de 24 heures et dix minutes après l'entrée. Attendu : `0` et `0`.
+
+```bash
+docker exec trame-shared-postgres-1 psql --no-psqlrc -U postgres -d trame_production -c "SELECT (SELECT count(*) FROM demo.sessions WHERE expires_at < now() - interval '15 minutes') AS sessions_expirees, (SELECT count(*) FROM demo.retired_organizations WHERE purge_after < now() - interval '15 minutes') AS purges_en_retard"
+```
+
+Fermer la démonstration : retirer ensemble `DEMO_ORIGIN` et `WEB_DEMO_OPEN` de `production.yml`, puis promouvoir cette version. En urgence, revenir à la version précédente, tant qu'elle date d'avant l'ouverture.
 
 ## Promouvoir une version
 

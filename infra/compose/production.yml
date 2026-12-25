@@ -45,8 +45,9 @@ services:
       OIDC_ISSUER_URL: https://auth.trame.wkhach.dev/realms/trame-production
       OIDC_JWKS_URL: http://keycloak:8080/realms/trame-production/protocol/openid-connect/certs
       OIDC_AUDIENCE: trame-api
-      # Démonstration fermée : DEMO_ORIGIN reste absent jusqu'à l'ouverture publique (ADR-0041).
-      # L'ouvrir se fait des deux côtés à la fois, avec WEB_DEMO_OPEN du front.
+      # Démonstration sans compte, ouverte au public (ADR-0039, ADR-0041).
+      # Pour la fermer, retirer aussi WEB_DEMO_OPEN du front.
+      DEMO_ORIGIN: https://trame.wkhach.dev
     # DATABASE_URL, avec le rôle trame_production_api.
     env_file:
       - path: ${TRAME_SECRETS_DIR:?}/api.env
@@ -141,7 +142,7 @@ services:
       WEB_AUTH_SERVER_URL: https://auth.trame.wkhach.dev
       WEB_AUTH_REALM: trame-production
       WEB_AUTH_CLIENT_ID: trame-web
-      WEB_DEMO_OPEN: 'false'
+      WEB_DEMO_OPEN: 'true'
     # nginx résout `api` une seule fois, au démarrage. Recréée par un déploiement, l'API peut changer
     # d'adresse : Compose redémarre alors le front, même quand son image n'a pas changé.
     depends_on:

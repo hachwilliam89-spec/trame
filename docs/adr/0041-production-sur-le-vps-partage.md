@@ -8,10 +8,10 @@
   - Le backlog fermait la production par une authentification Traefik. L'authentification HTTP simple utilise l'en-tête `Authorization`, qui porte aussi le jeton des comptes : la connexion serait impossible. Les contrôles publics de `deploy.sh` échoueraient aussi.
 - **Décision** :
   - La production est une stack `trame-production` à côté de `trame-staging`. PostgreSQL, RabbitMQ et Keycloak restent partagés, avec une base, un vhost et un realm propres. Les secrets sont distincts.
-  - `production.yml` reprend `staging.yml` à l'identique, limites comprises : moteur et worker à 1 CPU et 512 Mio chacun. Un test refuse tout écart autre que les noms et la démonstration.
+  - `production.yml` reprend `staging.yml` à l'identique, limites comprises : moteur et worker à 1 CPU et 512 Mio chacun. Un test refuse tout écart autre que les noms.
   - Seule la version en service sur le staging peut être promue. `deploy.sh --environment production` refuse tout autre commit. Même commit, donc mêmes digests signés. Les tags de semantic-release viendront après la démonstration.
   - GitHub promeut et revient en arrière par deux workflows à la demande, comme pour le staging (ADR-0035), avec l'approbation de Kim sur un environnement `production` distinct. Sa clé SSH est distincte elle aussi : l'environnement est fixé par la commande imposée dans `authorized_keys`, si bien que la clé du staging ne peut pas toucher la production.
-  - Avant l'ouverture, la production est fermée par sa configuration : `DEMO_ORIGIN` absent, `WEB_DEMO_OPEN` à `false`, et aucun compte dans le realm.
+  - Avant l'ouverture, la production est fermée par sa configuration : `DEMO_ORIGIN` absent, `WEB_DEMO_OPEN` à `false`, et aucun compte dans le realm. L'ouverture change ces deux réglages dans `production.yml`, et passe par le staging comme toute version.
   - Les sauvegardes chiffrées hors du serveur (US-008) suivent l'ouverture, car la démonstration ne porte que des données fictives effacées après 24 heures. Elles deviennent obligatoires avant toute donnée réelle.
 - **Conséquences** :
   - (+) Ce qui tourne en production a déjà tourné sur le staging, à la même taille.
