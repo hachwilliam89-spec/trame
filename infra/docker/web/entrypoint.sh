@@ -6,7 +6,8 @@ invalid() {
   exit 1
 }
 
-# Liste fermée : les valeurs vont dans JSON, jamais dans une directive nginx.
+# Liste fermée : les valeurs vont dans le JSON public, et l'origine aussi dans l'en-tête CSP de
+# nginx. Aucun caractère admis ne permet d'en sortir (ni guillemet, ni point-virgule, ni espace).
 # Pas de credentials, chemin, query string ou caractères à échapper dans une origine OIDC.
 origin=${WEB_AUTH_SERVER_URL:-}
 printf '%s' "$origin" | LC_ALL=C grep -Eq '^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?$|^http://(127\.0\.0\.1|localhost)(:[0-9]{1,5})?$' || invalid
@@ -33,4 +34,8 @@ mkdir -p "$runtime_directory"
 umask 077
 printf '{"apiBasePath":"/api/v1","authServerUrl":"%s","realm":"%s","clientId":"%s","isDemoOpen":%s}\n' \
   "$origin" "$WEB_AUTH_REALM" "$WEB_AUTH_CLIENT_ID" "$is_demo_open" > "$runtime_directory/config.json"
+
+# La CSP part avec la page : le navigateur l'applique avant d'exécuter le moindre script (US-092).
+policy=$(sed "s|AUTH_ORIGIN|$origin|g" "$(dirname "$0")/content-security-policy.txt" | tr '\n' ' ')
+printf 'add_header Content-Security-Policy "%s";\n' "${policy% }" > "$runtime_directory/security-headers.conf"
 exec "$@"

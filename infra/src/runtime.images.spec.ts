@@ -75,6 +75,18 @@ it('sert la configuration injectée et l’API prête depuis les vraies images',
   expect((await fetch(origin + '/api/v1/sites')).status).toBe(401);
 });
 
+it('envoie la CSP avec chaque page et masque la version de nginx (US-092)', async () => {
+  for (const path of ['/', '/mentions-legales', '/planning']) {
+    const page = await fetch(origin + path);
+    const policy = page.headers.get('content-security-policy');
+    expect(policy, path).toContain("script-src 'self';");
+    expect(policy, path).toContain(
+      "connect-src 'self' http://127.0.0.1:" + stack.keycloakPort + ';',
+    );
+    expect(page.headers.get('server'), path).toBe('nginx');
+  }
+});
+
 it('utilise des processus non root, des fichiers en lecture seule et des logs plafonnés', async () => {
   for (const service of ['api', 'relay', 'engine', 'worker', 'web']) {
     const id = (await imageCompose(stack, ['ps', '--quiet', service])).trim();
