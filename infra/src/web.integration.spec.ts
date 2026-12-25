@@ -259,6 +259,40 @@ describe('Front Guidé construit et chaîne réelle', () => {
     }, 180_000);
   }
 
+  it('ouvre les mentions légales sans compte, puis ramène le visiteur à sa démonstration (US-093)', async () => {
+    const browser: Browser = await launchTestBrowser(chromium);
+    const context = await browser.newContext({ ignoreHTTPSErrors: true });
+    const page = await context.newPage();
+    const title = page.getByRole('heading', { name: 'Mentions légales', level: 1 });
+    try {
+      await page.goto(`${demoWeb.origin}/mentions-legales`);
+      await title.waitFor();
+      await noViolations(page);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.emulateMedia({ colorScheme: 'dark' });
+      await noViolations(page);
+      expect(await overflowsHorizontally(page)).toBe(false);
+
+      await page.getByRole('link', { name: 'Retour à l’accueil' }).click();
+      await page.getByRole('button', { name: 'Essayer la démo' }).click();
+      await page.locator('.week-grid').waitFor({ timeout: 60_000 });
+      const planningAddress = page.url();
+
+      await page.getByRole('link', { name: 'Mentions légales' }).click();
+      await title.waitFor();
+      // Le lien est en bas du planning : la page doit s'ouvrir sur son titre.
+      expect(await title.evaluate((element) => element.getBoundingClientRect().top)).toBeLessThan(
+        844,
+      );
+      await noViolations(page);
+      await page.getByRole('link', { name: 'Retour à la démonstration' }).click();
+      await page.locator('.week-grid').waitFor();
+      expect(page.url()).toBe(planningAddress);
+    } finally {
+      await browser.close();
+    }
+  }, 120_000);
+
   it('annonce au visiteur l’heure du prochain calcul quand son quota est atteint (US-021)', async () => {
     const browser: Browser = await launchTestBrowser(chromium);
     const context = await browser.newContext({ ignoreHTTPSErrors: true });

@@ -1040,7 +1040,7 @@ Scénario: Quota de génération
 ### US-093 — Licence, sécurité et mentions légales
 
 - `LICENSE` (MIT) et `SECURITY.md` vérifiés (présents depuis US-002).
-- Page de mentions légales sur la démo (éditeur, hébergeur OVH).
+- Page de mentions légales sur la démo (`/mentions-legales` : éditeur non professionnel, hébergeur OVH, données, cookies). Elle annonce que le journal des visites ne garde pas l'adresse IP : la publier après le changement correspondant de `vps-edge`.
 - Aucun traceur, donc pas de bandeau cookies.
 
 ### US-094 — Scénario de démonstration manipulable
