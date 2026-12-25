@@ -409,6 +409,23 @@ Aussitôt après, « Essayer la démo » depuis un téléphone en 4G doit encore
 
 Fermer la démonstration : retirer ensemble `DEMO_ORIGIN` et `WEB_DEMO_OPEN` de `staging.yml`, puis déployer. En urgence, revenir à une version d'avant l'ouverture (« Revenir à la version précédente »). Les cookies déjà posés ne donnent alors plus aucun accès.
 
+### Joindre Sigstore en IPv4 (une fois)
+
+`cosign` lit les clés publiques de Sigstore à `tuf-repo-cdn.sigstore.dev`. Depuis le 24 décembre 2026 au moins, cette adresse refuse l'IPv6 du VPS (403) et accepte son IPv4. Comme l'IPv6 est essayé d'abord, toute version est refusée. Le service `trame-sigstore-ipv4` bloque cette seule adresse IPv6, à chaque démarrage : les connexions passent alors en IPv4. La vérification des signatures ne change pas.
+
+```bash
+install -o root -g root -m 644 /opt/trame/source/infra/staging/trame-sigstore-ipv4.service /etc/systemd/system/trame-sigstore-ipv4.service
+systemctl daemon-reload
+systemctl enable --now trame-sigstore-ipv4.service
+systemctl is-active trame-sigstore-ipv4.service
+ip -6 route show | grep 2600:1901:0:3235
+HOME=$(mktemp -d) cosign initialize >/dev/null 2>&1 && echo 'cosign : ok' || echo 'cosign : refusé'
+```
+
+Attendu : `active`, une ligne `unreachable 2600:1901:0:3235::`, puis `cosign : ok`. Si Sigstore change d'adresse, `cosign` sera de nouveau refusé : comparer avec `getent ahostsv6 tuf-repo-cdn.sigstore.dev`, et corriger le service.
+
+Retour arrière : `systemctl disable --now trame-sigstore-ipv4.service`, puis `rm /etc/systemd/system/trame-sigstore-ipv4.service` et `systemctl daemon-reload`.
+
 ### Livraison continue : mise en place (une fois)
 
 Une clé SSH réservée à GitHub, qui ne peut lancer que `deploy <commit>` ou `rollback` (ADR-0035). Prérequis : cette procédure est fusionnée sur `main`, et le clone du VPS est sur un commit qui la contient (`/opt/trame/source/infra/staging/remote/` existe).
