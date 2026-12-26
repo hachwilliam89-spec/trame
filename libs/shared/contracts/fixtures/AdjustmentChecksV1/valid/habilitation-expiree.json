@@ -1,0 +1,34 @@
+{
+  "checks": [
+    {
+      "verdict": "INFEASIBLE",
+      "accepted": false,
+      "violations": [
+        {
+          "ruleId": "HABILITATION_REQUISE",
+          "employeeId": "0190f0a0-0000-7000-8000-000000000041",
+          "shiftIds": ["2026-11-23/matin/cariste"],
+          "blocking": true,
+          "measure": null,
+          "missingSkills": [
+            {
+              "skillId": "0190f0a0-0000-7000-8000-000000000031",
+              "expiredOn": "2026-12-30"
+            },
+            {
+              "skillId": "0190f0a0-0000-7000-8000-000000000031",
+              "expiredOn": null
+            }
+          ]
+        }
+      ],
+      "coverage": [
+        {
+          "shiftId": "2026-11-23/matin/cariste",
+          "requiredCount": 2,
+          "assignedCount": 1
+        }
+      ]
+    }
+  ]
+}

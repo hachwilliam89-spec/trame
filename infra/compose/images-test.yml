@@ -48,6 +48,7 @@ services:
       DATABASE_URL: postgresql://trame_api:trame-api-test-only@postgres:5432/trame
       OIDC_ISSUER_URL: http://127.0.0.1:${IMAGE_KEYCLOAK_PORT:?}/realms/trame
       OIDC_AUDIENCE: trame-api
+      ENGINE_URL: http://engine:8000
       OIDC_JWKS_URL: http://keycloak:8080/realms/trame/protocol/openid-connect/certs
     depends_on:
       migrator: { condition: service_completed_successfully }

@@ -21,7 +21,23 @@ class ContractualVolume:
         for employee in week.employees:
             held = shifts_of(week, schedule, employee.id)
             worked = total_minutes(held)
-            if not employee.remaining_minutes_min <= worked <= employee.weekly_minutes_max:
-                shift_ids = tuple(shift.id for shift in held)
-                violations.append(Violation(self.rule_id, employee.id, shift_ids))
+            is_below_minimum = worked < employee.remaining_minutes_min
+            is_above_maximum = worked > employee.weekly_minutes_max
+            if not is_below_minimum and not is_above_maximum:
+                continue
+            limit = (
+                employee.remaining_minutes_min if is_below_minimum else employee.weekly_minutes_max
+            )
+            violations.append(
+                Violation(
+                    self.rule_id,
+                    employee.id,
+                    tuple(shift.id for shift in held),
+                    # Retirer un créneau avant de le donner à quelqu'un d'autre passe par là : les
+                    # heures manquantes restent « à compléter » (décision de Kim, 26 décembre 2026).
+                    blocking=is_above_maximum,
+                    measured_minutes=worked,
+                    limit_minutes=limit,
+                )
+            )
         return violations

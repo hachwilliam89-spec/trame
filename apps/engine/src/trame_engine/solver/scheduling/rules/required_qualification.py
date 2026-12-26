@@ -18,6 +18,14 @@ class RequiredQualification:
         violations: list[Violation] = []
         for assignment in sorted(schedule, key=lambda item: (item.shift_id, str(item.employee_id))):
             employee = week.employee(assignment.employee_id)
-            if not employee.is_qualified_for(week.shift(assignment.shift_id)):
-                violations.append(Violation(self.rule_id, employee.id, (assignment.shift_id,)))
+            missing_skills = employee.missing_skills_for(week.shift(assignment.shift_id))
+            if missing_skills:
+                violations.append(
+                    Violation(
+                        self.rule_id,
+                        employee.id,
+                        (assignment.shift_id,),
+                        missing_skills=missing_skills,
+                    )
+                )
         return violations

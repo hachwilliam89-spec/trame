@@ -26,6 +26,12 @@ Les couches sont vérifiées par import-linter : `api` → `solver` → `contrac
 - Le repos se mesure en temps écoulé entre deux instants ; la durée quotidienne se compte par jour civil local du début du shift, convention à revoir avant les créneaux de nuit.
 - `tests/scheduling/test_coherence.py` vérifie, pour chaque règle et pour les six ensemble, sur des semaines tirées au hasard (Hypothesis), que toute solution du solveur est conforme pour la PE, et que le modèle accepte un planning si et seulement si la PE le juge conforme.
 
+## Vérifier un ajustement (US-070)
+
+`POST /adjustment-checks` applique chaque ajustement au planning reçu et le fait juger par la PE (`solver/scheduling/adjustment.py`, ADR-0044). La route est interne : seule l'API l'appelle, sur le réseau privé. Elle répond 409 si un ajustement ne s'applique pas au planning (créneau complet, affectation absente ou inconnue), et 422 pour une demande hors contrat ou un problème incohérent.
+
+Chaque règle dit si son écart est bloquant. Seul un volume sous le minimum du contrat ne l'est pas : le verdict reste `INFEASIBLE`, mais l'ajustement est accepté, avec des heures à compléter. `tests/scheduling/test_adjustments.py` vérifie, sur des semaines tirées au hasard, que juger les seules personnes concernées donne le même résultat que juger toute la semaine.
+
 ## Commandes
 
 ```bash

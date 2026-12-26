@@ -45,6 +45,8 @@ services:
       OIDC_ISSUER_URL: https://auth.trame.wkhach.dev/realms/trame-production
       OIDC_JWKS_URL: http://keycloak:8080/realms/trame-production/protocol/openid-connect/certs
       OIDC_AUDIENCE: trame-api
+      # Vérification d'un ajustement à la main (US-070), sur le réseau interne.
+      ENGINE_URL: http://engine:8000
       # Démonstration sans compte, ouverte au public (ADR-0039, ADR-0041).
       # Pour la fermer, retirer aussi WEB_DEMO_OPEN du front.
       DEMO_ORIGIN: https://trame.wkhach.dev

@@ -13,6 +13,7 @@ import { ProblemDetailsModule } from '@trame/platform/problem-details';
 import { type Env, envSchema } from '../config/env.schema';
 import { DemoAccessModule } from './demo/access/demo-access.module';
 import { demandModule, rulesModule, staffModule } from './context-modules';
+import { SchedulingEngineModule } from './scheduling/scheduling-engine.module';
 import { SchedulingWeekPlanningModule } from './scheduling/scheduling-week-planning.module';
 import { trameAuthOptions } from './trame-auth-options';
 
@@ -44,7 +45,10 @@ import { trameAuthOptions } from './trame-auth-options';
     // Contextes métier.
     OrganizationModule,
     SchedulingModule,
-    ScheduleGenerationModule.forRoot({ weekPlanning: SchedulingWeekPlanningModule }),
+    ScheduleGenerationModule.forRoot({
+      weekPlanning: SchedulingWeekPlanningModule,
+      engine: SchedulingEngineModule,
+    }),
     staffModule,
     demandModule,
     rulesModule,

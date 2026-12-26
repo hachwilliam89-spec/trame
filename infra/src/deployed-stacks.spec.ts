@@ -322,6 +322,12 @@ describe('stacks des environnements déployés (US-005 B2a)', () => {
     });
   });
 
+  it('relie l’API au moteur du même environnement, par le réseau interne (US-070)', () => {
+    expect(service('staging', 'api').environment?.['ENGINE_URL']).toBe('http://engine:8000');
+    expect(networkNamesOf('staging', 'engine')).toEqual(['trame-staging']);
+    expect(networkNamesOf('staging', 'api')).toContain('trame-staging');
+  });
+
   it('ouvre la démonstration du staging des deux côtés, sur sa seule adresse publique (US-021)', () => {
     const web = service('staging', 'web');
 

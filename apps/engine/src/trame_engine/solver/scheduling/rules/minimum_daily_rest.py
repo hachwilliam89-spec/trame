@@ -6,8 +6,9 @@ une heure de plus ou de moins que ce que montre l'horloge (ADR-0019).
 
 from dataclasses import dataclass
 from datetime import timedelta
+from uuid import UUID
 
-from trame_engine.solver.scheduling.rules.base import PairwiseRule
+from trame_engine.solver.scheduling.rules.base import PairwiseRule, Violation
 from trame_engine.solver.scheduling.week import Shift
 
 
@@ -20,5 +21,17 @@ class MinimumDailyRest(PairwiseRule):
         if earlier.overlaps(later):
             # Le chevauchement relève de UN_SEUL_SHIFT : chaque règle ne juge que ce qu'elle porte.
             return False
-        rest = later.starts_at - earlier.ends_at
-        return rest < timedelta(minutes=self.minimum_minutes)
+        return rest_between(earlier, later) < timedelta(minutes=self.minimum_minutes)
+
+    def violation(self, employee_id: UUID, earlier: Shift, later: Shift) -> Violation:
+        return Violation(
+            self.rule_id,
+            employee_id,
+            (earlier.id, later.id),
+            measured_minutes=rest_between(earlier, later) // timedelta(minutes=1),
+            limit_minutes=self.minimum_minutes,
+        )
+
+
+def rest_between(earlier: Shift, later: Shift) -> timedelta:
+    return later.starts_at - earlier.ends_at

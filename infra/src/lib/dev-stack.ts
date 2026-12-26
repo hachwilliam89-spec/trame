@@ -156,6 +156,8 @@ export async function startApi(
     OIDC_ISSUER_URL: issuerUrl,
     OIDC_AUDIENCE: 'trame-api',
     OIDC_JWKS_URL: issuerUrl + '/protocol/openid-connect/certs',
+    // Aucun moteur ne tourne ici : l'API démarre et répond sans lui.
+    ENGINE_URL: 'http://127.0.0.1:8000',
     ...demoOptions,
   });
   const child = spawn(process.execPath, [BUILT_API_ENTRY], { env: environment, stdio: 'ignore' });

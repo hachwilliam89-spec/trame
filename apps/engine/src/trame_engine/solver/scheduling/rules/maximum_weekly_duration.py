@@ -22,7 +22,15 @@ class MaximumWeeklyDuration:
         violations: list[Violation] = []
         for employee in week.employees:
             held = shifts_of(week, schedule, employee.id)
-            if total_minutes(held) > self.maximum_minutes:
-                shift_ids = tuple(shift.id for shift in held)
-                violations.append(Violation(self.rule_id, employee.id, shift_ids))
+            worked = total_minutes(held)
+            if worked > self.maximum_minutes:
+                violations.append(
+                    Violation(
+                        self.rule_id,
+                        employee.id,
+                        tuple(shift.id for shift in held),
+                        measured_minutes=worked,
+                        limit_minutes=self.maximum_minutes,
+                    )
+                )
         return violations
