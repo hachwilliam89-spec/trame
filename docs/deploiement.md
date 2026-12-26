@@ -1,6 +1,6 @@
 # Déploiement de Trame — cadrage
 
-Statut : 15 novembre 2026. Le staging est en service sur le VPS depuis la nuit du 14 au 15 novembre 2026, à la version `acf8537` : `https://staging.trame.wkhach.dev`, avec Keycloak sur `https://auth.trame.wkhach.dev`. La mise en service a suivi [le runbook du staging](../infra/staging/RUNBOOK.md) ; la suite est suivie dans [US-005, #39](https://github.com/hachwilliam89-spec/trame/issues/39).
+Statut : 26 décembre 2026. La production est en service sur `https://trame.wkhach.dev`, démonstration ouverte au public depuis le 25 décembre 2026 ([runbook](../infra/production/RUNBOOK.md)). Le staging, `https://staging.trame.wkhach.dev`, est en service depuis la nuit du 14 au 15 novembre 2026 ([runbook](../infra/staging/RUNBOOK.md)). Les deux partagent Keycloak, sur `https://auth.trame.wkhach.dev`. Les versions déployées se lisent dans les exécutions des workflows [`deploy-staging`](https://github.com/hachwilliam89-spec/trame/actions/workflows/deploy-staging.yml) et [`deploy-production`](https://github.com/hachwilliam89-spec/trame/actions/workflows/deploy-production.yml) ; la suite est suivie dans [US-005, #39](https://github.com/hachwilliam89-spec/trame/issues/39).
 
 ## Domaines retenus
 
@@ -12,7 +12,7 @@ Kim a délégué le choix à une solution cohérente et professionnelle :
 | Staging          | `https://staging.trame.wkhach.dev` | `/api/v1` sur ce domaine   |
 | Keycloak partagé | `https://auth.trame.wkhach.dev`    | Un realm par environnement |
 
-Les domaines sont retenus pour la configuration. Les enregistrements DNS du staging et de Keycloak sont créés (zone `wkhach.dev`, chez Porkbun) et leurs certificats émis par Let's Encrypt. Le domaine de production reste à mettre en service. Le front et l'API conservent la même origine ; seul le fournisseur OIDC a son domaine propre, avec origines et callbacks exacts.
+Les trois domaines sont en service : enregistrements DNS dans la zone `wkhach.dev`, chez Porkbun, et certificats émis par Let's Encrypt. Le front et l'API conservent la même origine ; seul le fournisseur OIDC a son domaine propre, avec origines et callbacks exacts.
 
 ## Découpage proposé
 
@@ -22,7 +22,7 @@ Les domaines sont retenus pour la configuration. Les enregistrements DNS du stag
    - **B2 — staging**, après US-013 ([#47](https://github.com/hachwilliam89-spec/trame/issues/47)) :
      - **B2a — préparation** ✅ : stacks Compose derrière Traefik, provisionnement, `deploy.sh` par digests vérifiés avec retour automatique, répétition complète en CI, navigateur compris ([déploiement du staging](../infra/staging/README.md)) ;
      - **B2b — mise en service** ✅ : faite par Kim dans la nuit du 14 au 15 novembre 2026, sur la version `acf8537`, commande par commande ([runbook](../infra/staging/RUNBOOK.md)). Constat de Kim et de Codex après le déploiement : le parcours réel fonctionne (connexion avec TOTP, diagnostic, « Les trois tâches ont été affectées »), KCD et Équilibre répondent toujours, environ 9 Gio de mémoire restent disponibles sans swap, aucun conteneur n'a été tué ni relancé, et Keycloak occupe environ 564 Mio sur 1 Gio. C'est un relevé au repos après un diagnostic court, pas une preuve de tenue en charge. Les sauvegardes et leur restauration (US-008) restent à finaliser.
-3. **US-005 C — promotion/retour arrière** : même version que le staging, retour arrière sur le schéma migré. Installée par Kim le 25 décembre 2026, démonstration fermée ; l'ouverture suit la promotion de la version qui la configure. Plan validé par Kim le 25 décembre 2026 ([ADR-0041](adr/0041-production-sur-le-vps-partage.md)), installation décrite dans [le runbook de production](../infra/production/RUNBOOK.md).
+3. **US-005 C — promotion/retour arrière** : même version que le staging, retour arrière sur le schéma migré. Installée par Kim le 25 décembre 2026, démonstration fermée, puis ouverte le soir même par la promotion de la version qui la configure ([#169](https://github.com/hachwilliam89-spec/trame/pull/169)). Plan validé par Kim le 25 décembre 2026 ([ADR-0041](adr/0041-production-sur-le-vps-partage.md)), installation décrite dans [le runbook de production](../infra/production/RUNBOOK.md).
 
 La première tranche ne clôture pas US-005. Les sauvegardes/restaurations (US-008) et la trace distribuée (US-007) restent nécessaires à la preuve déployée d'US-009. Les commandes de mise en service seront présentées avec leur retour arrière avant exécution.
 
