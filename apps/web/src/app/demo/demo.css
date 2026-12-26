@@ -17,8 +17,12 @@ button.hero-secondary {
   font: inherit;
   font-weight: 500;
 }
-/* Reçoit le focus à l'ouverture de la démonstration, sans être une commande. */
-.main-content:focus {
+tr-planning-route {
+  display: block;
+}
+/* Reçoivent le focus à l'ouverture d'un planning de démonstration, sans être une commande. */
+.main-content:focus,
+tr-planning-route:focus {
   outline: none;
 }
 tr-demo-bar {
@@ -60,7 +64,7 @@ tr-demo-bar .demo-reset:hover {
 tr-demo-bar .demo-reset:focus-visible {
   outline-color: var(--weave-thread);
 }
-/* Encadré : il quitte la démonstration, les deux autres actions changent le scénario. */
+/* Encadré : il quitte la démonstration, l'autre action change le scénario. */
 tr-demo-bar .demo-login {
   min-height: 36px;
   margin-block: 4px;

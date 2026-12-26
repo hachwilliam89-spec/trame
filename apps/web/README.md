@@ -16,6 +16,8 @@ Si le realm existait avant cette version, recréer uniquement le conteneur Keycl
 
 `public/config.json` est public et ne porte aucun secret. Pour changer les ports, aligner ce fichier, `proxy.conf.json`, `KEYCLOAK_DEV_REDIRECT_URI` et `KEYCLOAK_DEV_WEB_ORIGIN`. Le serveur Angular relaie `/api` vers NestJS ; le déploiement utilisera le même domaine, derrière Traefik.
 
+Le planning et l'import Excel sont deux contextes : `planning-route.ts` les assemble. Le bouton « Importer un fichier Excel » est projeté dans l'en-tête de la semaine (`data-heading-action`), pour un visiteur seulement.
+
 Depuis la démonstration, « Se connecter » est dans le bandeau du visiteur. La démonstration reste ouverte jusqu'à sa fin : se déconnecter, ou recharger la page, y ramène. Son adresse n'est jamais rouverte pour le compte, qui n'y a pas accès.
 
 La connexion utilise Code + PKCE et garde les jetons en mémoire. La déconnexion envoie le formulaire OIDC en POST vers Keycloak, sans indication de jeton dans l’URL. Après rechargement, « Se connecter » retrouve le SSO et le diagnostic conservé. Le navigateur stocke seulement le marque-page de ce diagnostic par utilisateur/organisation, pas les résultats ni les jetons.
