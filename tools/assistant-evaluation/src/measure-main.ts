@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import type { Split } from './lib/scenario';
@@ -20,7 +20,7 @@ const USAGE = 'Usage : measure <jev|mistral> <calibration|evaluation>';
  * Plafonds d'une commande. Les quatre commandes de la campagne restent sous les 5 $ validés par
  * Kim. 40 phrases répétées 3 fois font 120 appels, plus la marge des nouvelles tentatives.
  */
-const settings: CampaignSettings = {
+const settings: Omit<CampaignSettings, 'recordEvent'> = {
   repetitions: 3,
   maximumCalls: 150,
   maximumDollars: 1,
@@ -59,11 +59,25 @@ function readKey(variableName: string): string {
   return key;
 }
 
-function saveReport(fileName: string, report: unknown): string {
-  mkdirSync(RESULTS_DIRECTORY, { recursive: true });
-  const path = join(RESULTS_DIRECTORY, fileName);
-  writeFileSync(path, JSON.stringify(report, null, 2) + '\n');
-  return path;
+/** Ajoute une ligne sur le disque à chaque événement, sans effacer les essais précédents. */
+function openJournal(path: string): CampaignSettings['recordEvent'] {
+  appendFileSync(path, JSON.stringify({ type: 'start', sentenceSetVersion }) + '\n');
+  return (event) => {
+    appendFileSync(path, JSON.stringify(event) + '\n');
+  };
+}
+
+/**
+ * Node s'arrête sans erreur, avec le code 0, quand plus rien ne le retient alors qu'une réponse
+ * est encore attendue. `beforeExit` n'est émis que dans ce cas ou après une fin normale.
+ */
+function reportSilentStop(journalPath: string): () => void {
+  const report = () => {
+    console.error(`Mesure interrompue sans réponse du fournisseur. Journal : ${journalPath}`);
+    process.exitCode = 1;
+  };
+  process.once('beforeExit', report);
+  return () => process.off('beforeExit', report);
 }
 
 async function measure(): Promise<void> {
@@ -72,7 +86,15 @@ async function measure(): Promise<void> {
   const model = createModel(modelName);
   const cases = sentenceCases.filter((sentenceCase) => sentenceCase.split === split);
 
-  const campaign = await runCampaign(cases, model, settings);
+  mkdirSync(RESULTS_DIRECTORY, { recursive: true });
+  const basePath = join(RESULTS_DIRECTORY, `${sentenceSetVersion}-${model.name}-${split}`);
+  const journalPath = `${basePath}.journal.jsonl`;
+  const recordEvent = openJournal(journalPath);
+
+  const stopWatching = reportSilentStop(journalPath);
+  const campaign = await runCampaign(cases, model, { ...settings, recordEvent }).finally(
+    stopWatching,
+  );
   const keywords = scoreKeywords(cases);
   const { repetitions, minimumProbability } = settings;
   const report = {
@@ -85,7 +107,8 @@ async function measure(): Promise<void> {
     verdicts: campaign.scores.map((score) => judgeMethod(score, keywords)),
     ...campaign,
   };
-  const path = saveReport(`${sentenceSetVersion}-${model.name}-${split}.json`, report);
+  const path = `${basePath}.json`;
+  writeFileSync(path, JSON.stringify(report, null, 2) + '\n');
 
   for (const { total, answered, rightAction } of campaign.scores) {
     console.log(`${rightAction} bonnes actions pour ${answered} réponses, sur ${total} phrases.`);
