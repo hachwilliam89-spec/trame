@@ -143,7 +143,8 @@ function nextVersion(draft: ScheduleDraft, now: Temporal.Instant): ScheduleDraft
   return { ...draft, version: draft.version + 1, updatedAt: now };
 }
 
-function appliedAdjustments(draft: ScheduleDraft): readonly DraftAdjustment[] {
+/** Les ajustements en vigueur, sans ceux qui ont été annulés. */
+export function appliedAdjustments(draft: ScheduleDraft): readonly DraftAdjustment[] {
   return draft.adjustments.slice(0, draft.appliedCount);
 }
 

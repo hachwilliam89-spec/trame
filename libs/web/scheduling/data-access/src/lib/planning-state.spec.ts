@@ -1,3 +1,4 @@
+import { problemTypes } from '@trame/shared/contracts/problem-types';
 import type {
   ScheduleGenerationProgressV1,
   ScheduleGenerationV1,
@@ -8,7 +9,7 @@ import {
   type WebIdentity,
 } from '@trame/web/auth/data-access';
 import type { PlanningGateway } from './gateways';
-import { PlanningHttpError } from './planning-api';
+import { PlanningHttpError } from './api-client';
 import { PlanningState } from './planning-state';
 
 const SITE = '0190f0a0-0000-7000-8000-0000000000d1';
@@ -431,5 +432,54 @@ describe('État du planning d’une semaine', () => {
     expect(state.catalog()).toBeUndefined();
     await state.open(SITE, MONDAY);
     expect(gateway.site).toHaveBeenCalledOnce();
+  });
+
+  describe('Ajustements à la main (US-073)', () => {
+    const shown = generation('A', 'SUCCEEDED', 'OPTIMAL');
+
+    beforeEach(async () => {
+      gateway.week.mockResolvedValue({ latestAttempt: shown, latestSchedule: shown } as never);
+      await state.open(SITE, MONDAY);
+    });
+
+    it('BDD Relancer le calcul : demande confirmation sans rien perdre à l’écran', async () => {
+      const problem = { type: problemTypes.adjustmentsWouldBeLost };
+      gateway.start.mockRejectedValueOnce(new PlanningHttpError(409, undefined, problem));
+
+      await state.generate();
+
+      expect(state.request()).toBe('unconfirmed');
+      expect(state.isCalculating()).toBe(false);
+      expect(state.latestSchedule()).toBe(shown);
+    });
+
+    it('abandonne les ajustements une fois confirmé, avec une nouvelle clé', async () => {
+      state.askToAbandonAdjustments();
+      gateway.start.mockResolvedValue(generation('B', 'SUCCEEDED', 'OPTIMAL'));
+
+      await state.generate({ abandonAdjustments: true });
+
+      expect(gateway.start).toHaveBeenCalledWith(
+        {
+          siteId: SITE,
+          weekStartsOn: MONDAY,
+          referenceGenerationId: 'A',
+          abandonAdjustments: true,
+        },
+        'clé-1',
+        expect.any(AbortSignal),
+      );
+      expect(state.latestSchedule()?.id).toBe('B');
+    });
+
+    it('garde les ajustements si le manager renonce', () => {
+      state.askToAbandonAdjustments();
+      expect(state.request()).toBe('unconfirmed');
+
+      state.keepAdjustments();
+
+      expect(state.request()).toBe('idle');
+      expect(gateway.start).not.toHaveBeenCalled();
+    });
   });
 });

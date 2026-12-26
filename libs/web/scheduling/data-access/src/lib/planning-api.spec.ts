@@ -1,5 +1,6 @@
 import { problemTypes } from '@trame/shared/contracts/problem-types';
-import { PlanningApi, PlanningHttpError } from './planning-api';
+import { PlanningHttpError } from './api-client';
+import { PlanningApi } from './planning-api';
 
 const SITE = '0190f0a0-0000-7000-8000-0000000000d1';
 const CURSOR = '0190f0a0-0000-7000-8000-0000000000e1';

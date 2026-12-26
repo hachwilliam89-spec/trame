@@ -1,5 +1,5 @@
 import { AuthenticationRequired } from '@trame/web/auth/data-access';
-import { PlanningHttpError } from './planning-api';
+import { PlanningHttpError } from './api-client';
 import { SavedValues, type ScenarioValues, type ValueStore } from './saved-values';
 
 interface Table {

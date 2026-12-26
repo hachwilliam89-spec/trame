@@ -168,7 +168,12 @@ describe('Brouillon d’un planning ajusté à la main (US-073)', () => {
 
     expect(draft.version).toBe(0);
     expect(draft.schedule.assignments).toEqual([withCamille]);
-    expect(draft).toMatchObject({ violations: [], canUndo: false, canRedo: false });
+    expect(draft).toMatchObject({
+      adjustments: [],
+      violations: [],
+      canUndo: false,
+      canRedo: false,
+    });
   });
 
   it('BDD Retrouver ses ajustements : enregistrés, avec les heures à compléter', async () => {
@@ -179,7 +184,7 @@ describe('Brouillon d’un planning ajusté à la main (US-073)', () => {
     expect(saved.version).toBe(1);
     expect(saved.schedule.assignments).toEqual([withInes]);
     expect(saved.violations).toEqual([hoursToComplete]);
-    expect(saved).toMatchObject({ canUndo: true, canRedo: false });
+    expect(saved).toMatchObject({ adjustments: [giveToInes], canUndo: true, canRedo: false });
     expect(await read()).toEqual(saved);
   });
 
@@ -236,7 +241,12 @@ describe('Brouillon d’un planning ajusté à la main (US-073)', () => {
 
     const undone = await revise('UNDO', 1);
     expect(undone.schedule.assignments).toEqual([withCamille]);
-    expect(undone).toMatchObject({ version: 2, canUndo: false, canRedo: true });
+    expect(undone).toMatchObject({
+      version: 2,
+      adjustments: [],
+      canUndo: false,
+      canRedo: true,
+    });
 
     const redone = await revise('REDO', 2);
     expect(redone.schedule.assignments).toEqual([withInes]);

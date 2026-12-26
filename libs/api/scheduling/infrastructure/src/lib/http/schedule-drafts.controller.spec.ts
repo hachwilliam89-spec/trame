@@ -99,6 +99,7 @@ describe('API du brouillon d’un planning (US-073)', () => {
         assignments: [],
         shortfalls: [{ shiftId: assignment.shiftId, requiredCount: 2, assignedCount: 0 }],
       },
+      adjustments: [{ removed: [assignment], added: [] }],
       violations: [],
       canUndo: true,
       canRedo: false,

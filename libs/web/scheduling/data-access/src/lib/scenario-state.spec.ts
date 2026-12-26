@@ -4,7 +4,7 @@ import type { AbsenceV1, EmployeeAbsenceValuationV1 } from '@trame/shared/contra
 import { AuthenticationRequired, type WebIdentity } from '@trame/web/auth/data-access';
 import { absenceKey } from './absence-modifications';
 import type { ScenarioGateway } from './gateways';
-import { PlanningHttpError } from './planning-api';
+import { PlanningHttpError } from './api-client';
 import { needKey } from './scenario-modifications';
 import { ScenarioState } from './scenario-state';
 

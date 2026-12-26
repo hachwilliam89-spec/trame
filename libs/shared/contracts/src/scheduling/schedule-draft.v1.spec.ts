@@ -13,6 +13,7 @@ const draft = {
   generationId: '0190f0a0-0000-7000-8000-0000000000e1',
   version: 0,
   schedule: { assignments: [assignment], shortfalls: [] },
+  adjustments: [],
   violations: [],
   canUndo: false,
   canRedo: false,
@@ -27,11 +28,19 @@ describe('contrats du brouillon d’un planning (US-073)', () => {
   });
 
   it('accepte un brouillon intact ou ajusté, à une version positive', () => {
-    const adjusted = { ...draft, version: 3, canUndo: true, updatedAt: '2026-11-17T10:00:00Z' };
+    const adjustments = [{ removed: [assignment], added: [] }];
+    const adjusted = {
+      ...draft,
+      adjustments,
+      version: 3,
+      canUndo: true,
+      updatedAt: '2026-11-17T10:00:00Z',
+    };
 
     expect(scheduleDraftV1.safeParse(draft).success).toBe(true);
     expect(scheduleDraftV1.safeParse(adjusted).success).toBe(true);
     expect(scheduleDraftV1.safeParse({ ...draft, version: -1 }).success).toBe(false);
+    expect(scheduleDraftV1.safeParse({ ...draft, adjustments: undefined }).success).toBe(false);
   });
 
   it('exige la version attendue, sans champ inattendu', () => {
