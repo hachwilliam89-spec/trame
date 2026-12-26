@@ -1,7 +1,11 @@
 import type { ScheduleGeneration } from '@trame/api/scheduling/domain';
 import { IdempotencyKey } from '@trame/platform/idempotency';
 import type { ScheduleOutcomeV1, SchedulingProblemV1 } from '@trame/shared/contracts';
-import { InMemoryAdjustmentChecker, InMemoryScheduleGenerations } from '../../testing';
+import {
+  InMemoryAdjustmentChecker,
+  InMemoryScheduleDrafts,
+  InMemoryScheduleGenerations,
+} from '../../testing';
 import { ScheduleGenerationNotFoundError } from '../generation/generation.errors';
 import { AdjustmentCheckUnavailableError, NoScheduleToAdjustError } from './adjustment.errors';
 import { CheckAdjustments } from './check-adjustments';
@@ -35,7 +39,7 @@ describe('Vérifier des ajustements à la main (US-070)', () => {
   beforeEach(async () => {
     generations = new InMemoryScheduleGenerations();
     checker = new InMemoryAdjustmentChecker();
-    checkAdjustments = new CheckAdjustments(generations, checker);
+    checkAdjustments = new CheckAdjustments(generations, new InMemoryScheduleDrafts(), checker);
     const createdAt = Temporal.Instant.from('2026-11-16T21:00:00Z');
     const generation: ScheduleGeneration = {
       id: GENERATION_ID,

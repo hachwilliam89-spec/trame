@@ -44,12 +44,15 @@ describe('droits d’un visiteur de la démonstration', () => {
     expect(authorize(visitor, requestTo('PUT', '/api/v1/coverage-needs', ORIGIN))).toBe(true);
   });
 
-  it('ouvre la vérification d’un ajustement, depuis le site seulement (US-070)', () => {
-    const route = '/api/v1/schedule-generations/:generationId/adjustment-checks';
+  it.each(['adjustment-checks', 'draft/adjustments', 'draft/undo', 'draft/redo', 'draft/abandon'])(
+    'ouvre l’ajustement à la main, depuis le site seulement : %s (US-070, US-073)',
+    (action) => {
+      const route = `/api/v1/schedule-generations/:generationId/${action}`;
 
-    expect(authorize(visitor, requestTo('POST', route, ORIGIN))).toBe(true);
-    expect(authorize(visitor, requestTo('POST', route))).toBe(false);
-  });
+      expect(authorize(visitor, requestTo('POST', route, ORIGIN))).toBe(true);
+      expect(authorize(visitor, requestTo('POST', route))).toBe(false);
+    },
+  );
 
   it.each([
     ['POST', '/api/v1/mcp', undefined, true],

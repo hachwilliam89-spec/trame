@@ -8,6 +8,7 @@ import { ProblemDetailsModule } from './problem-details.module';
 class ItemNotFoundError extends Error {}
 class ItemNameAlreadyUsedError extends Error {}
 class InvalidColorError extends Error {}
+class ItemOutdatedError extends Error {}
 class UnmappedError extends Error {}
 
 const mappings: ErrorMapping[] = [
@@ -18,6 +19,7 @@ const mappings: ErrorMapping[] = [
     type: 'tag:example.org,2026-01-01:item-name-already-used',
     title: 'Nom déjà utilisé',
   },
+  { error: ItemOutdatedError, status: 409, extensions: () => ({ currentVersion: 4, status: 200 }) },
   { error: InvalidColorError, pointer: '#/color', code: 'unknown_color' },
 ];
 
@@ -34,6 +36,11 @@ class ItemsController {
     // Une erreur levée dans une fonction asynchrone est traduite aussi.
     await Promise.resolve();
     throw new ItemNameAlreadyUsedError('Le nom « Vis » est déjà utilisé.');
+  }
+
+  @Get('outdated')
+  outdated(): never {
+    throw new ItemOutdatedError('Article modifié entre-temps.');
   }
 
   @Get('invalid')
@@ -85,6 +92,13 @@ describe('ErrorMappingInterceptor', () => {
       title: 'Nom déjà utilisé',
       detail: 'Le nom « Vis » est déjà utilisé.',
     });
+  });
+
+  it('ajoute les membres d’extension de l’erreur, sans qu’ils remplacent un membre standard', async () => {
+    const response = await request(app.getHttpServer()).get('/items/outdated');
+
+    expect(response.status).toBe(409);
+    expect(response.body).toMatchObject({ status: 409, currentVersion: 4 });
   });
 
   it('rend une erreur de champ comme une erreur de validation', async () => {

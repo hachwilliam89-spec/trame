@@ -1,4 +1,5 @@
 import {
+  AdjustmentsWouldBeLostError,
   IdempotencyKeyReusedError,
   InvalidProgressCursorError,
   ReferenceGenerationNotFoundError,
@@ -15,6 +16,7 @@ import {
 import { InvalidIdempotencyKeyError } from '@trame/platform/idempotency';
 import { ErrorMappingInterceptor, ProblemDetailsException } from '@trame/platform/problem-details';
 import { ParseUUIDPipe } from '@nestjs/common';
+import { problemTypes } from '@trame/shared/contracts';
 
 /** Erreurs métier des routes de génération, en RFC 9457. */
 export const scheduleGenerationErrors = new ErrorMappingInterceptor([
@@ -25,6 +27,11 @@ export const scheduleGenerationErrors = new ErrorMappingInterceptor([
   { error: ScheduleGenerationNotFoundError, status: 404 },
   { error: ReferenceGenerationNotFoundError, status: 404 },
   { error: IdempotencyKeyReusedError, status: 409 },
+  {
+    error: AdjustmentsWouldBeLostError,
+    status: 409,
+    type: problemTypes.adjustmentsWouldBeLost,
+  },
   { error: NoCoverageNeedError, status: 422 },
   { error: UnusableReferenceGenerationError, status: 422 },
   { error: ScheduleRequestTooLargeError, status: 422 },

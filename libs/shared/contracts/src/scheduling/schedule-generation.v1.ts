@@ -11,6 +11,11 @@ export const startScheduleGenerationRequestV1 = z.strictObject({
   siteId: z.uuid(),
   weekStartsOn: z.iso.date(),
   referenceGenerationId: z.uuid().optional(),
+  /**
+   * Le manager confirme l'abandon des ajustements faits à la main (US-073). Sans cette
+   * confirmation, le calcul est refusé (409) si le planning affiché en porte.
+   */
+  abandonAdjustments: z.boolean().optional(),
 });
 
 export type StartScheduleGenerationRequestV1 = z.infer<typeof startScheduleGenerationRequestV1>;

@@ -82,4 +82,6 @@ export type ScheduleAssignmentV1 = z.infer<typeof scheduleAssignmentV1>;
 export type ScheduleAdjustmentV1 = z.infer<typeof scheduleAdjustmentV1>;
 export type CheckAdjustmentsRequestV1 = z.infer<typeof checkAdjustmentsRequestV1>;
 export type EngineAdjustmentCheckRequestV1 = z.infer<typeof engineAdjustmentCheckRequestV1>;
+export type AdjustmentViolationV1 = z.infer<typeof adjustmentViolationV1>;
+export type AdjustmentCheckV1 = z.infer<typeof adjustmentCheckV1>;
 export type AdjustmentChecksV1 = z.infer<typeof adjustmentChecksV1>;

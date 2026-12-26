@@ -319,6 +319,7 @@ model ScheduleGeneration {
   lastSequence Int       @default(0) @map("last_sequence")
 
   events ScheduleGenerationEvent[]
+  draft  ScheduleDraft?
 
   @@unique([id, organizationId])
   @@unique([organizationId, idempotencyKey])
@@ -344,6 +345,25 @@ model ScheduleGenerationEvent {
   @@unique([generationId, sequence])
   @@index([organizationId, generationId, sequence], map: "schedule_generation_events_progress_idx")
   @@map("schedule_generation_events")
+  @@schema("scheduling")
+}
+
+/// Ajustements à la main d'un planning calculé (US-073). Pas de ligne : jamais ajusté. Supprimé avec
+/// sa génération (purge des organisations de démo).
+model ScheduleDraft {
+  generationId   String             @id @map("generation_id") @db.Uuid
+  organizationId String             @map("organization_id") @db.Uuid
+  /// Verrou optimiste : chaque écriture part de la version précédente.
+  version        Int
+  /// Ajustements acceptés et leurs heures à compléter, du plus ancien au plus récent.
+  adjustments    Json               @db.JsonB
+  /// Les premiers ajustements sont appliqués ; les suivants sont annulés et peuvent être rétablis.
+  appliedCount   Int                @map("applied_count")
+  updatedAt      DateTime           @map("updated_at") @db.Timestamptz(3)
+  generation     ScheduleGeneration @relation(fields: [generationId, organizationId], references: [id, organizationId], onDelete: Cascade)
+
+  @@unique([generationId, organizationId])
+  @@map("schedule_drafts")
   @@schema("scheduling")
 }
 

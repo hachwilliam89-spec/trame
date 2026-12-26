@@ -154,6 +154,34 @@ La réponse porte un résultat par ajustement, dans le même ordre : `verdict` (
 
 En local, lancer aussi `pnpm nx serve engine`.
 
+## Enregistrer les ajustements : le brouillon (US-073)
+
+Une génération qui a un planning a son brouillon, à la version 0 tant que personne ne l'a ajusté. Le calcul n'est jamais modifié (ADR-0045). Rôles admin, manager et visiteur de la démonstration ; chaque réponse est le brouillon à jour (`ScheduleDraftV1`) : `version`, `schedule`, `violations` (heures à compléter), `canUndo`, `canRedo`.
+
+| Route, sous `/api/v1/schedule-generations/:generationId` | Corps                             | Effet                                            |
+| -------------------------------------------------------- | --------------------------------- | ------------------------------------------------ |
+| `GET /draft`                                             |                                   | le planning et ses ajustements                   |
+| `POST /draft/adjustments`                                | `{ expectedVersion, adjustment }` | fait juger l'ajustement, puis l'enregistre       |
+| `POST /draft/undo`, `POST /draft/redo`                   | `{ expectedVersion }`             | annule ou rétablit un ajustement                 |
+| `POST /draft/abandon`                                    | `{ expectedVersion }`             | « Revenir au planning calculé » : abandonne tout |
+
+Refus propres au brouillon, en plus de ceux de la vérification :
+
+| Statut | `problemTypes`           | Cas                                                                                  |
+| ------ | ------------------------ | ------------------------------------------------------------------------------------ |
+| 409    | `scheduleDraftChanged`   | version dépassée ; `currentVersion` donne la version à jour                          |
+| 409    | `scenarioChanged`        | besoins, créneaux, salariés, absences ou règles modifiés depuis le calcul            |
+| 409    | `scheduleSuperseded`     | un calcul plus récent existe ou est en cours pour la semaine                         |
+| 409    | `about:blank`            | rien à annuler ou à rétablir                                                         |
+| 422    | `adjustmentRefused`      | règle bloquante enfreinte ; `check` porte le verdict et ses faits                    |
+| 422    | `about:blank`            | 500 ajustements déjà enregistrés                                                     |
+| 409    | `adjustmentsWouldBeLost` | `POST /schedule-generations` sans `abandonAdjustments: true`, sur un planning ajusté |
+
+- La vérification (`adjustment-checks`) porte sur le planning déjà ajusté.
+- Annuler, rétablir et abandonner n'appellent pas le moteur : ils restent possibles quand il est arrêté.
+- `application` : `AdjustSchedule`, `ReviseScheduleDraft`, `GetScheduleDraft`, `RecalculateSchedule`, et le port `ScheduleDrafts`.
+- `infrastructure` : `PrismaScheduleDrafts`, table `scheduling.schedule_drafts`, supprimée avec sa génération.
+
 ## Vérifications
 
 ```bash

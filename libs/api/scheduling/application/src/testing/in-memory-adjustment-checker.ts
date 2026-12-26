@@ -1,13 +1,29 @@
-import type { AdjustmentChecksV1, EngineAdjustmentCheckRequestV1 } from '@trame/shared/contracts';
+import type {
+  AdjustmentChecksV1,
+  AdjustmentCheckV1,
+  EngineAdjustmentCheckRequestV1,
+} from '@trame/shared/contracts';
 import type { AdjustmentChecker } from '../lib/adjustment/adjustment-checker';
 
-/** Accepte chaque ajustement, sauf échec demandé : les règles se testent dans le moteur. */
+const ACCEPTED: AdjustmentCheckV1 = {
+  verdict: 'FEASIBLE',
+  accepted: true,
+  violations: [],
+  coverage: [],
+};
+
+/** Accepte chaque ajustement, sauf réponse demandée : les règles se testent dans le moteur. */
 export class InMemoryAdjustmentChecker implements AdjustmentChecker {
   readonly requests: EngineAdjustmentCheckRequestV1[] = [];
   private failure: Error | undefined;
+  private answer: AdjustmentCheckV1 = ACCEPTED;
 
   failWith(failure: Error): void {
     this.failure = failure;
+  }
+
+  answerWith(answer: Partial<AdjustmentCheckV1>): void {
+    this.answer = { ...ACCEPTED, ...answer };
   }
 
   async check(request: EngineAdjustmentCheckRequestV1): Promise<AdjustmentChecksV1> {
@@ -15,13 +31,6 @@ export class InMemoryAdjustmentChecker implements AdjustmentChecker {
     if (this.failure !== undefined) {
       throw this.failure;
     }
-    return {
-      checks: request.adjustments.map(() => ({
-        verdict: 'FEASIBLE',
-        accepted: true,
-        violations: [],
-        coverage: [],
-      })),
-    };
+    return { checks: request.adjustments.map(() => this.answer) };
   }
 }

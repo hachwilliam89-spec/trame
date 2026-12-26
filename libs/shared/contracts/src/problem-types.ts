@@ -23,6 +23,16 @@ export const problemTypes = {
   demoCapacityReached: `${PROBLEM_TYPE_PREFIX}demo-capacity-reached`,
   /** Le moteur n'a pas répondu : l'ajustement n'est ni accepté ni refusé, et rien n'est modifié. */
   adjustmentCheckUnavailable: `${PROBLEM_TYPE_PREFIX}adjustment-check-unavailable`,
+  /** L'ajustement enfreint une règle bloquante ; `check` porte le verdict du moteur et ses faits. */
+  adjustmentRefused: `${PROBLEM_TYPE_PREFIX}adjustment-refused`,
+  /** Le brouillon a changé depuis la version envoyée ; `currentVersion` porte la version à jour. */
+  scheduleDraftChanged: `${PROBLEM_TYPE_PREFIX}schedule-draft-changed`,
+  /** Le scénario a changé depuis le calcul : il faut le relancer avant d'ajuster. */
+  scenarioChanged: `${PROBLEM_TYPE_PREFIX}scenario-changed`,
+  /** Un calcul plus récent existe, ou est en cours, pour cette semaine. */
+  scheduleSuperseded: `${PROBLEM_TYPE_PREFIX}schedule-superseded`,
+  /** Relancer le calcul abandonnerait des ajustements : confirmer avec `abandonAdjustments`. */
+  adjustmentsWouldBeLost: `${PROBLEM_TYPE_PREFIX}adjustments-would-be-lost`,
 } as const;
 
 export type ProblemType = (typeof problemTypes)[keyof typeof problemTypes];
