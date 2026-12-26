@@ -57,7 +57,7 @@ describe('droits d’un visiteur de la démonstration', () => {
     ['POST', '/api/v1/mcp', 'https://autre.test', false],
     ['POST', '/api/v1/mcp', 'null', false],
     ['GET', '/api/v1/sites', undefined, false],
-    ['POST', '/api/v1/demo/assistant-key', ORIGIN, false],
+    ['POST', '/api/v1/assistant-authorizations/:authorizationId/approval', ORIGIN, false],
   ])('assistant : %s %s, origine %s, ouvert : %s', (method, path, origin, isOpen) => {
     expect(authorize(assistant, requestTo(method, path, origin))).toBe(isOpen);
   });

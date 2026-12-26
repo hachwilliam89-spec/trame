@@ -1,6 +1,9 @@
 import { z } from 'zod';
+import {
+  assistantAuthorizationDecisionV1,
+  assistantAuthorizationV1,
+} from './assistant-authorization.v1';
 import { assistantContextV1 } from './assistant-context.v1';
-import { assistantKeyV1 } from './assistant-key.v1';
 import { demoSessionV1 } from './demo-session.v1';
 
 const session = {
@@ -12,7 +15,8 @@ const session = {
 describe('contrats de la démonstration', () => {
   it.each([
     ['session', demoSessionV1],
-    ['clé d’assistant', assistantKeyV1],
+    ['demande d’un assistant', assistantAuthorizationV1],
+    ['décision sur cette demande', assistantAuthorizationDecisionV1],
     ['contexte lu par un assistant', assistantContextV1],
   ])('exporte le schéma échangé en JSON Schema : %s (ADR-0018)', (_name, schema) => {
     expect(() => z.toJSONSchema(schema, { io: 'input', target: 'draft-2020-12' })).not.toThrow();

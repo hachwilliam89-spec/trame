@@ -8,7 +8,7 @@ import { ASSISTANT_ROLE } from './assistant-actor-resolver';
 import { AssistantServerFactory } from './assistant-server.factory';
 
 /**
- * Serveur MCP de la démonstration (ADR-0045). Sans état : chaque requête porte la clé et reçoit
+ * Serveur MCP de la démonstration (ADR-0046). Sans état : chaque requête porte son jeton et reçoit
  * une réponse complète. Le protocole, ses versions et ses erreurs sont l'affaire du SDK officiel.
  */
 @Controller('mcp')
@@ -37,7 +37,7 @@ export class McpController implements OnApplicationShutdown {
     @Res() response: Response,
   ): Promise<void> {
     response.setHeader('Cache-Control', 'no-store');
-    // `AuthGuard` a déjà vérifié la clé : le SDK ne reçoit que la démonstration qu'elle ouvre.
+    // `AuthGuard` a déjà vérifié le jeton : le SDK ne reçoit que la démonstration qu'elle ouvre.
     const authenticated = Object.assign(request, {
       auth: { token: '', clientId: actor.userId, scopes: [] },
     });

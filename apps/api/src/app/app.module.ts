@@ -13,6 +13,8 @@ import { ProblemDetailsModule } from '@trame/platform/problem-details';
 import { type Env, envSchema } from '../config/env.schema';
 import { DemoAccessModule } from './demo/access/demo-access.module';
 import { AssistantModule } from './demo/assistant/assistant.module';
+import { AssistantAuthorizationModule } from './demo/assistant/authorization/assistant-authorization.module';
+import { AssistantAuthorizations } from './demo/assistant/authorization/assistant-authorizations';
 import { demandModule, rulesModule, staffModule } from './context-modules';
 import { SchedulingEngineModule } from './scheduling/scheduling-engine.module';
 import { SchedulingWeekPlanningModule } from './scheduling/scheduling-week-planning.module';
@@ -39,7 +41,8 @@ import { trameAuthOptions } from './trame-auth-options';
     }),
     HealthModule.forRoot({ indicators: [DatabaseReadiness] }),
     AuthModule.forRootAsync({
-      inject: [ConfigService, CLOCK, Database],
+      imports: [AssistantAuthorizationModule],
+      inject: [ConfigService, CLOCK, Database, AssistantAuthorizations],
       useFactory: trameAuthOptions,
     }),
     IdsModule,
@@ -54,6 +57,7 @@ import { trameAuthOptions } from './trame-auth-options';
     demandModule,
     rulesModule,
     DemoAccessModule,
+    AssistantAuthorizationModule,
     AssistantModule,
   ],
 })

@@ -32,9 +32,8 @@ export const DEMO_ROUTES: ReadonlySet<string> = new Set([
   // Import d'une équipe (US-096).
   'POST /api/v1/demo/scenario-import/check',
   'POST /api/v1/demo/scenario-import',
-  // Clé d'un assistant (#168).
-  'POST /api/v1/demo/assistant-key',
-  'DELETE /api/v1/demo/assistant-key',
+  // Accord donné à un assistant (#168).
+  'POST /api/v1/assistant-authorizations/:authorizationId/approval',
   // Calcul et suivi.
   'POST /api/v1/schedule-generations',
   'GET /api/v1/schedule-generations',

@@ -162,7 +162,7 @@ describe('accès visiteur à la démonstration, sur PostgreSQL (US-021)', () => 
 
   it('Droits bornés : chaque route de l’API est fermée au visiteur, sauf la liste', async () => {
     const visitor = await newVisitor();
-    // Le serveur MCP ne reconnaît que la clé d'un assistant : `assistant.integration.spec.ts`.
+    // Le serveur MCP ne reconnaît que le jeton d'un assistant : `assistant.integration.spec.ts`.
     const routes = protectedRoutesOf(app).filter((route) => !route.endsWith(` ${MCP_PATH}`));
     // Des identifiants mal formés : une route ouverte répond 400 ou 200, et ne modifie rien.
     const statuses = new Map<string, number>();
@@ -247,7 +247,7 @@ describe('accès visiteur à la démonstration, sur PostgreSQL (US-021)', () => 
   });
 });
 
-/** Toutes les routes déclarées dans Express, sauf l'entrée et les sondes, publiques. */
+/** Toutes les routes déclarées dans Express, sauf celles qui sont publiques. */
 function protectedRoutesOf(app: NestExpressApplication): string[] {
   const { router } = app.getHttpAdapter().getInstance() as unknown as {
     router: { stack: { route?: { path: string; methods: Record<string, boolean> } }[] };
@@ -256,6 +256,12 @@ function protectedRoutesOf(app: NestExpressApplication): string[] {
     `POST ${ENTRY}`,
     'GET /api/v1/health/live',
     'GET /api/v1/health/ready',
+    // Demande d'un assistant (#168) : on la lit et on la refuse sans démonstration. L'accord, lui,
+    // exige le visiteur. `assistant-authorization.integration.spec.ts` couvre ces routes.
+    'GET /api/v1/mcp-resource-metadata',
+    'GET /api/v1/assistant-authorizations/:authorizationId',
+    'GET /api/v1/assistant-authorizations/:authorizationId/request',
+    'POST /api/v1/assistant-authorizations/:authorizationId/refusal',
   ]);
   return router.stack
     .flatMap(({ route }) => (route === undefined || isMiddleware(route.path) ? [] : [route]))

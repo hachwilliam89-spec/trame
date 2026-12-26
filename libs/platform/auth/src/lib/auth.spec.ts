@@ -182,6 +182,23 @@ describe('AuthModule', () => {
     });
   });
 
+  it('annonce au client comment s’authentifier, selon la route demandée', async () => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [
+        ProblemDetailsModule,
+        AuthModule.forRoot({ challenge: ({ path }) => `Bearer realm="${path}"` }),
+      ],
+      controllers: [DemoController],
+    }).compile();
+    const app = moduleRef.createNestApplication({ logger: false });
+    await app.init();
+
+    const response = await request(app.getHttpServer()).get('/demo/me').expect(401);
+
+    expect(response.headers['www-authenticate']).toBe('Bearer realm="/demo/me"');
+    await app.close();
+  });
+
   it("applique le contrôle propre à l'application après les rôles, sauf sur une route publique", async () => {
     const moduleRef = await Test.createTestingModule({
       imports: [
