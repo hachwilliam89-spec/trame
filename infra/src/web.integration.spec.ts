@@ -286,6 +286,73 @@ describe('Front Guidé construit et chaîne réelle', () => {
     }, 180_000);
   }
 
+  /** La bulle tient dans l'écran et ne cache pas l'élément qu'elle montre. */
+  async function guideHidesItsTarget(page: Page): Promise<boolean> {
+    return page.evaluate(() => {
+      const bubble = document.querySelector('tr-guide-bubble')?.getBoundingClientRect();
+      const target = document.querySelector('[data-guide-active]')?.getBoundingClientRect();
+      if (bubble === undefined || target === undefined) return true;
+      const isBeside = bubble.right <= target.left || bubble.left >= target.right;
+      const isAboveOrBelow = bubble.bottom <= target.top || bubble.top >= target.bottom;
+      const isTargetOnScreen = target.top >= 0 && target.bottom <= innerHeight;
+      return !(isBeside || isAboveOrBelow) || !isTargetOnScreen;
+    });
+  }
+
+  for (const [name, browserType, viewport] of [
+    ['Chromium', chromium, { width: 360, height: 740 }],
+    ['Firefox', firefox, { width: 1280, height: 860 }],
+    ['WebKit', webkit, { width: 390, height: 844 }],
+  ] as const) {
+    it(`${name} : un visiteur accomplit la mission du guide, jusqu’au vrai résultat (US-097)`, async () => {
+      const browser: Browser = await launchTestBrowser(browserType);
+      const context = await browser.newContext({ ignoreHTTPSErrors: true, viewport });
+      const page = await context.newPage();
+      const errors: string[] = [];
+      page.on('pageerror', (error) => errors.push(error.message));
+      const guide = page.getByRole('region', { name: 'Guide', exact: true });
+      const reachStep = async (step: number) => {
+        await guide.getByText(`Étape ${step} sur 5`).waitFor();
+        await expect.poll(() => guideHidesItsTarget(page)).toBe(false);
+        expect(await overflowsHorizontally(page)).toBe(false);
+      };
+      try {
+        await page.goto(demoWeb.origin);
+        await page.getByRole('button', { name: 'Essayer la démo' }).click();
+        await guide.getByText('Il manque quelqu’un mardi !').waitFor({ timeout: 60_000 });
+        await noViolations(page);
+
+        await guide.getByRole('button', { name: 'Commencer' }).click();
+        await reachStep(1);
+        await guide.getByRole('button', { name: 'Suivant' }).click();
+        await reachStep(2);
+        await page.getByRole('button', { name: 'Modifier le scénario', exact: true }).click();
+        await reachStep(3);
+
+        await page.reload();
+        await reachStep(3);
+        await page.getByRole('button', { name: 'Déclarer l’absence', exact: true }).click();
+        await reachStep(4);
+        await noViolations(page);
+        await guide.getByRole('button', { name: 'Oui' }).click();
+        await optimise(page);
+        await reachStep(5);
+        await guide.getByText('Mardi est de nouveau complet.').waitFor();
+        await guide.getByText('Vous aviez vu juste.').waitFor();
+        await noViolations(page);
+
+        await guide.getByRole('button', { name: 'Terminer' }).click();
+        await page.goBack();
+        await page.getByRole('button', { name: 'Guide', exact: true }).click();
+        await page.getByRole('dialog', { name: 'Revenir au scénario initial ?' }).waitFor();
+        expect(await guide.count()).toBe(0);
+        expect(errors).toEqual([]);
+      } finally {
+        await browser.close();
+      }
+    }, 180_000);
+  }
+
   // Chromium seul : la page est en HTTPS et le Keycloak de test en HTTP, ce que WebKit refuse.
   it('se connecte depuis la démonstration, puis la retrouve en se déconnectant (US-021)', async () => {
     const browser: Browser = await launchTestBrowser(chromium);
@@ -299,6 +366,7 @@ describe('Front Guidé construit et chaîne réelle', () => {
       await page.goto(demoWeb.origin);
       await page.getByRole('button', { name: 'Essayer la démo' }).click();
       await page.locator('.week-grid').waitFor({ timeout: 60_000 });
+      await declineGuide(page);
       const demoAddress = page.url();
       const demoSiteId = new URL(demoAddress).searchParams.get('site') ?? '';
       const demoEnd = await bar.getByText('disponibles jusqu’au').innerText();
@@ -400,6 +468,7 @@ describe('Front Guidé construit et chaîne réelle', () => {
         await page.goto(demoWeb.origin);
         await page.getByRole('button', { name: 'Essayer la démo' }).click();
         await page.locator('.week-grid').waitFor({ timeout: 60_000 });
+        await declineGuide(page);
         const firstAddress = page.url();
         const opener = page.getByRole('button', { name: 'Importer un fichier Excel' });
 
@@ -477,6 +546,7 @@ describe('Front Guidé construit et chaîne réelle', () => {
         await page.goto(demoWeb.origin);
         await page.getByRole('button', { name: 'Essayer la démo' }).tap();
         await page.locator('.week-grid').waitFor({ timeout: 60_000 });
+        await declineGuide(page);
         const header = page.getByRole('banner');
         const headerHeight = await header.evaluate((node) => node.getBoundingClientRect().height);
         // Une seule ligne : le logo mesure 36 px, le sélecteur de thème 40 px.
@@ -557,6 +627,7 @@ describe('Front Guidé construit et chaîne réelle', () => {
       await page.getByRole('link', { name: 'Retour à l’accueil' }).click();
       await page.getByRole('button', { name: 'Essayer la démo' }).click();
       await page.locator('.week-grid').waitFor({ timeout: 60_000 });
+      await declineGuide(page);
       const planningAddress = page.url();
 
       await page.getByRole('link', { name: 'Mentions légales' }).click();
@@ -582,6 +653,7 @@ describe('Front Guidé construit et chaîne réelle', () => {
       await page.goto(demoWeb.origin);
       await page.getByRole('button', { name: 'Essayer la démo' }).click();
       await page.locator('.week-grid').waitFor({ timeout: 60_000 });
+      await declineGuide(page);
       const planningAddress = page.url();
       await addOneForklift(page);
       await optimise(page);
@@ -715,6 +787,13 @@ describe('Front Guidé construit et chaîne réelle', () => {
     await page.locator('.week-grid').or(start).waitFor();
     if (await start.isVisible()) await generateWeek(page);
     await page.locator('.week-grid').waitFor();
+  }
+
+  /** Ferme le guide de la première visite : ce parcours porte sur un autre écran. */
+  async function declineGuide(page: Page): Promise<void> {
+    const guide = page.getByRole('region', { name: 'Guide', exact: true });
+    await guide.getByRole('button', { name: 'Non merci' }).click();
+    await guide.waitFor({ state: 'detached' });
   }
 
   /** Le besoin de caristes du samedi matin, dans le panneau ouvert. */

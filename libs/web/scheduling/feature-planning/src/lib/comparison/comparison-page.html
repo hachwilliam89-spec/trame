@@ -8,7 +8,9 @@
   <p class="comparison-eyebrow">{{ page.heading.eyebrow }}</p>
   <h1>Ce qui a changé</h1>
   @if (page.headline; as headline) {
-  <p class="comparison-headline"><tr-readable-change [text]="headline" /></p>
+  <p class="comparison-headline" data-guide="comparison-headline">
+    <tr-readable-change [text]="headline" />
+  </p>
   }
   <p class="comparison-versions">
     <b>Avant</b> : {{ page.heading.beforeLabel }} · <b>Après</b> : {{ page.heading.afterLabel }}

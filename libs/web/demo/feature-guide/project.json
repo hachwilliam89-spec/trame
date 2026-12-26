@@ -1,0 +1,8 @@
+{
+  "name": "web-demo-feature-guide",
+  "$schema": "../../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/web/demo/feature-guide/src",
+  "projectType": "library",
+  "tags": ["scope:web", "type:feature"],
+  "targets": {}
+}
