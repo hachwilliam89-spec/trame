@@ -38,6 +38,12 @@ export const DEMO_ROUTES: ReadonlySet<string> = new Set([
   'GET /api/v1/schedule-generations/:generationId/events',
   // Ajustement à la main (US-070).
   'POST /api/v1/schedule-generations/:generationId/adjustment-checks',
+  // Brouillon des ajustements (US-073).
+  'GET /api/v1/schedule-generations/:generationId/draft',
+  'POST /api/v1/schedule-generations/:generationId/draft/adjustments',
+  'POST /api/v1/schedule-generations/:generationId/draft/undo',
+  'POST /api/v1/schedule-generations/:generationId/draft/redo',
+  'POST /api/v1/schedule-generations/:generationId/draft/abandon',
 ]);
 
 const READ_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD']);

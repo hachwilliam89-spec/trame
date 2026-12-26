@@ -24,3 +24,5 @@ export * from './lib/generation/week-planning';
 export * from './lib/generation/compose-scheduling-problem';
 export * from './lib/generation/advance-generation';
 export * from './lib/generation/stable-objective';
+export * from './lib/draft/schedule-draft';
+export * from './lib/draft/same-scenario';

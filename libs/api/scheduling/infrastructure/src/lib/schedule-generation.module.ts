@@ -1,10 +1,15 @@
-import { type DynamicModule, Module, type ModuleMetadata } from '@nestjs/common';
+import { type DynamicModule, Module, type ModuleMetadata, type Provider } from '@nestjs/common';
 import {
   type AdjustmentChecker,
+  AdjustSchedule,
   CheckAdjustments,
+  GetScheduleDraft,
   GetScheduleGeneration,
   GetWeekScheduleGenerations,
   ReadScheduleGenerationProgress,
+  RecalculateSchedule,
+  ReviseScheduleDraft,
+  type ScheduleDrafts,
   type ScheduleGenerationProgress,
   type ScheduleGenerations,
   StartScheduleGeneration,
@@ -14,13 +19,16 @@ import { CLOCK, type Clock } from '@trame/platform/clock';
 import { ID_GENERATOR, type IdGenerator } from '@trame/platform/ids';
 import {
   ADJUSTMENT_CHECKER,
+  SCHEDULE_DRAFTS,
   SCHEDULE_GENERATION_PROGRESS,
   SCHEDULE_GENERATIONS,
   WEEK_PLANNING_SOURCE,
 } from './generation.tokens';
 import { AdjustmentChecksController } from './http/adjustment-checks.controller';
+import { ScheduleDraftsController } from './http/schedule-drafts.controller';
 import { ScheduleGenerationProgressController } from './http/schedule-generation-progress.controller';
 import { ScheduleGenerationsController } from './http/schedule-generations.controller';
+import { PrismaScheduleDrafts } from './persistence/prisma-schedule-drafts';
 import { PrismaScheduleGenerationProgress } from './persistence/prisma-schedule-generation-progress';
 import { PrismaScheduleGenerations } from './persistence/prisma-schedule-generations';
 
@@ -32,6 +40,48 @@ export interface ScheduleGenerationModuleOptions {
   /** Module de l'application qui fournit et exporte le port `ADJUSTMENT_CHECKER`. */
   engine: ImportedModule;
 }
+
+/** Brouillon des ajustements à la main (US-073). */
+const draftProviders: Provider[] = [
+  {
+    provide: GetScheduleDraft,
+    inject: [SCHEDULE_GENERATIONS, SCHEDULE_DRAFTS],
+    useFactory: (generations: ScheduleGenerations, drafts: ScheduleDrafts) =>
+      new GetScheduleDraft(generations, drafts),
+  },
+  {
+    provide: AdjustSchedule,
+    inject: [
+      SCHEDULE_GENERATIONS,
+      SCHEDULE_DRAFTS,
+      WEEK_PLANNING_SOURCE,
+      ADJUSTMENT_CHECKER,
+      CLOCK,
+    ],
+    useFactory: (
+      generations: ScheduleGenerations,
+      drafts: ScheduleDrafts,
+      planning: WeekPlanningSource,
+      checker: AdjustmentChecker,
+      clock: Clock,
+    ) => new AdjustSchedule(generations, drafts, planning, checker, clock),
+  },
+  {
+    provide: ReviseScheduleDraft,
+    inject: [SCHEDULE_GENERATIONS, SCHEDULE_DRAFTS, CLOCK],
+    useFactory: (generations: ScheduleGenerations, drafts: ScheduleDrafts, clock: Clock) =>
+      new ReviseScheduleDraft(generations, drafts, clock),
+  },
+  {
+    provide: RecalculateSchedule,
+    inject: [StartScheduleGeneration, SCHEDULE_GENERATIONS, SCHEDULE_DRAFTS],
+    useFactory: (
+      start: StartScheduleGeneration,
+      generations: ScheduleGenerations,
+      drafts: ScheduleDrafts,
+    ) => new RecalculateSchedule(start, generations, drafts),
+  },
+];
 
 /**
  * Génération du planning d'une semaine (US-061) : lancement, lecture et progression par HTTP. Le
@@ -49,9 +99,11 @@ export class ScheduleGenerationModule {
         ScheduleGenerationsController,
         ScheduleGenerationProgressController,
         AdjustmentChecksController,
+        ScheduleDraftsController,
       ],
       providers: [
         { provide: SCHEDULE_GENERATIONS, useClass: PrismaScheduleGenerations },
+        { provide: SCHEDULE_DRAFTS, useClass: PrismaScheduleDrafts },
         { provide: SCHEDULE_GENERATION_PROGRESS, useClass: PrismaScheduleGenerationProgress },
         {
           provide: ReadScheduleGenerationProgress,
@@ -76,10 +128,14 @@ export class ScheduleGenerationModule {
         },
         {
           provide: CheckAdjustments,
-          inject: [SCHEDULE_GENERATIONS, ADJUSTMENT_CHECKER],
-          useFactory: (generations: ScheduleGenerations, checker: AdjustmentChecker) =>
-            new CheckAdjustments(generations, checker),
+          inject: [SCHEDULE_GENERATIONS, SCHEDULE_DRAFTS, ADJUSTMENT_CHECKER],
+          useFactory: (
+            generations: ScheduleGenerations,
+            drafts: ScheduleDrafts,
+            checker: AdjustmentChecker,
+          ) => new CheckAdjustments(generations, drafts, checker),
         },
+        ...draftProviders,
         {
           provide: GetWeekScheduleGenerations,
           inject: [SCHEDULE_GENERATIONS, WEEK_PLANNING_SOURCE],

@@ -4,6 +4,7 @@ import { Test } from '@nestjs/testing';
 import {
   InMemoryAdjustmentChecker,
   InMemoryDiagnosticRuns,
+  InMemoryScheduleDrafts,
   InMemoryScheduleGenerations,
   InMemoryWeekPlanningSource,
 } from '@trame/api/scheduling/application/testing';
@@ -16,6 +17,7 @@ import { ProblemDetailsModule } from '@trame/platform/problem-details';
 import { DIAGNOSTIC_RUNS } from '../lib/diagnostic-runs.token';
 import {
   ADJUSTMENT_CHECKER,
+  SCHEDULE_DRAFTS,
   SCHEDULE_GENERATION_PROGRESS,
   SCHEDULE_GENERATIONS,
   WEEK_PLANNING_SOURCE,
@@ -180,11 +182,13 @@ export async function createScheduleGenerationTestApp() {
     .useValue(new SequentialIdGenerator())
     .overrideProvider(SCHEDULE_GENERATIONS)
     .useValue(generations)
+    .overrideProvider(SCHEDULE_DRAFTS)
+    .useValue(new InMemoryScheduleDrafts())
     .overrideProvider(SCHEDULE_GENERATION_PROGRESS)
     .useValue(generations)
     .compile();
   const app = moduleRef.createNestApplication({ logger: false });
   app.setGlobalPrefix('api/v1');
   await app.init();
-  return { app, clock, generations, adjustmentChecker };
+  return { app, clock, generations, adjustmentChecker, planning };
 }

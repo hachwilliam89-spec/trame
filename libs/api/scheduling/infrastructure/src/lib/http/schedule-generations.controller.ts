@@ -14,7 +14,7 @@ import {
 import {
   GetScheduleGeneration,
   GetWeekScheduleGenerations,
-  StartScheduleGeneration,
+  RecalculateSchedule,
 } from '@trame/api/scheduling/application';
 import { type Actor, CurrentActor, RequireRoles } from '@trame/platform/auth';
 import { IdempotencyKey } from '@trame/platform/idempotency';
@@ -43,7 +43,7 @@ export class ScheduleGenerationsController {
   private readonly logger = new Logger(ScheduleGenerationsController.name);
 
   constructor(
-    private readonly startGeneration: StartScheduleGeneration,
+    private readonly recalculate: RecalculateSchedule,
     private readonly getGeneration: GetScheduleGeneration,
     private readonly getWeek: GetWeekScheduleGenerations,
   ) {}
@@ -58,12 +58,13 @@ export class ScheduleGenerationsController {
     body: StartScheduleGenerationRequestV1,
     @Res({ passthrough: true }) response: Response,
   ): Promise<ScheduleGenerationV1> {
-    const generation = await this.startGeneration.execute({
+    const generation = await this.recalculate.execute({
       organizationId: actor.organizationId,
       siteId: body.siteId,
       weekStartsOn: Temporal.PlainDate.from(body.weekStartsOn),
       key: IdempotencyKey.of(key),
       referenceGenerationId: body.referenceGenerationId,
+      abandonAdjustments: body.abandonAdjustments ?? false,
     });
     this.logger.log({ event: 'schedule_generation_requested', generationId: generation.id });
     response.setHeader('X-Correlation-ID', generation.id);

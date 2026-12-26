@@ -63,3 +63,23 @@ export {
   NoScheduleToAdjustError,
 } from './lib/adjustment/adjustment.errors';
 export { CheckAdjustments, type CheckAdjustmentsQuery } from './lib/adjustment/check-adjustments';
+export type { AdjustedSchedule } from './lib/draft/adjusted-schedule';
+export { AdjustSchedule, type AdjustScheduleCommand } from './lib/draft/adjust-schedule';
+export {
+  AdjustmentRefusedError,
+  AdjustmentsWouldBeLostError,
+  ScenarioChangedError,
+  ScheduleDraftChangedError,
+  ScheduleSupersededError,
+} from './lib/draft/draft.errors';
+export { GetScheduleDraft, type GetScheduleDraftQuery } from './lib/draft/get-schedule-draft';
+export {
+  RecalculateSchedule,
+  type RecalculateScheduleCommand,
+} from './lib/draft/recalculate-schedule';
+export {
+  type DraftRevision,
+  ReviseScheduleDraft,
+  type ReviseScheduleDraftCommand,
+} from './lib/draft/revise-schedule-draft';
+export type { ScheduleDrafts } from './lib/draft/schedule-drafts';
