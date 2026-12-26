@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import type { DemoSessionV1 } from '@trame/shared/contracts/demo';
+import type { DemoScenarioImportV1, DemoSessionV1 } from '@trame/shared/contracts/demo';
 import {
   type DemoGateway,
   DemoHttpError,
@@ -9,6 +9,7 @@ import {
   type IdentityDriver,
   WebSession,
 } from '@trame/web/auth/data-access';
+import { type ScenarioFileReading, ScenarioImport } from '@trame/web/demo/data-access';
 import {
   ComparisonState,
   DiagnosticState,
@@ -36,6 +37,19 @@ const anonymousDriver: IdentityDriver = {
   onExpired: () => undefined,
 };
 
+const VALID_FILE: ScenarioFileReading = {
+  kind: 'read',
+  scenario: { absences: [] } as unknown as DemoScenarioImportV1,
+  rowNumbers: {
+    positions: [],
+    shiftTemplates: [],
+    employees: [],
+    qualifications: [],
+    needs: [],
+    absences: [],
+  },
+};
+
 /** Une façade de page, sans donnée : ces tests portent sur la coque. */
 function idleState() {
   return {
@@ -56,6 +70,19 @@ function idleState() {
     slots: signal(undefined),
     saving: signal(false),
   };
+}
+
+/** Un import dont le fichier est toujours valide : ces tests portent sur le bandeau. */
+function scenarioImportFor(visit: DemoVisit): ScenarioImport {
+  const reader = { read: async () => VALID_FILE };
+  const api = {
+    check: async () => ({
+      summary: { employeeCount: 1, positionCount: 1, shiftTemplateCount: 1, requiredPlaceCount: 1 },
+      warnings: [],
+    }),
+    import: async () => RENEWED,
+  };
+  return new ScenarioImport(reader, api, visit, () => 'cle-import');
 }
 
 describe('Parcours du visiteur (US-021)', () => {
@@ -93,6 +120,7 @@ describe('Parcours du visiteur (US-021)', () => {
         provideRouter(appRoutes),
         { provide: WebSession, useValue: web },
         { provide: DemoVisit, useValue: visit },
+        { provide: ScenarioImport, useValue: scenarioImportFor(visit) },
         { provide: DiagnosticState, useValue: idleState() },
         { provide: PlanningState, useValue: idleState() },
         { provide: ComparisonState, useValue: idleState() },
@@ -218,6 +246,22 @@ describe('Parcours du visiteur (US-021)', () => {
 
     await press('Revenir au scénario initial');
     await press('Revenir au scénario initial', dialog);
+    expect(dialog.open).toBe(false);
+    expect(TestBed.inject(Router).url).toBe(RENEWED_ADDRESS);
+  });
+
+  it('Import d’une équipe : le nouvel entrepôt remplace celui de l’adresse', async () => {
+    await enterDemo();
+
+    await press('Importer mon équipe');
+    const dialog = page.querySelector('tr-scenario-import dialog') as HTMLDialogElement;
+    expect(dialog.open).toBe(true);
+    const field = dialog.querySelector('input[type=file]') as HTMLInputElement;
+    Object.defineProperty(field, 'files', { value: [new File([], 'equipe.xlsx')] });
+    field.dispatchEvent(new Event('change'));
+    await vi.waitFor(() => expect(text(dialog)).toContain('Remplacer votre scénario ?'));
+    await press('Remplacer et calculer', dialog);
+
     expect(dialog.open).toBe(false);
     expect(TestBed.inject(Router).url).toBe(RENEWED_ADDRESS);
   });

@@ -1075,6 +1075,7 @@ Scénario: Quota de génération
 - Deux imports distincts : les données de génération (salariés, contrats, postes, créneaux, besoins, absences), puis, plus tard, un planning déjà affecté, évalué par la PE (US-070) au lieu d'être généré.
 - Modèle Trame strict, validé par un schéma partagé, tout ou rien, sans formule. Données fictives ou anonymisées tant que l'usage de données personnelles réelles dans la démo n'est pas décidé (US-093).
 - Données de génération : plan, six choix et scénarios validés par Kim le 25 décembre 2026 (voir l'issue). Modèle `.xlsx` fixe lu dans le navigateur, repères au lieu des noms, absences par jour entier sans motif, 40 salariés au plus, visiteurs de la démo seulement.
+- État au 26 décembre 2026 : les quatre PR sont écrites ; l’ouverture en ligne suit le staging, puis la production.
 - Découpage : contrôle par l'API sans enregistrement (PR 1), import par l'API (PR 2), lecture du fichier (PR 3), écran d'après la maquette validée par Kim le 26 décembre 2026 (PR 4).
 - Un nom de poste est libre. Quand un besoin cite un poste absent de la feuille Postes, le message propose le nom proche s'il existe, sinon l'ajout du poste (demande de Kim du 26 décembre 2026).
 - Étape ultérieure (décision de Kim du 26 décembre 2026), avec l'intégration de l'IA : convertir un fichier Excel libre. L'IA proposerait la correspondance des colonnes, le visiteur la vérifierait, puis le contrôle de l'import s'appliquerait. Aucun nom ne serait envoyé à l'IA (AGENTS.md, « Ne jamais »).

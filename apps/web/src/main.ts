@@ -15,6 +15,12 @@ import {
   ScenarioState,
   planningReturnAddress,
 } from '@trame/web/scheduling/data-access';
+import {
+  ScenarioFileReader,
+  ScenarioImport,
+  ScenarioImportApi,
+  startScenarioFileWorker,
+} from '@trame/web/demo/data-access';
 import { appConfig } from './app/app.config';
 import { App } from './app/app';
 import { browserStorage } from './app/browser-storage';
@@ -46,12 +52,19 @@ async function startApplication(): Promise<void> {
   const planning = new PlanningState(planningApi, () => crypto.randomUUID());
   const comparison = new ComparisonState(planningApi);
   const scenario = new ScenarioState(planningApi);
+  const scenarioImport = new ScenarioImport(
+    new ScenarioFileReader(startScenarioFileWorker),
+    new ScenarioImportApi(configuration.apiBasePath),
+    demo,
+    () => crypto.randomUUID(),
+  );
   await bootstrapApplication(App, {
     ...appConfig,
     providers: [
       ...appConfig.providers,
       { provide: WebSession, useValue: session },
       { provide: DemoVisit, useValue: demo },
+      { provide: ScenarioImport, useValue: scenarioImport },
       { provide: DiagnosticState, useValue: diagnostic },
       { provide: PlanningState, useValue: planning },
       { provide: ComparisonState, useValue: comparison },

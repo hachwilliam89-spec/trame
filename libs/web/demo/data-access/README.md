@@ -1,6 +1,8 @@
-# Lecture du modèle Excel de la démonstration
+# Import d'une équipe dans la démonstration
 
-Lit dans le navigateur le modèle rempli par un visiteur (US-096, ADR-0042). Rien n'est envoyé ici.
+Mène l'import d'un visiteur (US-096, ADR-0042). `ScenarioImport` tient l'étape en cours : choisir un fichier, le contrôler, corriger ou confirmer. `ScenarioImportApi` envoie les données lues, jamais le fichier. La fenêtre est dans `feature-import`.
+
+## Lire le fichier
 
 `ScenarioFileReader` vérifie l'extension et la taille, puis confie le fichier à un Web Worker arrêté après 5 secondes. Il rend l'une de ces trois réponses :
 
@@ -16,4 +18,4 @@ Lit dans le navigateur le modèle rempli par un visiteur (US-096, ADR-0042). Rie
 
 Une donnée ajoutée, retirée ou renommée demande une nouvelle version du modèle et du contrat, pour qu'un ancien fichier reçoive « il faut télécharger le modèle actuel ».
 
-`fixtures/saisie-dans-excel.xlsx` est le même modèle avec des heures au format d'Excel, un nombre enregistré en texte, une ligne vide et une formule déjà calculée.
+`fixtures/saisie-dans-excel.xlsx` est le même modèle avec des heures au format d'Excel, un nombre enregistré en texte, une ligne vide et une formule déjà calculée. `fixtures/nom-de-salarie.xlsx` contient un nom à la place d'un repère.

@@ -79,13 +79,22 @@ export class DemoVisit {
       this.welcome(session);
       return session;
     } catch (error) {
-      const status = statusOf(error);
-      if (status === 401 || status === 404) this.web.expire();
-      else this.failureState.set(failureOf(error));
+      if (isDemoOver(error)) this.end();
+      else this.failureState.set(demoFailureOf(error));
       return undefined;
     } finally {
       this.busyState.set(undefined);
     }
+  }
+
+  /** Un import a remplacé l'entrepôt du visiteur (US-096). */
+  adopt(session: DemoSessionV1): void {
+    this.welcome(session);
+  }
+
+  /** L'API ne connaît plus cette démonstration. */
+  end(): void {
+    this.web.expire();
   }
 
   forgetFailure(): void {
@@ -105,14 +114,20 @@ export class DemoVisit {
 
 /** Sans refus de l'API, un 429 vient de la limite par adresse IP, posée devant elle. */
 function entryFailureOf(error: unknown): DemoFailure {
-  const failure = failureOf(error);
+  const failure = demoFailureOf(error);
   const isProxyLimit = failure.kind === 'unavailable' && statusOf(error) === 429;
   return isProxyLimit ? { kind: 'too-many-entries' } : failure;
 }
 
-function failureOf(error: unknown): DemoFailure {
+export function demoFailureOf(error: unknown): DemoFailure {
   const refusal = error instanceof DemoHttpError ? error.refusal : undefined;
   return refusal ?? { kind: 'unavailable' };
+}
+
+/** La démonstration est finie, ou son entrepôt a été remplacé ailleurs. */
+export function isDemoOver(error: unknown): boolean {
+  const status = statusOf(error);
+  return status === 401 || status === 404;
 }
 
 function statusOf(error: unknown): number | undefined {
