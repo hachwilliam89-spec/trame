@@ -226,6 +226,10 @@ tr-guide-bubble[data-arrow='right'] .guide-arrow {
 
 /* Téléphone : la bulle occupe un bord de l'écran, et la page garde la place de défiler dessous. */
 @media (max-width: 650px) {
+  /* Le premier chiffre du planning reste visible sans défiler. */
+  tr-guide-button button {
+    margin-bottom: 0;
+  }
   tr-guide-bubble,
   tr-guide-bubble[data-arrow] {
     right: 0;
