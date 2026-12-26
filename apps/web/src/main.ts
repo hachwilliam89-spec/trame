@@ -3,8 +3,10 @@ import {
   DemoApi,
   DemoVisit,
   KeycloakDriver,
+  LastSpace,
   WebSession,
   loadWebConfiguration,
+  openLastSpace,
 } from '@trame/web/auth/data-access';
 import {
   ComparisonState,
@@ -14,6 +16,7 @@ import {
   PlanningState,
   ScenarioState,
   planningReturnAddress,
+  rememberPlanningReturn,
 } from '@trame/web/scheduling/data-access';
 import {
   ScenarioFileReader,
@@ -25,22 +28,33 @@ import { appConfig } from './app/app.config';
 import { App } from './app/app';
 import { browserStorage } from './app/browser-storage';
 
+const SIGN_IN_RETURN_PATH = '/oidc-callback';
+
 async function startApplication(): Promise<void> {
   const configuration = await loadWebConfiguration();
   const session = new WebSession(
-    new KeycloakDriver(configuration, location.origin + '/oidc-callback'),
+    new KeycloakDriver(configuration, location.origin + SIGN_IN_RETURN_PATH),
   );
-  // Le SDK valide le callback et nettoie l'URL avant le démarrage du routeur Angular.
-  await session.initialize();
   const demo = new DemoVisit(
     new DemoApi(configuration.apiBasePath),
     session,
     () => crypto.randomUUID(),
     configuration.isDemoOpen,
   );
-  await demo.restore();
-  // Keycloak revient toujours ici. On restaure le planning ou la comparaison demandés avant.
-  if (location.pathname === '/oidc-callback') {
+  const lastSpace = new LastSpace(() => localStorage);
+  const isSignInReturn = location.pathname === SIGN_IN_RETURN_PATH;
+  // Le SDK valide le callback et nettoie l'URL avant le démarrage du routeur Angular.
+  const opening = await openLastSpace({
+    session,
+    demo,
+    lastSpace,
+    isSignInReturn,
+    beforeLeaving: () =>
+      rememberPlanningReturn(browserStorage(), location.pathname, location.search),
+  });
+  if (opening === 'leaving') return;
+  // Keycloak revient toujours ici. On restaure la page demandée avant.
+  if (isSignInReturn) {
     history.replaceState(null, '', planningReturnAddress(browserStorage()));
   }
   const diagnostic = new DiagnosticState(
@@ -64,6 +78,7 @@ async function startApplication(): Promise<void> {
       ...appConfig.providers,
       { provide: WebSession, useValue: session },
       { provide: DemoVisit, useValue: demo },
+      { provide: LastSpace, useValue: lastSpace },
       { provide: ScenarioImport, useValue: scenarioImport },
       { provide: DiagnosticState, useValue: diagnostic },
       { provide: PlanningState, useValue: planning },

@@ -6,27 +6,46 @@
       Répartissez les postes selon les habilitations et les contrats. Voyez où il manque du monde.
     </p>
     @if (isDemoOpen()) {
+    <!-- L'action attendue vient d'abord : se reconnecter après une session finie, la démo sinon. -->
     <div class="hero-actions">
+      @if (sessionExpired()) {
+      <button type="button" class="action hero-action" (click)="requestLogin()">
+        Se connecter
+      </button>
+      }
       <button
         type="button"
-        class="action hero-action"
+        [class]="sessionExpired() ? 'hero-secondary' : 'action hero-action'"
         [disabled]="isEnteringDemo()"
         [attr.aria-busy]="isEnteringDemo()"
         (click)="requestDemo()"
       >
-        @if (isEnteringDemo()) { Ouverture de la démo… } @else { Essayer la démo
-        <span aria-hidden="true">→</span> }
+        @if (isEnteringDemo()) { Ouverture de la démo… } @else { {{ demoLabel() }} @if
+        (!sessionExpired()) {<span aria-hidden="true">→</span>} }
       </button>
+      @if (!sessionExpired()) {
       <button type="button" class="hero-secondary" (click)="requestLogin()">Se connecter</button>
+      }
     </div>
-    @if (demoNotice(); as notice) {
+    @if (sessionExpired()) {
+    <div class="notice warning" role="status">
+      <strong>Votre session a expiré</strong>
+      <p>Reconnectez-vous : vous retrouverez la page que vous aviez demandée.</p>
+    </div>
+    } @if (connectionUnavailable()) {
+    <div class="notice error" role="alert">
+      <strong>Connexion indisponible</strong>
+      <p>Rechargez la page pour réessayer. La démo reste ouverte à tous.</p>
+    </div>
+    } @if (demoNotice(); as notice) {
     <div [class]="'notice ' + notice.tone" role="alert">
       <strong>{{ notice.title }}</strong>
       <p>{{ notice.text }}</p>
     </div>
     }
     <p class="hero-note">
-      Sans inscription. Un entrepôt fictif rien que pour vous, pendant 24 heures.
+      @if (waitingDemoEnd(); as end) { Votre démo vous attend jusqu’au {{ end }}. } @else { Sans
+      inscription. Un entrepôt fictif rien que pour vous, pendant 24 heures. }
     </p>
     } @else {
     <div class="hero-actions">
@@ -273,13 +292,13 @@
     <div class="eyebrow">Bienvenue</div>
     <h3>Accéder à votre espace</h3>
     <p class="muted">Connectez-vous pour ouvrir le planning ou tester le moteur.</p>
-    @if (sessionExpired()) {
+    @if (sessionExpired() && !isDemoOpen()) {
     <div class="notice warning" role="status">
       <strong>Votre session a expiré</strong>
-      <p>Reconnectez-vous pour retrouver le suivi de votre calcul.</p>
+      <p>Reconnectez-vous : vous retrouverez la page que vous aviez demandée.</p>
     </div>
     } @if (connectionUnavailable()) {
-    <div class="notice error" role="alert">
+    <div class="notice error" [attr.role]="isDemoOpen() ? null : 'alert'">
       <strong>Connexion indisponible</strong>
       <p>Rechargez la page pour réessayer.</p>
     </div>
