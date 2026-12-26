@@ -70,6 +70,13 @@ tr-closed-authorization {
   content: '✓' / '';
   color: var(--focus);
 }
+/* Le seul droit qui n'est pas une lecture se remarque dans la liste. */
+.authorization-list .added {
+  margin-inline: -12px;
+  padding: 8px 12px;
+  background: var(--soft);
+  font-weight: 600;
+}
 .authorization-list.withheld li::before {
   content: '✕' / '';
   color: var(--brand-warp);

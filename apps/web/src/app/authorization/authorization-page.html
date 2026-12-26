@@ -10,7 +10,7 @@
   } @case ('expired') {
   <tr-closed-authorization reason="expired" />
   } @case ('asking') { @let application = current.request.applicationName; @if (demoEnd(); as end) {
-  <h1 trAuthorizationTitle>Autoriser {{ application }} à lire ma démo ?</h1>
+  <h1 trAuthorizationTitle>Autoriser {{ application }} sur ma démo ?</h1>
   <dl class="authorization-facts">
     <div>
       <dt>Demande de</dt>
@@ -38,21 +38,26 @@
   </div>
   }
   <div>
-    <h2>{{ application }} pourra lire</h2>
+    <h2>{{ application }} pourra</h2>
     <ul class="authorization-list granted">
-      <li>La semaine, les postes, les créneaux et les compétences, avec leurs noms</li>
-      <li>Le planning affiché, les places manquantes et les règles appliquées</li>
+      <li>Lire la semaine, les postes, les créneaux et les compétences, avec leurs noms</li>
+      <li>Lire le planning affiché, les places manquantes et les règles appliquées</li>
       <li>
-        Les salariés sous un repère (S01, S02…), avec leurs compétences, leurs heures et la période
-        de leurs absences
+        Lire les salariés sous un repère (S01, S02…), avec leurs compétences, leurs heures et la
+        période de leurs absences
       </li>
+      @if (current.request.canPropose) {
+      <li class="added">
+        Vous proposer des changements du planning, que vous seul pouvez appliquer dans Trame
+      </li>
+      }
     </ul>
   </div>
   <div>
     <h2>{{ application }} n’aura pas</h2>
     <ul class="authorization-list withheld">
       <li>Les noms des salariés et les motifs d’absence</li>
-      <li>Le droit de modifier la démo ou de lancer un calcul</li>
+      <li>Le droit d’appliquer un changement ou de lancer un calcul</li>
     </ul>
   </div>
   <p class="muted">
