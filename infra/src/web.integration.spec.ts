@@ -518,7 +518,8 @@ describe('Front Guidé construit et chaîne réelle', () => {
       await noViolations(page);
       await page.keyboard.press('Tab');
       await page.keyboard.press('Escape');
-      expect(await logoutButton.isVisible()).toBe(false);
+      // La page se redessine juste après la touche : on attend la fermeture.
+      await logoutButton.waitFor({ state: 'hidden' });
       expect(await accountMenu.evaluate((element) => element === document.activeElement)).toBe(
         true,
       );
