@@ -14,11 +14,14 @@ const assistantShiftTemplate = z.object({
   break: z.object({ startTime: localTime, durationMinutes: z.int() }),
 });
 
+/** Désigne un salarié auprès d'un assistant, dans toutes ses lectures. */
+export const assistantEmployeeReferenceV1 = z
+  .string()
+  .regex(/^S\d{2,}$/)
+  .describe('Repère donné par TRame à la place du nom.');
+
 const assistantEmployee = z.object({
-  reference: z
-    .string()
-    .regex(/^S\d{2,}$/)
-    .describe('Repère donné par TRame à la place du nom.'),
+  reference: assistantEmployeeReferenceV1,
   qualifications: z.array(
     z.object({
       skill: z.string(),

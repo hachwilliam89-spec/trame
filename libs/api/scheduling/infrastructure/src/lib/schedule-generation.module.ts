@@ -3,6 +3,7 @@ import {
   type AdjustmentChecker,
   AdjustSchedule,
   CheckAdjustments,
+  GetCurrentPlanning,
   GetScheduleDraft,
   GetScheduleGeneration,
   GetWeekScheduleGenerations,
@@ -48,6 +49,15 @@ const draftProviders: Provider[] = [
     inject: [SCHEDULE_GENERATIONS, SCHEDULE_DRAFTS],
     useFactory: (generations: ScheduleGenerations, drafts: ScheduleDrafts) =>
       new GetScheduleDraft(generations, drafts),
+  },
+  {
+    provide: GetCurrentPlanning,
+    inject: [SCHEDULE_GENERATIONS, SCHEDULE_DRAFTS, WEEK_PLANNING_SOURCE],
+    useFactory: (
+      generations: ScheduleGenerations,
+      drafts: ScheduleDrafts,
+      planning: WeekPlanningSource,
+    ) => new GetCurrentPlanning(generations, drafts, planning),
   },
   {
     provide: AdjustSchedule,
@@ -143,6 +153,7 @@ export class ScheduleGenerationModule {
             new GetWeekScheduleGenerations(generations, planning),
         },
       ],
+      exports: [GetCurrentPlanning],
     };
   }
 }

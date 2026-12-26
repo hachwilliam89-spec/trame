@@ -22,6 +22,14 @@ export type WeekAbsencesForPlanning = Pick<
   'absences' | 'absenceValuations' | 'employeesWithAbsenceToDefine'
 >;
 
+export interface PlanningWeek {
+  organizationId: string;
+  siteId: string;
+  weekStartsOn: Temporal.PlainDate;
+  /** `KEEP` : simple lecture, rien n'est enregistré. */
+  pendingReferences: 'FREEZE' | 'KEEP';
+}
+
 /**
  * Lit dans le contexte `staff` les salariés d'un site, leurs habilitations, tous leurs contrats et
  * leurs absences. Le nom des salariés n'en sort pas : le problème n'en contient aucun.
@@ -51,19 +59,15 @@ export class StaffPlanningReader {
 
   /**
    * Les absences de la semaine et celles qui touchent ses créneaux, avec leurs valorisations.
-   * Le contexte `staff` retente d'abord le gel des références « à définir », puis lit tout dans
-   * un même état (US-033).
+   * Avec `FREEZE`, le contexte `staff` retente d'abord le gel des références « à définir ». Il lit
+   * ensuite tout dans un même état (US-033).
    */
   async absencesOf(
-    organizationId: string,
-    siteId: string,
-    weekStartsOn: Temporal.PlainDate,
+    week: PlanningWeek,
     shifts: readonly PlanningShift[],
   ): Promise<WeekAbsencesForPlanning> {
     const prepared = await this.prepareWeekAbsences.execute({
-      organizationId,
-      siteId,
-      weekStartsOn,
+      ...week,
       absencesWithin: spanOf(shifts),
     });
     const absences: PlanningAbsence[] = prepared.absences.map((absence) => ({

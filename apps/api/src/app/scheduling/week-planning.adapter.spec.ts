@@ -496,6 +496,19 @@ describe('Lecture d’une semaine pour la génération (organization, demand, st
       expect(problem.rules).toContainEqual({ id: 'INDISPONIBILITE' });
     });
 
+    it('une simple lecture ne fige rien : la valorisation reste à définir', async () => {
+      const { adapter, site, driver, planningReferences, defineNeeds, declareDriverAbsent } =
+        await setUp();
+      const days = sixDaysFrom(WEEK_OF_30_NOVEMBER);
+      await declareDriverAbsent('2026-11-30T00:00', '2026-12-01T00:00');
+      await defineNeeds(WEEK_OF_30_NOVEMBER, days);
+      planningReferences.setActivityDays(site.id, WEEK_OF_30_NOVEMBER, days);
+
+      const planning = await adapter.preview(ORGANIZATION_A, site.id, WEEK_OF_30_NOVEMBER);
+
+      expect(planning?.employeesWithAbsenceToDefine).toEqual([driver.id]);
+    });
+
     it('US-073 : relire la semaine ne change pas le scénario, déclarer une absence le change', async () => {
       const { adapter, site, planningReferences, defineNeeds, declareDriverAbsent } = await setUp();
       const days = sixDaysFrom(WEEK_OF_30_NOVEMBER);

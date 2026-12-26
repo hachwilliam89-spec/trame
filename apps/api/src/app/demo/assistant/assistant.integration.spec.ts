@@ -10,22 +10,11 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { AssistantClient } from '../../../testing/assistant-client';
 import { DEMO_TEST_ORIGIN as ORIGIN, DemoTestApp, type Visitor } from '../../../testing/demo-app';
+import { askMcp, type JsonRpcResponse, MCP_PATH } from '../../../testing/mcp-request';
 import { validScenarioImport } from '../import/scenario-import.fixture';
 
 const START = '2026-12-24T10:00:00Z';
-const MCP = '/api/v1/mcp';
 const READS_PER_HOUR = 4;
-
-interface JsonRpcResponse {
-  result?: {
-    tools?: { name: string; annotations?: Record<string, unknown> }[];
-    structuredContent?: unknown;
-    content?: { text: string }[];
-    isError?: boolean;
-    supportedVersions?: string[];
-  };
-  error?: { code: number; message: string };
-}
 
 describe('assistant branché sur la démonstration, sur PostgreSQL (#168)', () => {
   const clock = new FixedClock(START);
@@ -56,35 +45,12 @@ describe('assistant branché sur la démonstration, sur PostgreSQL (#168)', () =
     return { visitor, token: await newToken(visitor) };
   }
 
-  /** Une requête de la version 2026-07-28 : sans connexion préalable, version dans chaque demande. */
   function ask(
     headers: Record<string, string>,
     method: string,
     params: Record<string, unknown> = {},
   ): request.Test {
-    const nameHeader = typeof params['name'] === 'string' ? { 'mcp-name': params['name'] } : {};
-    return request(app.getHttpServer())
-      .post(MCP)
-      .set({
-        accept: 'application/json, text/event-stream',
-        'mcp-protocol-version': '2026-07-28',
-        'mcp-method': method,
-        ...nameHeader,
-        ...headers,
-      })
-      .send({
-        jsonrpc: '2.0',
-        id: 1,
-        method,
-        params: {
-          ...params,
-          _meta: {
-            'io.modelcontextprotocol/protocolVersion': '2026-07-28',
-            'io.modelcontextprotocol/clientInfo': { name: 'test', version: '1.0.0' },
-            'io.modelcontextprotocol/clientCapabilities': {},
-          },
-        },
-      });
+    return askMcp(app, headers, method, params);
   }
 
   const withToken = (token: string) => ({ authorization: `Bearer ${token}` });
@@ -189,7 +155,12 @@ describe('assistant branché sur la démonstration, sur PostgreSQL (#168)', () =
     const tools = (response.body as JsonRpcResponse).result?.tools ?? [];
     await readContext(token);
 
-    expect(tools.map(({ name }) => name)).toEqual(['read_context']);
+    expect(tools.map(({ name }) => name)).toEqual([
+      'read_context',
+      'read_planning',
+      'read_coverage',
+      'read_constraints',
+    ]);
     for (const { annotations } of tools) {
       expect(annotations).toMatchObject({ readOnlyHint: true, openWorldHint: false });
     }
@@ -203,7 +174,7 @@ describe('assistant branché sur la démonstration, sur PostgreSQL (#168)', () =
     const headers = { accept: 'application/json, text/event-stream', ...withToken(token) };
 
     const hello = await request(app.getHttpServer())
-      .post(MCP)
+      .post(MCP_PATH)
       .set(headers)
       .send({
         jsonrpc: '2.0',
@@ -217,7 +188,7 @@ describe('assistant branché sur la démonstration, sur PostgreSQL (#168)', () =
       })
       .expect(200);
     const called = await request(app.getHttpServer())
-      .post(MCP)
+      .post(MCP_PATH)
       .set({ ...headers, 'mcp-protocol-version': '2025-11-25' })
       .send({
         jsonrpc: '2.0',
@@ -235,7 +206,7 @@ describe('assistant branché sur la démonstration, sur PostgreSQL (#168)', () =
   it.each(['get', 'delete'] as const)('répond 405 à %s : aucun flux permanent', async (method) => {
     const { token } = await authorizedVisitor();
 
-    await request(app.getHttpServer())[method](MCP).set(withToken(token)).expect(405);
+    await request(app.getHttpServer())[method](MCP_PATH).set(withToken(token)).expect(405);
   });
 
   it('refuse une écoute permanente, qui garderait une connexion ouverte', async () => {

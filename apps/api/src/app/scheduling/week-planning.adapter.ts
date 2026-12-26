@@ -4,7 +4,8 @@ import { GetSiteRuleParameters } from '@trame/api/rules/application';
 import type { WeekPlanningSource } from '@trame/api/scheduling/application';
 import type { PlanningRuleLimits, WeekPlanning } from '@trame/api/scheduling/domain';
 import { OrganizationPlanningReader } from './organization-planning.reader';
-import { StaffPlanningReader } from './staff-planning.reader';
+import { toRuleLimits } from './rule-limits';
+import { type PlanningWeek, StaffPlanningReader } from './staff-planning.reader';
 
 /**
  * Répond au contexte `scheduling` par les use cases publics de `organization`, `demand`, `staff`
@@ -20,11 +21,24 @@ export class WeekPlanningAdapter implements WeekPlanningSource {
     private readonly getSiteRuleParameters: GetSiteRuleParameters,
   ) {}
 
-  async read(
+  read(
     organizationId: string,
     siteId: string,
     weekStartsOn: Temporal.PlainDate,
   ): Promise<WeekPlanning | undefined> {
+    return this.compose({ organizationId, siteId, weekStartsOn, pendingReferences: 'FREEZE' });
+  }
+
+  preview(
+    organizationId: string,
+    siteId: string,
+    weekStartsOn: Temporal.PlainDate,
+  ): Promise<WeekPlanning | undefined> {
+    return this.compose({ organizationId, siteId, weekStartsOn, pendingReferences: 'KEEP' });
+  }
+
+  private async compose(week: PlanningWeek): Promise<WeekPlanning | undefined> {
+    const { organizationId, siteId, weekStartsOn } = week;
     const timeZone = await this.organization.timeZoneOf(organizationId, siteId);
     if (timeZone === undefined) {
       return undefined;
@@ -38,19 +52,14 @@ export class WeekPlanningAdapter implements WeekPlanningSource {
       timeZone,
       shifts,
       employees: await this.staff.employeesOf(organizationId, siteId),
-      ...(await this.staff.absencesOf(organizationId, siteId, weekStartsOn, shifts)),
+      ...(await this.staff.absencesOf(week, shifts)),
       ruleLimits: await this.ruleLimitsOf(organizationId, siteId),
     };
   }
 
   /** Les valeurs du site, ou les valeurs légales tant qu'il n'en a pas défini (US-094). */
   private async ruleLimitsOf(organizationId: string, siteId: string): Promise<PlanningRuleLimits> {
-    const parameters = await this.getSiteRuleParameters.execute({ organizationId, siteId });
-    return {
-      minimumDailyRestMinutes: parameters.values.REPOS_QUOTIDIEN_MIN,
-      maximumDailyMinutes: parameters.values.DUREE_QUOTIDIENNE_MAX,
-      maximumWeeklyMinutes: parameters.values.DUREE_HEBDOMADAIRE_MAX,
-    };
+    return toRuleLimits(await this.getSiteRuleParameters.execute({ organizationId, siteId }));
   }
 
   async hasSite(organizationId: string, siteId: string): Promise<boolean> {
