@@ -52,10 +52,15 @@ export function rememberPlanningReturn(
 ): void {
   const value = returnValueOf(pathname, new URLSearchParams(search));
   if (value === undefined) {
-    storage.removeItem(PLANNING_RETURN_KEY);
+    forgetPlanningReturn(storage);
     return;
   }
   storage.setItem(PLANNING_RETURN_KEY, value);
+}
+
+/** Avant une connexion depuis la démonstration : son adresse est introuvable pour le compte. */
+export function forgetPlanningReturn(storage: ReturnStorage): void {
+  storage.removeItem(PLANNING_RETURN_KEY);
 }
 
 /** Au retour de la connexion : l'adresse interne retenue, sinon l'accueil. */

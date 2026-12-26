@@ -7,12 +7,18 @@
       Importer mon équipe
     </button>
     <button type="button" class="demo-reset" (click)="ask()">Revenir au scénario initial</button>
+    <button type="button" class="demo-login" (click)="loginRequested.emit()">Se connecter</button>
   </div>
 </div>
 @if (notice(); as notice) {
 <div [class]="'notice ' + notice.tone" role="alert">
   <strong>{{ notice.title }}</strong>
   <p>{{ notice.text }}</p>
+</div>
+} @if (loginError()) {
+<div class="notice error" role="alert">
+  <strong>Connexion indisponible</strong>
+  <p>{{ loginError() }}</p>
 </div>
 }
 <dialog #dialog aria-labelledby="demo-reset-title" (cancel)="keepOpenWhileResetting($event)">

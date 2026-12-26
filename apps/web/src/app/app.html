@@ -34,14 +34,18 @@
     }
     <div class="context">
       <tr-theme-switch />
-      <span class="environment">Espace de démonstration</span>@if (session.identity()) {<span
-        class="account"
-        >{{ roleLabel() }}</span
-      >}
+      @if (!isAccount()) {<span class="environment">Espace de démonstration</span>} @if
+      (session.identity()) {<span class="account">{{ roleLabel() }}</span>}
     </div>
   </header>
   @if (!isOpeningDemo() && isVisitor() && demo.session(); as demoSession) {
-  <tr-demo-bar role="region" aria-label="Votre démonstration" [session]="demoSession" />
+  <tr-demo-bar
+    role="region"
+    aria-label="Votre démonstration"
+    [session]="demoSession"
+    [loginError]="actionError()"
+    (loginRequested)="login()"
+  />
   }
   <main #main id="main" class="main-content" tabindex="-1">
     @if (isPageShown()) {<router-outlet /> @if (session.status() === 'authenticated') {
@@ -63,7 +67,7 @@
       (demoRequested)="enterDemo()"
       (loginRequested)="login()"
     />
-    } @if (actionError()) {
+    } @if (actionError() && !isVisitor()) {
     <p class="error" role="alert">{{ actionError() }}</p>
     }
   </main>

@@ -13,6 +13,7 @@ import { type ScenarioFileReading, ScenarioImport } from '@trame/web/demo/data-a
 import {
   ComparisonState,
   DiagnosticState,
+  PLANNING_RETURN_KEY,
   PlanningState,
   ScenarioState,
 } from '@trame/web/scheduling/data-access';
@@ -28,11 +29,12 @@ const RENEWED: DemoSessionV1 = { ...FIRST, siteId: '0190f0a0-0000-7000-8000-0000
 const FIRST_ADDRESS = `/planning?site=${FIRST.siteId}&semaine=${FIRST.weekStartsOn}`;
 const RENEWED_ADDRESS = `/planning?site=${RENEWED.siteId}&semaine=${RENEWED.weekStartsOn}`;
 
+const openSignInPage = vi.fn<IdentityDriver['login']>();
 const anonymousDriver: IdentityDriver = {
   initialize: async () => false,
   identity: () => undefined,
   accessToken: async () => '',
-  login: async () => undefined,
+  login: openSignInPage,
   logout: async () => undefined,
   onExpired: () => undefined,
 };
@@ -92,6 +94,8 @@ describe('Parcours du visiteur (US-021)', () => {
   let page: HTMLElement;
 
   beforeEach(async () => {
+    openSignInPage.mockReset().mockResolvedValue(undefined);
+    sessionStorage.clear();
     // jsdom n'ouvre pas les fenêtres natives ; leur comportement réel est vérifié en navigateur.
     HTMLDialogElement.prototype.showModal = function () {
       this.open = true;
@@ -277,5 +281,46 @@ describe('Parcours du visiteur (US-021)', () => {
     expect(text(page.querySelector('tr-demo-bar [role="alert"]'))).toContain(
       'Votre scénario actuel est intact',
     );
+  });
+  it('Se connecter : la page d’identification s’ouvre sans confirmation ni adresse de la démo', async () => {
+    // Une adresse retenue plus tôt ne doit pas resservir non plus.
+    sessionStorage.setItem(PLANNING_RETURN_KEY, '/planning');
+    await enterDemo();
+    history.replaceState(null, '', FIRST_ADDRESS);
+
+    await press('Se connecter', page.querySelector('tr-demo-bar') as HTMLElement);
+
+    expect(openSignInPage).toHaveBeenCalledOnce();
+    expect(sessionStorage.getItem(PLANNING_RETURN_KEY)).toBeNull();
+    history.replaceState(null, '', '/');
+  });
+
+  it('Se connecter après la fin de la démo : son adresse n’est pas retenue pour le compte', async () => {
+    await enterDemo();
+    history.replaceState(null, '', FIRST_ADDRESS);
+    web.expire();
+    await fixture.whenStable();
+
+    await press('Se connecter');
+
+    expect(openSignInPage).toHaveBeenCalledOnce();
+    expect(sessionStorage.getItem(PLANNING_RETURN_KEY)).toBeNull();
+    history.replaceState(null, '', '/');
+  });
+
+  it('Connexion indisponible : le bandeau le dit, et la démonstration reste ouverte', async () => {
+    openSignInPage.mockRejectedValueOnce(new Error('Service arrêté'));
+    await enterDemo();
+
+    await press('Se connecter', page.querySelector('tr-demo-bar') as HTMLElement);
+
+    const alerts = page.querySelectorAll('[role="alert"]');
+    expect(alerts.length).toBe(1);
+    expect(alerts[0]?.closest('tr-demo-bar')).not.toBeNull();
+    expect(text(alerts[0])).toContain('La connexion est momentanément indisponible. Réessayez.');
+    expect(TestBed.inject(Router).url).toBe(FIRST_ADDRESS);
+
+    await press('Se connecter', page.querySelector('tr-demo-bar') as HTMLElement);
+    expect(page.querySelector('[role="alert"]')).toBeNull();
   });
 });

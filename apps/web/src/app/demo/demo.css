@@ -60,6 +60,25 @@ tr-demo-bar .demo-reset:hover {
 tr-demo-bar .demo-reset:focus-visible {
   outline-color: var(--weave-thread);
 }
+/* Encadré : il quitte la démonstration, les deux autres actions changent le scénario. */
+tr-demo-bar .demo-login {
+  min-height: 36px;
+  margin-block: 4px;
+  padding: 0 16px;
+  border: 1px solid var(--weave-paper);
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+}
+tr-demo-bar .demo-login:hover {
+  background: var(--weave-paper);
+  color: var(--weave-ink);
+}
+tr-demo-bar .demo-login:focus-visible {
+  outline-color: var(--weave-thread);
+}
 tr-demo-bar .notice {
   margin: 0 34px 14px;
 }
@@ -89,6 +108,10 @@ tr-demo-bar .demo-keep {
 @media (max-width: 650px) {
   tr-demo-bar .demo-bar-line {
     padding: 10px 18px 4px;
+  }
+  tr-demo-bar .demo-login {
+    min-height: 44px;
+    margin-block: 2px 8px;
   }
   tr-demo-bar .notice {
     margin-inline: 18px;
