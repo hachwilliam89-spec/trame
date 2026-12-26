@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { schedulingRuleIdV1 } from '../scheduling/scheduling-problem.v1';
 import { assistantEmployeeReferenceV1 } from './assistant-context.v1';
+import { assistantShift, planningOrigin, siteInstant } from './assistant-planning-fields';
 
 /*
  * Outils MCP `read_planning`, `read_coverage` et `read_constraints` (ADR-0046). Comme pour
@@ -42,40 +43,12 @@ export const readAssistantCoverageRequestV1 = z.strictObject({
 
 export const readAssistantConstraintsRequestV1 = z.strictObject({ employee: employeeFilter });
 
-const siteInstant = z.iso.datetime({ offset: true });
-
 const assistantCalculation = z.object({
   state: z.enum(['IN_PROGRESS', 'PLANNING_FOUND', 'NO_PLANNING_FOUND', 'FAILED']),
   message: z.string().describe('Ce que ce calcul a donné, en une phrase.'),
   launchedAt: siteInstant.describe('À l’heure du site.'),
   finishedAt: siteInstant.nullable().describe('À l’heure du site ; null si le calcul continue.'),
 });
-
-/** D'où vient le planning lu, et s'il est encore à jour. */
-const planningOrigin = {
-  calculatedAt: siteInstant.describe('Fin du calcul de ce planning, à l’heure du site.'),
-  isFromLatestCalculation: z
-    .boolean()
-    .describe('Faux : un calcul plus récent est en cours ou n’a pas donné de planning.'),
-  hasScenarioChanged: z
-    .boolean()
-    .describe(
-      'Vrai : besoins, créneaux, salariés, absences ou règles ont changé depuis ce calcul. Ce planning n’en tient pas compte.',
-    ),
-  manualAdjustmentCount: z
-    .int()
-    .describe(
-      'Modifications faites à la main par le visiteur après le calcul, déjà comprises ici.',
-    ),
-};
-
-const assistantShift = {
-  date: z.iso.date().describe('Jour où le créneau commence.'),
-  shiftTemplate: z.string().describe('Nom du créneau type.'),
-  position: z.string(),
-  startsAt: siteInstant,
-  endsAt: siteInstant,
-};
 
 const latestCalculation = assistantCalculation
   .nullable()
