@@ -12,6 +12,8 @@ export interface ProblemMapping {
   type?: string;
   /** Résumé stable du type. Absent : libellé HTTP du statut. */
   title?: string;
+  /** Membres d'extension (RFC 9457, §3.2) tirés de l'erreur, par exemple une version à jour. */
+  extensions?: (error: Error) => Record<string, unknown>;
 }
 
 /**
@@ -51,6 +53,7 @@ function toProblemException(error: Error, mapping: ErrorMapping): ProblemDetails
     ]);
   }
   return new ProblemDetailsException({
+    ...mapping.extensions?.(error),
     status: mapping.status,
     type: mapping.type,
     title: mapping.title,

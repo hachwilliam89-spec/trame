@@ -26,7 +26,11 @@ import {
 } from '@trame/api/rules/application/testing';
 import { StartScheduleGeneration } from '@trame/api/scheduling/application';
 import { InMemoryScheduleGenerations } from '@trame/api/scheduling/application/testing';
-import { composeSchedulingProblem, NoCoverageNeedError } from '@trame/api/scheduling/domain';
+import {
+  composeSchedulingProblem,
+  isSameScenario,
+  NoCoverageNeedError,
+} from '@trame/api/scheduling/domain';
 import {
   AbsenceWeekReferenceFreezer,
   CreateContract,
@@ -490,6 +494,27 @@ describe('Lecture d’une semaine pour la génération (organization, demand, st
         { startsAt: '2026-11-30T00:00:00+01:00', endsAt: '2026-12-01T00:00:00+01:00' },
       ]);
       expect(problem.rules).toContainEqual({ id: 'INDISPONIBILITE' });
+    });
+
+    it('US-073 : relire la semaine ne change pas le scénario, déclarer une absence le change', async () => {
+      const { adapter, site, planningReferences, defineNeeds, declareDriverAbsent } = await setUp();
+      const days = sixDaysFrom(WEEK_OF_30_NOVEMBER);
+      await declareDriverAbsent('2026-11-30T00:00', '2026-12-01T00:00');
+      await defineNeeds(WEEK_OF_30_NOVEMBER, days);
+      planningReferences.setActivityDays(site.id, WEEK_OF_30_NOVEMBER, days);
+      const readProblem = async () => {
+        const planning = await adapter.read(ORGANIZATION_A, site.id, WEEK_OF_30_NOVEMBER);
+        if (planning === undefined) {
+          throw new Error('La semaine du site doit être lue.');
+        }
+        return composeSchedulingProblem(planning).problem;
+      };
+
+      const calculated = await readProblem();
+      expect(isSameScenario(calculated, await readProblem())).toBe(true);
+
+      await declareDriverAbsent('2026-12-03T00:00', '2026-12-04T00:00');
+      expect(isSameScenario(calculated, await readProblem())).toBe(false);
     });
 
     it('BDD : semaine sans jour d’activité, la valorisation reste « à définir » et le lancement est refusé faute de besoins', async () => {

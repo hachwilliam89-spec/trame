@@ -9,7 +9,11 @@ import {
   UnmatchedScheduleReportError,
 } from '@trame/api/scheduling/application';
 import { InMemoryWeekPlanningSource } from '@trame/api/scheduling/application/testing';
-import type { WeekPlanning } from '@trame/api/scheduling/domain';
+import {
+  composeSchedulingProblem,
+  isSameScenario,
+  type WeekPlanning,
+} from '@trame/api/scheduling/domain';
 import { FixedClock } from '@trame/platform/clock';
 import { IdempotencyKey } from '@trame/platform/idempotency';
 import { SequentialIdGenerator } from '@trame/platform/ids';
@@ -156,6 +160,11 @@ describe('Enregistrement des générations (PostgreSQL)', () => {
     expect(await start.execute(stableRequest)).toEqual(stable);
     const standard = await generations.findById(organizationId, reference.id);
     expect(standard).not.toHaveProperty('referenceGenerationId');
+    // US-073 : relu de la base, l’instantané se compare à celui qu’on recompose aujourd’hui.
+    expect(
+      standard !== undefined &&
+        isSameScenario(standard.problem, composeSchedulingProblem(planning).problem),
+    ).toBe(true);
   });
 
   it('conserve les valorisations d’absence de la génération (US-033)', async () => {

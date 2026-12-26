@@ -935,6 +935,7 @@ Scénario: Retour instantané
 - Une génération réussie ouvre le brouillon de la semaine, rattaché à sa version de référence : la génération dont il part, puis la dernière version publiée (US-080).
 - Les modifications sont enregistrées côté serveur, dans le brouillon, comme des Commandes (US-071) qui portent leur inverse : annuler et rétablir reposent sur le même objet.
 - Chaque écriture porte la version du brouillon qu'elle modifie (verrou optimiste). Une écriture sur une version dépassée est refusée avec la version courante : rien n'est écrasé en silence.
+- Livré côté API avec les routes `…/draft` (ADR-0045) ; l'écran arrive avec US-072.
 - Prérequis des modifications (US-070, US-072), de la réparation (US-074) et de la publication (US-080).
 
 ```gherkin
