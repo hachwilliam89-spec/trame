@@ -31,6 +31,7 @@ describe('score d’une méthode', () => {
       rightAction: 2,
       rightActionAndTarget: 1,
       forbidden: 1,
+      byExpectedAction: { review_need: { total: 4, rightAction: 2 } },
       errors: [
         { caseId: 'b', expected: right, answer: answers.get('b') },
         { caseId: 'c', expected: right, answer: 'abstained' },

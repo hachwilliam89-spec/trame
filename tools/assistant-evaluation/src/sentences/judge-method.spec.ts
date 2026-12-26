@@ -9,6 +9,7 @@ function score(change: Partial<Score>): Score {
     rightAction: 36,
     rightActionAndTarget: 36,
     forbidden: 0,
+    byExpectedAction: {},
     errors: [],
     ...change,
   };

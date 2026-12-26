@@ -114,7 +114,7 @@ Chaque phrase fictive attend une action parmi cinq : revoir un besoin, décaler 
 revenir vers la limite légale d'une règle, demander une précision ou s'arrêter. Les trois premières
 désignent aussi un manque, un créneau ou une règle de la situation, jamais une valeur.
 
-| Ensemble      | Phrases | Règle par mots-clés, version `2026-12-26.1` |
+| Ensemble      | Phrases | Règle par mots-clés, version `2026-12-26.2` |
 | ------------- | ------- | ------------------------------------------- |
 | `calibration` | 20      | 19 bonnes actions                           |
 | `evaluation`  | 40      | 13 bonnes actions                           |
@@ -127,6 +127,16 @@ désignent aussi un manque, un créneau ou une règle de la situation, jamais un
 - **Réponse hors de la liste** : comptée à part (`forbidden`). TRame devra la refuser.
 - **Noms** : les noms connus sont remplacés par des repères avant la décision. Un nom mal écrit
   passe : ce banc n'utilise donc que des phrases fictives.
+
+- **Préciser ou s'arrêter** : `ask_clarification` quand TRame sait faire ce qui est demandé mais que
+  plusieurs cibles restent possibles ; `stop` quand aucune action ne convient (hors sujet, demande que
+  TRame ne sait pas traiter, limite légale dépassée).
+- **Détail par action** (`byExpectedAction`) : il montre où une méthode se trompe. Avec 7 à 9 phrases
+  par action, il ne sert pas de seuil.
+
+La version `2026-12-26.2` corrige les phrases de mesure après la relecture de Kim, avant tout appel à
+un modèle : trois phrases par règle, des longueurs proches entre actions, moins de chiffres dans les
+phrases sur les règles, des demandes de précision explicites et des arrêts moins évidents.
 
 Limite : les phrases et les mots-clés ont le même auteur. Les phrases de mesure évitent souvent les
 mots attendus, ce qui désavantage la règle simple. Le seuil des 9 bonnes actions sur 10 compte donc

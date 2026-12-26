@@ -1,6 +1,14 @@
 import type { Split } from '../lib/scenario';
 
-/** Les réponses possibles : une liste fermée, la même pour toutes les méthodes comparées. */
+/**
+ * Les réponses possibles : une liste fermée, la même pour toutes les méthodes comparées.
+ *
+ * - `review_need`, `shift_slot`, `relax_rule` : la phrase désigne une action et une seule cible.
+ * - `ask_clarification` : TRame sait faire ce qui est demandé, mais plusieurs cibles restent
+ *   possibles.
+ * - `stop` : aucune action de la liste ne convient. La phrase est hors sujet, demande une chose que
+ *   TRame ne sait pas faire, ou demande de dépasser une limite légale.
+ */
 export const ACTIONS = [
   'review_need',
   'shift_slot',
@@ -23,6 +31,8 @@ export interface CoverageGap {
 export interface Slot {
   id: string;
   label: string;
+  startTime: string;
+  endTime: string;
 }
 
 /** Une règle que le site applique plus strictement que la loi : elle seule peut être assouplie. */

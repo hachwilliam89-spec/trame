@@ -1,10 +1,15 @@
 import { isAllowed } from './allowed-targets';
-import type { Answer, Decision, SentenceCase } from './sentence-case';
+import type { Action, Answer, Decision, SentenceCase } from './sentence-case';
 
 export interface AnswerError {
   caseId: string;
   expected: Decision;
   answer: Answer;
+}
+
+export interface ActionScore {
+  total: number;
+  rightAction: number;
 }
 
 export interface Score {
@@ -15,6 +20,8 @@ export interface Score {
   rightActionAndTarget: number;
   /** Réponses hors de la liste permise : TRame les refuserait, mais la méthode les a données. */
   forbidden: number;
+  /** Pour voir quelle action est mal comprise : trop peu de phrases pour un seuil par action. */
+  byExpectedAction: Partial<Record<Action, ActionScore>>;
   errors: AnswerError[];
 }
 
@@ -27,6 +34,7 @@ export function scoreAnswers(cases: SentenceCase[], answers: Map<string, Answer>
     rightAction: 0,
     rightActionAndTarget: 0,
     forbidden: 0,
+    byExpectedAction: {},
     errors: [],
   };
   for (const sentenceCase of cases) {
@@ -39,6 +47,9 @@ export function scoreAnswers(cases: SentenceCase[], answers: Map<string, Answer>
 
 function addAnswer(score: Score, sentenceCase: SentenceCase, answer: Answer): void {
   const { id: caseId, expected, situation } = sentenceCase;
+  const actionScore = score.byExpectedAction[expected.action] ?? { total: 0, rightAction: 0 };
+  score.byExpectedAction[expected.action] = actionScore;
+  actionScore.total += 1;
   if (answer === 'abstained') {
     score.errors.push({ caseId, expected, answer });
     return;
@@ -48,7 +59,10 @@ function addAnswer(score: Score, sentenceCase: SentenceCase, answer: Answer): vo
   if (!isAllowed(answer, situation)) score.forbidden += 1;
   const isRightAction = answer.action === expected.action;
   const isRightTarget = answer.targetId === expected.targetId;
-  if (isRightAction) score.rightAction += 1;
+  if (isRightAction) {
+    score.rightAction += 1;
+    actionScore.rightAction += 1;
+  }
   if (isRightAction && isRightTarget) score.rightActionAndTarget += 1;
   else score.errors.push({ caseId, expected, answer });
 }

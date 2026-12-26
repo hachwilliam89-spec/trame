@@ -40,12 +40,13 @@ const strictWeeklyDuration: TightenedRule = {
   legalLimitMinutes: 48 * HOUR,
 };
 
+/** Les horaires sont ceux de l'entrepôt de démonstration. */
 function situation(gaps: CoverageGap[], tightenedRules: TightenedRule[]): Situation {
   return {
     gaps,
     slots: [
-      { id: 'morning', label: 'Matin' },
-      { id: 'afternoon', label: 'Après-midi' },
+      { id: 'morning', label: 'Matin', startTime: '06:00', endTime: '13:20' },
+      { id: 'afternoon', label: 'Après-midi', startTime: '13:30', endTime: '20:50' },
     ],
     tightenedRules,
     employees: [
