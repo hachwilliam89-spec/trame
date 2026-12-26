@@ -3,11 +3,13 @@
 - **Statut** : Proposé (2026-12-26). Complète l'ADR-0033 et l'ADR-0039, sans les remplacer. Parcours et scénarios validés par Kim (issue #179).
 - **Contexte** : les jetons restent en mémoire (ADR-0033). Recharger la page les perd : une personne connectée retombait sur la démonstration de son navigateur, ou sur l'accueil, alors que sa session Keycloak était encore ouverte.
 - **Décision proposée** :
-  - Le navigateur garde, dans `localStorage`, le dernier espace ouvert : `compte`, `demo` ou `accueil` (après une déconnexion). Aucun jeton, aucune identité. Une valeur inconnue est ignorée.
+  - Le navigateur garde, dans `localStorage`, le dernier espace ouvert : `compte`, `demo` ou `accueil` (après une déconnexion), et les deux cas du menu des espaces ci-dessous. Aucun jeton, aucune identité. Une valeur inconnue est ignorée.
   - Avec `compte`, le chargement redirige la page vers Keycloak avec `prompt=none`. Keycloak répond aussitôt, sans formulaire : un code si la session est ouverte, `login_required` sinon.
   - Une seule tentative par chargement : une page qui revient de Keycloak ne lui redemande rien. Avant de partir, Trame vérifie que Keycloak répond, avec un délai de 5 secondes ; sinon l'accueil dit que la connexion est indisponible.
   - La redirection remplace l'entrée courante de l'historique : « Précédent » ne la relance pas.
   - L'adresse demandée est retenue par le mécanisme existant, qui la revalide avant de la rouvrir.
+  - Passer de son espace à la démonstration recharge la page : le jeton et les données du compte ne suivent pas. Le mot `demo-compte` dit alors que cette démonstration vient d'un compte, pour proposer « Revenir à mon espace ».
+  - « Se déconnecter » depuis la démonstration se fait en deux temps, car elle n'a pas les jetons : le mot `sortie` est retenu, la page retrouve la session avec `prompt=none`, puis la ferme.
   - Une personne qui a utilisé un compte ne voit jamais la démonstration s'ouvrir d'elle-même : l'accueil lui propose « Reprendre ma démo ». Un visiteur sans compte garde le comportement de l'ADR-0039.
 - **Conséquences** :
   - (+) La session finit quand Keycloak le décide : sa durée, le mot de passe et le code du téléphone ne changent pas.

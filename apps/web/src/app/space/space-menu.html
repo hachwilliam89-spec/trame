@@ -1,0 +1,39 @@
+<button
+  #trigger
+  type="button"
+  class="space-trigger"
+  aria-controls="space-panel"
+  [attr.aria-expanded]="isExpanded()"
+  (click)="toggle()"
+>
+  {{ currentLabel() }} <span aria-hidden="true">▾</span>
+</button>
+<div id="space-panel" class="space-panel" [hidden]="!isExpanded()">
+  @if (roleLabel(); as role) {
+  <p class="space-identity">Connecté · {{ role }}</p>
+  }
+  <button
+    type="button"
+    class="space-choice"
+    [attr.aria-current]="current() === 'compte' ? 'true' : null"
+    (click)="chooseAccount()"
+  >
+    <strong>Mon espace</strong> <span>Vos données</span>
+  </button>
+  @if (isDemoOpen()) {
+  <button
+    type="button"
+    class="space-choice"
+    [attr.aria-current]="current() === 'demo' ? 'true' : null"
+    [attr.aria-busy]="isOpeningDemo()"
+    [disabled]="isOpeningDemo()"
+    (click)="chooseDemo()"
+  >
+    <strong>La démo</strong>
+    <span>{{ isOpeningDemo() ? 'Ouverture de la démo…' : demoDescription() }}</span>
+  </button>
+  }
+  <button type="button" class="space-choice space-logout" (click)="logoutRequested.emit()">
+    <strong>Se déconnecter</strong>
+  </button>
+</div>

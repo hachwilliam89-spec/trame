@@ -1,10 +1,14 @@
 type SpaceStorage = Pick<Storage, 'getItem' | 'setItem'>;
 
-/** Le compte, la démonstration, ou l'accueil après une déconnexion. */
-export type Space = 'compte' | 'demo' | 'accueil';
+/**
+ * - `demo-compte` : la démonstration, ouverte par une personne qui a un compte ;
+ * - `accueil` : après une déconnexion ;
+ * - `sortie` : déconnexion demandée depuis la démonstration, session du compte encore à fermer.
+ */
+export type Space = 'compte' | 'demo' | 'demo-compte' | 'accueil' | 'sortie';
 
 const LAST_SPACE_KEY = 'trame.espace';
-const SPACES: readonly Space[] = ['compte', 'demo', 'accueil'];
+const SPACES: readonly Space[] = ['compte', 'demo', 'demo-compte', 'accueil', 'sortie'];
 
 /**
  * Le dernier espace ouvert dans ce navigateur : un seul mot, sans jeton ni identité (ADR-0043).

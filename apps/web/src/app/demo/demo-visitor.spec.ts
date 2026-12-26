@@ -20,6 +20,7 @@ import {
 } from '@trame/web/scheduling/data-access';
 import { App } from '../app';
 import { appRoutes } from '../app.routes';
+import { PageLoader } from '../space/page-loader';
 
 const FIRST: DemoSessionV1 = {
   siteId: '0190f0a0-0000-7000-8000-0000000000d1',
@@ -31,6 +32,7 @@ const FIRST_ADDRESS = `/planning?site=${FIRST.siteId}&semaine=${FIRST.weekStarts
 const RENEWED_ADDRESS = `/planning?site=${RENEWED.siteId}&semaine=${RENEWED.weekStartsOn}`;
 
 const openSignInPage = vi.fn<IdentityDriver['login']>();
+const loadPage = vi.fn<PageLoader['open']>();
 const anonymousDriver: IdentityDriver = {
   initialize: async () => false,
   identity: () => undefined,
@@ -83,6 +85,8 @@ function idleState() {
     absences: signal(undefined),
     slots: signal(undefined),
     saving: signal(false),
+    run: signal(undefined),
+    historyExpired: signal(false),
   };
 }
 
@@ -122,6 +126,7 @@ describe('Parcours du visiteur (US-021)', () => {
 
   beforeEach(async () => {
     openSignInPage.mockReset().mockResolvedValue(undefined);
+    loadPage.mockReset();
     sessionStorage.clear();
     localStorage.clear();
     // jsdom n'ouvre pas les fenêtres natives ; leur comportement réel est vérifié en navigateur.
@@ -153,6 +158,7 @@ describe('Parcours du visiteur (US-021)', () => {
         { provide: WebSession, useValue: web },
         { provide: DemoVisit, useValue: visit },
         { provide: LastSpace, useValue: lastSpace },
+        { provide: PageLoader, useValue: { open: loadPage } },
         { provide: ScenarioImport, useValue: scenarioImportFor(visit) },
         { provide: DiagnosticState, useValue: idleState() },
         { provide: PlanningState, useValue: openedPlanning() },
@@ -430,5 +436,112 @@ describe('Parcours du visiteur (US-021)', () => {
 
     await press('Se connecter', page.querySelector('tr-demo-bar') as HTMLElement);
     expect(page.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  async function openAsAccount(driver: Partial<IdentityDriver> = {}): Promise<void> {
+    web = new WebSession({ ...account, ...driver });
+    await web.initialize();
+    await openApp();
+  }
+
+  function menu(): HTMLElement {
+    const element = page.querySelector<HTMLElement>('tr-space-menu');
+    assert.isNotNull(element);
+    return element;
+  }
+
+  it('Menu d’un compte : dit où l’on est, puis Échap le ferme et rend le focus', async () => {
+    api.current.mockResolvedValue(FIRST);
+    await openAsAccount();
+    const button = menu().querySelector('button') as HTMLButtonElement;
+
+    await press('Mon espace', menu());
+
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+    expect(text(menu())).toContain('Connecté · Manager');
+    expect(text(menu())).toContain('jusqu’au 25 décembre');
+    expect(text(menu().querySelector('[aria-current="true"]'))).toContain('Mon espace');
+    const logout = Array.from(menu().querySelectorAll('button')).at(-1) as HTMLButtonElement;
+    logout.focus();
+    logout.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await fixture.whenStable();
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(button);
+  });
+
+  it('Passer à la démo sans se déconnecter : elle s’ouvre dans une page neuve', async () => {
+    await openAsAccount();
+
+    await press('Mon espace', menu());
+    await press('La démo', menu());
+
+    expect(loadPage).toHaveBeenCalledWith(FIRST_ADDRESS);
+    expect(lastSpace.read()).toBe('demo-compte');
+    expect(web.identity()?.subject).toBe('compte');
+  });
+
+  it('Démo refusée : la personne reste dans son espace et lit pourquoi', async () => {
+    api.enter.mockRejectedValueOnce(new DemoHttpError(429));
+    await openAsAccount();
+    lastSpace.remember('compte');
+
+    await press('Mon espace', menu());
+    await press('La démo', menu());
+
+    expect(loadPage).not.toHaveBeenCalled();
+    expect(lastSpace.read()).toBe('compte');
+    expect(text(page.querySelector('main [role="alert"]'))).toContain(
+      'Trop de démonstrations ouvertes',
+    );
+  });
+
+  it('Démo ouverte depuis un compte : le bandeau ramène à son espace', async () => {
+    lastSpace.remember('demo-compte');
+    api.current.mockResolvedValue(FIRST);
+    await openApp();
+
+    expect(text(menu().querySelector('button'))).toContain('La démo');
+    expect(text(page.querySelector('tr-demo-bar'))).not.toContain('Se connecter');
+    await press('Revenir à mon espace', page.querySelector('tr-demo-bar') as HTMLElement);
+
+    expect(openSignInPage).toHaveBeenCalledOnce();
+  });
+
+  it('Se déconnecter depuis la démo : demande la fermeture de la session du compte', async () => {
+    const reconnect = vi.fn<IdentityDriver['reconnect']>().mockRejectedValueOnce(new Error('x'));
+    web = new WebSession({ ...anonymousDriver, reconnect });
+    await web.initialize();
+    lastSpace.remember('demo-compte');
+    api.current.mockResolvedValue(FIRST);
+    await openApp();
+
+    await press('La démo', menu());
+    await press('Se déconnecter', menu());
+    expect(lastSpace.read()).toBe('demo-compte');
+    expect(text(page.querySelector('tr-demo-bar [role="alert"]'))).toContain('déconnexion');
+
+    await press('Se déconnecter', menu());
+    expect(lastSpace.read()).toBe('sortie');
+  });
+
+  it('Visiteur sans compte : aucun menu d’espace', async () => {
+    await enterDemo();
+
+    expect(page.querySelector('tr-space-menu')).toBeNull();
+  });
+
+  it('Employé : le même menu, sans la rubrique Planning', async () => {
+    await openAsAccount({
+      identity: () => ({ subject: 'employe', organizationId: 'org', roles: ['employee'] }),
+    });
+
+    await press('Mon espace', menu());
+
+    expect(Array.from(menu().querySelectorAll('strong')).map(text)).toEqual([
+      'Mon espace',
+      'La démo',
+      'Se déconnecter',
+    ]);
+    expect(page.querySelector('nav a[href^="/planning"]')).toBeNull();
   });
 });
