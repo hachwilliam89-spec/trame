@@ -1,4 +1,4 @@
-import { type DemoFailure, retryTimeLabel } from '@trame/web/auth/data-access';
+import { type DemoFailure, retryLabel } from '@trame/web/auth/data-access';
 
 /** Un avis sur la démonstration : ce qui se passe, puis ce que le visiteur peut faire. */
 export interface DemoNotice {
@@ -43,7 +43,7 @@ export function resetNotice(failure: DemoFailure): DemoNotice {
     case 'quota':
       return {
         tone: 'warning',
-        title: 'Vous avez atteint la limite de retours au scénario initial par heure',
+        title: 'Vous avez atteint la limite d’imports et de retours au scénario initial par heure',
         text: `Votre scénario actuel est intact. ${retryLabel(failure)}`,
       };
     case 'capacity':
@@ -59,11 +59,4 @@ export function resetNotice(failure: DemoFailure): DemoNotice {
         text: 'Votre scénario actuel est intact. Vous pouvez réessayer.',
       };
   }
-}
-
-function retryLabel(failure: DemoFailure): string {
-  const retryAt = 'retryAt' in failure ? failure.retryAt : undefined;
-  return retryAt === undefined
-    ? 'Réessayez dans quelques minutes.'
-    : `Réessayez à ${retryTimeLabel(retryAt)}.`;
 }

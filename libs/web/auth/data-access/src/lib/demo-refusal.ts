@@ -29,6 +29,14 @@ export function retryTimeLabel(retryAt: string): string {
   return format.format(new Date(retryAt));
 }
 
+/** Quand réessayer, après un refus dont l'API donne ou non le délai. */
+export function retryLabel(failure: object): string {
+  const retryAt = 'retryAt' in failure ? failure.retryAt : undefined;
+  return typeof retryAt === 'string'
+    ? `Réessayez à ${retryTimeLabel(retryAt)}.`
+    : 'Réessayez dans quelques minutes.';
+}
+
 async function problemTypeOf(response: Response): Promise<unknown> {
   try {
     const body: unknown = await response.json();

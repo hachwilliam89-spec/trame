@@ -38,6 +38,11 @@ tr-demo-bar .demo-bar-line {
 tr-demo-bar .demo-bar-line p {
   margin: 0;
 }
+tr-demo-bar .demo-bar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+}
 tr-demo-bar .demo-reset {
   min-height: 44px;
   padding: 0;

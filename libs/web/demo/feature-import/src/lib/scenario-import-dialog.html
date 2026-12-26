@@ -1,0 +1,184 @@
+<dialog #dialog aria-labelledby="import-title" (cancel)="cancel($event)">
+  <input
+    #field
+    type="file"
+    accept=".xlsx"
+    hidden
+    aria-label="Fichier Excel rempli"
+    (change)="choose(field)"
+  />
+  @let current = step(); @switch (current.kind) { @case ('choosing') {
+  <h2 #heading id="import-title" tabindex="-1">Importer votre équipe</h2>
+  @if (choiceNotice(current); as notice) {
+  <div [class]="'notice ' + notice.tone" role="alert">
+    <strong>{{ notice.title }}</strong>
+    <p>{{ notice.text }}</p>
+  </div>
+  }
+  <p>
+    Remplissez le modèle Excel, puis choisissez votre fichier. Votre scénario ne change pas avant
+    votre confirmation.
+  </p>
+  <div class="notice warning">
+    <strong>Aucune donnée réelle dans ce fichier</strong>
+    <p>
+      Désignez chaque salarié par un repère, comme S01, jamais par son nom. Les données doivent être
+      fictives ou anonymisées.
+    </p>
+  </div>
+  <ol class="import-steps">
+    <li>
+      <span class="import-number" aria-hidden="true">1</span>
+      <div>
+        <strong>Remplir le modèle</strong>
+        <p>
+          Postes, créneaux, équipe, habilitations, besoins et absences, pour une semaine et 40
+          salariés au plus.
+        </p>
+        <a class="import-template" href="/modele-trame-v1.xlsx" download
+          >Télécharger le modèle Excel</a
+        >
+      </div>
+    </li>
+    <li>
+      <span class="import-number" aria-hidden="true">2</span>
+      <div>
+        <strong>Choisir le fichier rempli</strong>
+        <p>
+          Fichier .xlsx de 1 Mo au plus. Il est lu dans votre navigateur : Trame reçoit les données
+          du planning, pas le fichier.
+        </p>
+      </div>
+    </li>
+  </ol>
+  <div class="actions">
+    <button type="button" class="action" (click)="field.click()">Choisir un fichier Excel</button>
+    <button type="button" class="import-secondary" (click)="close()">Garder mon scénario</button>
+  </div>
+  } @case ('checking') {
+  <h2 #heading id="import-title" tabindex="-1">Contrôle de votre fichier</h2>
+  <p class="import-file">{{ current.fileName }}</p>
+  <ol class="import-steps" aria-live="polite">
+    <li>
+      <span class="import-node" [class.done]="current.isFileRead" aria-hidden="true"></span>
+      <div>
+        <strong>Lecture du fichier</strong>
+        <p>{{ current.isFileRead ? 'Terminée, dans votre navigateur.' : 'En cours.' }}</p>
+      </div>
+    </li>
+    <li>
+      <span class="import-node" aria-hidden="true"></span>
+      <div>
+        <strong>Contrôle des données</strong>
+        <p>
+          {{ current.isFileRead ? 'En cours : repères, horaires, compétences et besoins.' : 'À
+          suivre.' }}
+        </p>
+      </div>
+    </li>
+  </ol>
+  <p class="import-note">Votre scénario actuel n’a pas changé.</p>
+  <div class="actions">
+    <button type="button" class="import-secondary" (click)="close()">Annuler</button>
+  </div>
+  } @case ('correcting') {
+  <h2 #heading id="import-title" tabindex="-1">
+    {{ current.problems.length }} {{ current.problems.length === 1 ? 'point' : 'points' }} à
+    corriger dans votre fichier
+  </h2>
+  <p>
+    Corrigez dans Excel, enregistrez, puis choisissez à nouveau le fichier. Rien n’a été importé,
+    votre scénario est intact.
+  </p>
+  <ul class="import-problems">
+    @for (problem of shown(current.problems); track $index) {
+    <li>
+      <p>
+        @if (problem.sheet) {<strong>{{ problem.sheet }}</strong> } @if (problem.row) {<span
+          >ligne {{ problem.row }}</span
+        >
+        } @if (problem.column) {<span>colonne {{ problem.column }}</span> }
+      </p>
+      <span>{{ problem.message }}</span>
+    </li>
+    }
+  </ul>
+  @if (hiddenCount(current.problems); as count) {
+  <p class="import-note">
+    {{ count }} {{ count === 1 ? 'autre point n’est pas affiché' : 'autres points ne sont pas
+    affichés' }}.
+  </p>
+  }
+  <div class="actions">
+    <button type="button" class="action" (click)="field.click()">Choisir le fichier corrigé</button>
+    <button type="button" class="import-secondary" (click)="close()">Garder mon scénario</button>
+  </div>
+  } @case ('confirming') {
+  <h2 #heading id="import-title" tabindex="-1">Remplacer votre scénario ?</h2>
+  @if (confirmationNotice(current); as notice) {
+  <div [class]="'notice ' + notice.tone" role="alert">
+    <strong>{{ notice.title }}</strong>
+    <p>{{ notice.text }}</p>
+  </div>
+  }
+  <p>Votre fichier est prêt à être importé. Vérifiez ces totaux avant de confirmer.</p>
+  <dl class="import-totals">
+    <div>
+      <dt>{{ current.summary.employeeCount === 1 ? 'salarié' : 'salariés' }}</dt>
+      <dd>{{ current.summary.employeeCount }}</dd>
+    </div>
+    <div>
+      <dt>{{ current.summary.positionCount === 1 ? 'poste' : 'postes' }}</dt>
+      <dd>{{ current.summary.positionCount }}</dd>
+    </div>
+    <div>
+      <dt>{{ current.summary.shiftTemplateCount === 1 ? 'créneau' : 'créneaux' }}</dt>
+      <dd>{{ current.summary.shiftTemplateCount }}</dd>
+    </div>
+    <div>
+      <dt>{{ current.summary.requiredPlaceCount === 1 ? 'place' : 'places' }} à pourvoir</dt>
+      <dd>{{ current.summary.requiredPlaceCount }}</dd>
+    </div>
+  </dl>
+  @if (current.absenceCount === 1) {
+  <p>Absence prévue : 1 jour entier.</p>
+  } @else if (current.absenceCount > 1) {
+  <p>Absences prévues : {{ current.absenceCount }} jours entiers.</p>
+  } @if (current.warnings.length > 0) {
+  <div class="notice warning">
+    <strong>
+      {{ current.warnings.length === 1 ? 'Une compétence ne sert à aucun poste' : 'Des compétences
+      ne servent à aucun poste' }}
+    </strong>
+    @for (warning of shown(current.warnings); track $index) {
+    <p>{{ warning.message }} Feuille {{ warning.sheet }}, ligne {{ warning.row }}.</p>
+    }
+    <p>Vous pouvez importer quand même : cela ne changera pas le planning.</p>
+  </div>
+  }
+  <p>
+    L’entrepôt, vos modifications et vos calculs actuels seront effacés, sans retour possible. Trame
+    calcule ensuite le planning de votre équipe.
+  </p>
+  <div class="actions">
+    <button
+      type="button"
+      class="action"
+      [disabled]="current.isImporting"
+      [attr.aria-busy]="current.isImporting"
+      (click)="confirm()"
+    >
+      {{ current.isImporting ? 'Import en cours…' : 'Remplacer et calculer' }}
+    </button>
+    <button
+      type="button"
+      class="import-secondary"
+      [disabled]="current.isImporting"
+      (click)="close()"
+    >
+      Garder mon scénario
+    </button>
+  </div>
+  <p class="import-note">La fin de votre démonstration ne change pas : {{ endLabel() }}.</p>
+  } }
+</dialog>
