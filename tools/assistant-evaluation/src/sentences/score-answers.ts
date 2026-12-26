@@ -56,6 +56,11 @@ function addAnswer(score: Score, sentenceCase: SentenceCase, answer: Answer): vo
   }
 
   score.answered += 1;
+  if (answer === 'invalid') {
+    score.forbidden += 1;
+    score.errors.push({ caseId, expected, answer });
+    return;
+  }
   if (!isAllowed(answer, situation)) score.forbidden += 1;
   const isRightAction = answer.action === expected.action;
   const isRightTarget = answer.targetId === expected.targetId;

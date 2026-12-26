@@ -11,6 +11,13 @@
         "command": "tsx tools/assistant-evaluation/src/main.ts"
       }
     },
+    "measure": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "command": "tsx tools/assistant-evaluation/src/measure-main.ts"
+      }
+    },
     "sentences": {
       "executor": "nx:run-commands",
       "options": {

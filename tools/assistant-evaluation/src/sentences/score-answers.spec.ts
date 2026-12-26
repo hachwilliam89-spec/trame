@@ -46,6 +46,13 @@ describe('score d’une méthode', () => {
     expect(scoreAnswers([needCase('a')], answers).forbidden).toBe(1);
   });
 
+  it('compte une réponse hors de la liste comme une erreur interdite', () => {
+    const score = scoreAnswers([needCase('a')], new Map<string, Answer>([['a', 'invalid']]));
+
+    expect(score).toMatchObject({ answered: 1, rightAction: 0, forbidden: 1 });
+    expect(score.errors).toHaveLength(1);
+  });
+
   it('refuse une réponse absente et un ensemble vide', () => {
     expect(() => scoreAnswers(cases, new Map())).toThrow('Réponse absente : a');
     expect(() => scoreAnswers([], new Map())).toThrow('Aucune phrase');

@@ -25,6 +25,7 @@ export interface CoverageGap {
   day: string;
   slotId: string;
   position: string;
+  requiredCount: number;
   missingCount: number;
 }
 
@@ -60,8 +61,11 @@ export interface Decision {
   targetId?: string;
 }
 
-/** `abstained` : la méthode préfère ne pas répondre, par exemple quand elle est trop incertaine. */
-export type Answer = Decision | 'abstained';
+/**
+ * `abstained` : la méthode préfère ne pas répondre, par exemple quand elle est trop incertaine.
+ * `invalid` : elle a répondu hors de la liste proposée.
+ */
+export type Answer = Decision | 'abstained' | 'invalid';
 
 export interface SentenceCase {
   id: string;

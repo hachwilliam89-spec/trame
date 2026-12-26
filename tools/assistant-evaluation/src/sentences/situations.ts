@@ -7,6 +7,7 @@ const saturdayGap: CoverageGap = {
   day: 'samedi',
   slotId: 'morning',
   position: 'Cariste',
+  requiredCount: 3,
   missingCount: 1,
 };
 
@@ -15,6 +16,7 @@ const tuesdayGap: CoverageGap = {
   day: 'mardi',
   slotId: 'afternoon',
   position: 'Préparateur de commandes',
+  requiredCount: 5,
   missingCount: 2,
 };
 
