@@ -22,6 +22,8 @@ Depuis la démonstration, « Se connecter » est dans le bandeau du visiteur. L'
 
 Au chargement, `openLastSpace` rouvre le dernier espace choisi dans ce navigateur (ADR-0043). Avec un compte, la page part vérifier la session auprès de Keycloak (`prompt=none`), une seule fois et sans formulaire, puis revient à l'adresse demandée. Si la session est finie, l'accueil le dit et propose la démonstration sans l'ouvrir. `localStorage` garde un seul mot, décrit dans `last-space.ts`.
 
+Sans page demandée, un manager arrive sur `/planning` et un employé sur `/diagnostic`. Une organisation sans site y lit que son espace est vide ; `planning-route.html` y projette les actions (`data-empty-space`).
+
 Une personne qui a un compte dispose du menu « Mon espace » / « La démo » (`space/space-menu.ts`). `SpaceSwitch` ouvre l'autre espace dans une page rechargée : une requête part avec le jeton du compte ou avec le cookie de la démonstration, jamais avec les deux.
 
 La connexion utilise Code + PKCE et garde les jetons en mémoire. La déconnexion envoie le formulaire OIDC en POST vers Keycloak, sans indication de jeton dans l’URL. Le navigateur garde aussi le marque-page du diagnostic par utilisateur/organisation, jamais les résultats ni les jetons.

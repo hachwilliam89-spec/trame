@@ -557,12 +557,20 @@ describe('Front Guidé construit et chaîne réelle', () => {
       await noViolations(page);
       await page.keyboard.press('Escape');
 
+      // Une organisation sans site : le compte de test en a un, sa liste est donc vidée ici.
+      await page.route('**/api/v1/sites?*', (route) =>
+        route.fulfill({ json: { items: [], nextCursor: null } }),
+      );
       await bar.getByRole('button', { name: 'Revenir à mon espace', exact: true }).click();
       await accountMenu.waitFor();
       expect(await bar.count()).toBe(0);
-      await page.setViewportSize({ width: 1280, height: 800 });
       await accountMenu.click();
-      await page.getByRole('button', { name: /^La démo .*jusqu’au/ }).click();
+      await page.getByRole('button', { name: /^La démo .*jusqu’au/ }).waitFor();
+      await page.keyboard.press('Escape');
+      await page.getByRole('heading', { name: 'Votre espace est encore vide' }).waitFor();
+      expect(await overflowsHorizontally(page)).toBe(false);
+      await noViolations(page);
+      await page.getByRole('button', { name: 'Découvrir avec la démo', exact: true }).click();
       await bar.waitFor();
       expect(page.url()).toBe(demoAddress);
 
@@ -1248,17 +1256,6 @@ describe('Front Guidé construit et chaîne réelle', () => {
       await page.getByRole('link', { name: 'Trame, accueil', exact: true }).click();
       await page.waitForURL((url) => url.pathname === '/planning' && url.search === '');
       await site.waitFor();
-
-      // Une organisation sans site : le compte de test en a un, sa liste est donc vidée ici.
-      await page.route('**/api/v1/sites?*', (route) =>
-        route.fulfill({ json: { items: [], nextCursor: null } }),
-      );
-      await page.reload();
-      await page.getByRole('heading', { name: 'Votre espace est encore vide' }).waitFor();
-      expect(await overflowsHorizontally(page)).toBe(false);
-      await noViolations(page);
-      await page.getByRole('link', { name: 'Tester le moteur', exact: true }).click();
-      await page.getByRole('heading', { name: 'Tester le moteur', exact: true }).waitFor();
     } finally {
       await browser.close();
     }
