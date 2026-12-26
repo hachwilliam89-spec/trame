@@ -120,6 +120,7 @@ describe('Mentions légales (US-093)', () => {
     expect(page.textContent).toContain('William Hach');
     expect(page.textContent).toContain('OVH SAS');
     expect(page.textContent).toContain('Si vous importez un fichier Excel');
+    expect(page.textContent).toContain('Si vous autorisez un assistant');
     expect(page.querySelector('tr-landing-page')).toBeNull();
     expect(page.textContent).not.toContain('Se déconnecter');
   });

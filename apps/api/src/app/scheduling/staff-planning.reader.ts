@@ -13,10 +13,8 @@ import {
   PrepareWeekAbsences,
 } from '@trame/api/staff/application';
 import { EqualShareReference, PlanningReference } from '@trame/api/staff/domain';
-import type { Page, PageRequest } from '@trame/platform/pagination';
 import type { GenerationAbsenceValuationV1 } from '@trame/shared/contracts';
-
-const PAGE_SIZE = 100;
+import { readAllPages } from '../context-ports/read-all-pages';
 
 /** Ce que la génération lit des absences d'une semaine (US-033). */
 export type WeekAbsencesForPlanning = Pick<
@@ -148,17 +146,4 @@ function toGenerationAbsenceValuation({
     };
   }
   return undefined;
-}
-
-async function readAllPages<T>(read: (page: PageRequest) => Promise<Page<T>>): Promise<T[]> {
-  const items: T[] = [];
-  let page: PageRequest = { limit: PAGE_SIZE };
-  while (true) {
-    const result = await read(page);
-    items.push(...result.items);
-    if (result.nextCursor === null) {
-      return items;
-    }
-    page = { limit: PAGE_SIZE, after: result.nextCursor };
-  }
 }

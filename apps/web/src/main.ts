@@ -1,3 +1,4 @@
+import type { Provider } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
 import {
   DemoApi,
@@ -21,6 +22,8 @@ import {
   rememberPlanningReturn,
 } from '@trame/web/scheduling/data-access';
 import {
+  AssistantAuthorization,
+  AssistantAuthorizationApi,
   ScenarioFileReader,
   ScenarioImport,
   ScenarioImportApi,
@@ -29,6 +32,7 @@ import {
 import { appConfig } from './app/app.config';
 import { App } from './app/app';
 import { browserStorage } from './app/browser-storage';
+import { isAuthorizationAddress } from './app/public-pages';
 
 const SIGN_IN_RETURN_PATH = '/oidc-callback';
 
@@ -51,6 +55,7 @@ async function startApplication(): Promise<void> {
     demo,
     lastSpace,
     isSignInReturn,
+    asksVisitor: isAuthorizationAddress(location.pathname),
     beforeLeaving: () =>
       rememberPlanningReturn(browserStorage(), location.pathname, location.search),
   });
@@ -71,12 +76,6 @@ async function startApplication(): Promise<void> {
   );
   const comparison = new ComparisonState(planningApi);
   const scenario = new ScenarioState(planningApi);
-  const scenarioImport = new ScenarioImport(
-    new ScenarioFileReader(startScenarioFileWorker),
-    new ScenarioImportApi(configuration.apiBasePath),
-    demo,
-    () => crypto.randomUUID(),
-  );
   await bootstrapApplication(App, {
     ...appConfig,
     providers: [
@@ -84,7 +83,7 @@ async function startApplication(): Promise<void> {
       { provide: WebSession, useValue: session },
       { provide: DemoVisit, useValue: demo },
       { provide: LastSpace, useValue: lastSpace },
-      { provide: ScenarioImport, useValue: scenarioImport },
+      ...demoProviders(demo, configuration.apiBasePath),
       { provide: DiagnosticState, useValue: diagnostic },
       { provide: PlanningState, useValue: planning },
       { provide: AdjustmentState, useValue: adjustments },
@@ -93,6 +92,25 @@ async function startApplication(): Promise<void> {
     ],
   });
 }
+
+/** Ce que seule la démonstration propose : importer une équipe, autoriser un assistant. */
+function demoProviders(demo: DemoVisit, apiBasePath: string): Provider[] {
+  const scenarioImport = new ScenarioImport(
+    new ScenarioFileReader(startScenarioFileWorker),
+    new ScenarioImportApi(apiBasePath),
+    demo,
+    () => crypto.randomUUID(),
+  );
+  const authorization = new AssistantAuthorization(
+    new AssistantAuthorizationApi(apiBasePath),
+    demo,
+  );
+  return [
+    { provide: ScenarioImport, useValue: scenarioImport },
+    { provide: AssistantAuthorization, useValue: authorization },
+  ];
+}
+
 void startApplication().catch(() => {
   const root = document.querySelector('tr-root');
   if (root !== null)

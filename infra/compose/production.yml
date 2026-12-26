@@ -177,6 +177,16 @@ services:
       - traefik.http.middlewares.trame-production-demo-entry.ratelimit.average=5
       - traefik.http.middlewares.trame-production-demo-entry.ratelimit.period=1h
       - traefik.http.middlewares.trame-production-demo-entry.ratelimit.burst=5
+      # Serveur MCP (#168) : une application en ligne appelle depuis les adresses de son éditeur, que
+      # tous ses utilisateurs partagent. Le quota par démonstration, lui, est dans l'API.
+      - traefik.http.routers.trame-production-mcp.rule=Host(`trame.wkhach.dev`) && (Path(`/api/v1/mcp`) || Path(`/api/v1/oauth/token`))
+      - traefik.http.routers.trame-production-mcp.entrypoints=websecure
+      - traefik.http.routers.trame-production-mcp.priority=250
+      - traefik.http.routers.trame-production-mcp.service=trame-production-web
+      - traefik.http.routers.trame-production-mcp.middlewares=trame-production-ratelimit,trame-production-mcp
+      - traefik.http.middlewares.trame-production-mcp.ratelimit.average=300
+      - traefik.http.middlewares.trame-production-mcp.ratelimit.period=1m
+      - traefik.http.middlewares.trame-production-mcp.ratelimit.burst=100
       # Toute autre écriture, quel que soit le compte ou la session (US-092). À mesurer, comme les
       # quotas de l'API : une personne qui modifie le scénario à la main reste loin en dessous.
       - traefik.http.routers.trame-production-writes.rule=Host(`trame.wkhach.dev`) && PathPrefix(`/api/`) && !Method(`GET`) && !Method(`HEAD`)

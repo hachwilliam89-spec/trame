@@ -411,18 +411,19 @@ model DiagnosticEvent {
 
 /// Session d'un visiteur, seule source de son organisation. Aucune donnée personnelle ni adresse IP.
 model DemoSession {
-  id               String             @id @db.Uuid
-  organizationId   String             @unique(map: "sessions_organization_id_key") @map("organization_id") @db.Uuid
+  id                      String                       @id @db.Uuid
+  organizationId          String                       @unique(map: "sessions_organization_id_key") @map("organization_id") @db.Uuid
   /// SHA-256 de la clé d'entrée : une entrée répétée retrouve la même session.
-  entryKeyHash     String             @unique(map: "sessions_entry_key_hash_key") @map("entry_key_hash") @db.Char(64)
-  siteId           String             @map("site_id") @db.Uuid
-  weekStartsOn     DateTime           @map("week_starts_on") @db.Date
-  createdAt        DateTime           @map("created_at") @db.Timestamptz(3)
-  expiresAt        DateTime           @map("expires_at") @db.Timestamptz(3)
+  entryKeyHash            String                       @unique(map: "sessions_entry_key_hash_key") @map("entry_key_hash") @db.Char(64)
+  siteId                  String                       @map("site_id") @db.Uuid
+  weekStartsOn            DateTime                     @map("week_starts_on") @db.Date
+  createdAt               DateTime                     @map("created_at") @db.Timestamptz(3)
+  expiresAt               DateTime                     @map("expires_at") @db.Timestamptz(3)
   /// SHA-256 de la clé du dernier retour au scénario initial : répété, il ne recommence pas.
-  lastResetKeyHash String?            @map("last_reset_key_hash") @db.Char(64)
-  tokens           DemoSessionToken[]
-  usages           DemoUsage[]
+  lastResetKeyHash        String?                      @map("last_reset_key_hash") @db.Char(64)
+  tokens                  DemoSessionToken[]
+  usages                  DemoUsage[]
+  assistantAuthorizations DemoAssistantAuthorization[]
 
   @@index([expiresAt], map: "sessions_expires_at_idx")
   @@map("sessions")
@@ -438,6 +439,28 @@ model DemoSessionToken {
 
   @@index([sessionId], map: "session_tokens_session_id_idx")
   @@map("session_tokens")
+  @@schema("demo")
+}
+
+/// Autorisation d'un assistant : demande en cours, accord, code et jetons, un enregistrement chacun.
+/// Seule l'empreinte de l'identifiant est gardée : pour un code ou un jeton, il en est la valeur.
+model DemoAssistantAuthorization {
+  /// SHA-256 de la nature de l'enregistrement et de son identifiant.
+  idHash     String       @id @map("id_hash") @db.Char(64)
+  kind       String       @db.VarChar(32)
+  /// Vide tant que le visiteur n'a pas donné son accord.
+  sessionId  String?      @map("session_id") @db.Uuid
+  /// SHA-256 de l'accord dont dépendent les codes et les jetons : le retirer les efface.
+  grantHash  String?      @map("grant_hash") @db.Char(64)
+  payload    Json
+  consumedAt DateTime?    @map("consumed_at") @db.Timestamptz(3)
+  expiresAt  DateTime     @map("expires_at") @db.Timestamptz(3)
+  session    DemoSession? @relation(fields: [sessionId], references: [id], onDelete: Cascade, map: "assistant_authorizations_session_id_fkey")
+
+  @@index([sessionId], map: "assistant_authorizations_session_id_idx")
+  @@index([grantHash], map: "assistant_authorizations_grant_hash_idx")
+  @@index([expiresAt], map: "assistant_authorizations_expires_at_idx")
+  @@map("assistant_authorizations")
   @@schema("demo")
 }
 

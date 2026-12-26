@@ -39,6 +39,12 @@ export class PrismaDemoPurge implements DemoPurge {
     }
   }
 
+  async forgetExpiredAuthorizations(now: Temporal.Instant): Promise<void> {
+    await this.prisma.demoAssistantAuthorization.deleteMany({
+      where: { expiresAt: { lte: instantToDate(now) } },
+    });
+  }
+
   async listDue(now: Temporal.Instant): Promise<string[]> {
     const due = await this.prisma.demoRetiredOrganization.findMany({
       where: { purgeAfter: { lte: instantToDate(now) } },

@@ -51,3 +51,4 @@ Les ADR 0018, 0020, 0021 et 0022 ont été amendées le 2026-11-01 après la rev
 | [0043](0043-reconnexion-du-compte-au-chargement.md)            | Reconnexion du compte au chargement : redirection sans formulaire, un seul mot gardé | Proposé                                   |
 | [0044](0044-ajustement-juge-en-lot-par-le-moteur.md)           | Ajustement à la main : jugé en lot par le moteur, sur l'instantané du calcul         | Proposé                                   |
 | [0045](0045-brouillon-ajustements-sur-un-calcul-fige.md)       | Brouillon : des ajustements versionnés sur un calcul figé                            | Proposé                                   |
+| [0046](0046-serveur-mcp-et-page-d-autorisation.md)             | Serveur MCP de la démonstration : lecture seule, après une page d'autorisation       | Proposé                                   |

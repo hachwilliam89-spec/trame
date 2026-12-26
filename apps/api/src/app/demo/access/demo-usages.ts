@@ -1,6 +1,6 @@
 import type { DemoLoad } from './demo-limits';
 
-export type DemoUsageKind = 'GENERATION' | 'WRITE' | 'RESET';
+export type DemoUsageKind = 'GENERATION' | 'WRITE' | 'RESET' | 'ASSISTANT_READ';
 
 /**
  * Durée au-delà de laquelle une demande de calcul admise mais jamais confirmée est tenue pour

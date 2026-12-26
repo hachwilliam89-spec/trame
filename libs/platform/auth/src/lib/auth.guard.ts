@@ -11,6 +11,8 @@ import {
   ACTOR_RESOLVER,
   type Actor,
   type ActorResolver,
+  AUTHENTICATION_CHALLENGE,
+  type AuthenticationChallenge,
   type AuthenticatedRequest,
   REQUEST_AUTHORIZER,
   type RequestAuthorizer,
@@ -20,7 +22,7 @@ import { IdentityProviderUnavailableError } from './identity-provider-unavailabl
 
 /**
  * Garde globale : toute route exige un utilisateur authentifié, sauf `@Public()`.
- * - Pas d'utilisateur : 401, avec `WWW-Authenticate: Bearer` (RFC 6750). Jamais le motif du refus.
+ * - Pas d'utilisateur : 401, avec `WWW-Authenticate` (RFC 6750). Jamais le motif du refus.
  * - Fournisseur d'identité injoignable : 503. Faute de pouvoir vérifier, l'accès n'est pas accordé.
  * - Utilisateur sans aucun des rôles de `@RequireRoles()`, ou refusé par le contrôle propre à
  *   l'application (`authorizeRequest`) : 403, journalisé.
@@ -33,6 +35,7 @@ export class AuthGuard implements CanActivate {
     private readonly reflector: Reflector,
     @Inject(ACTOR_RESOLVER) private readonly resolveActor: ActorResolver,
     @Inject(REQUEST_AUTHORIZER) private readonly authorizeRequest: RequestAuthorizer,
+    @Inject(AUTHENTICATION_CHALLENGE) private readonly challenge: AuthenticationChallenge,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -45,7 +48,7 @@ export class AuthGuard implements CanActivate {
     if (actor === undefined) {
       throw new ProblemDetailsException(
         { status: 401, detail: 'Authentification requise.' },
-        { headers: { 'WWW-Authenticate': 'Bearer' } },
+        { headers: { 'WWW-Authenticate': this.challenge(request) } },
       );
     }
     request.actor = actor;

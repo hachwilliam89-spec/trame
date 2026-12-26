@@ -1,5 +1,6 @@
 import type { RequestAuthorizer } from '@trame/platform/auth';
 import type { Request } from 'express';
+import { ASSISTANT_ROLE } from '../assistant/assistant-actor-resolver';
 import { DEMO_VISITOR_ROLE } from './demo-actor-resolver';
 
 /**
@@ -31,6 +32,8 @@ export const DEMO_ROUTES: ReadonlySet<string> = new Set([
   // Import d'une équipe (US-096).
   'POST /api/v1/demo/scenario-import/check',
   'POST /api/v1/demo/scenario-import',
+  // Accord donné à un assistant (#168).
+  'POST /api/v1/assistant-authorizations/:authorizationId/approval',
   // Calcul et suivi.
   'POST /api/v1/schedule-generations',
   'GET /api/v1/schedule-generations',
@@ -46,11 +49,20 @@ export const DEMO_ROUTES: ReadonlySet<string> = new Set([
   'POST /api/v1/schedule-generations/:generationId/draft/abandon',
 ]);
 
+/** Serveur MCP : la seule route d'un assistant, et fermée à tout autre utilisateur. */
+export const MCP_PATH = '/api/v1/mcp';
+
 const READ_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD']);
 
-/** Limite un visiteur à ses routes, et ses écritures au site de la démonstration. */
+/**
+ * Limite un visiteur à ses routes, et ses écritures au site de la démonstration. Limite un
+ * assistant au serveur MCP.
+ */
 export function demoRequestAuthorizer(allowedOrigin: string): RequestAuthorizer {
   return (actor, request) => {
+    if (actor.roles.includes(ASSISTANT_ROLE)) {
+      return isMcpRequest(request) && comesFromNoOtherSite(allowedOrigin, request);
+    }
     if (!actor.roles.includes(DEMO_VISITOR_ROLE)) {
       return true;
     }
@@ -68,12 +80,28 @@ export function comesFrom(allowedOrigin: string, request: Request): boolean {
   return request.headers.origin === allowedOrigin;
 }
 
+/**
+ * Protection exigée par MCP contre la redirection DNS (DNS rebinding). Un assistant n'est pas un
+ * navigateur : `Origin` absente est son cas ordinaire.
+ */
+function comesFromNoOtherSite(allowedOrigin: string, request: Request): boolean {
+  return request.headers.origin === undefined || comesFrom(allowedOrigin, request);
+}
+
+export function isMcpRequest(request: Request): boolean {
+  return pathOf(request) === MCP_PATH;
+}
+
 export function isRead(request: Request): boolean {
   return READ_METHODS.has(request.method);
 }
 
 /** Méthode et modèle de la route : `GET /api/v1/sites/:siteId`. */
 export function routeOf(request: Request): string {
+  return `${request.method} ${pathOf(request)}`;
+}
+
+function pathOf(request: Request): string {
   const route = request.route as { path?: string } | undefined;
-  return `${request.method} ${request.baseUrl}${route?.path ?? ''}`;
+  return `${request.baseUrl}${route?.path ?? ''}`;
 }

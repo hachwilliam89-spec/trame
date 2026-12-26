@@ -3,6 +3,7 @@ export {
   type Actor,
   type ActorResolver,
   type AuthenticatedRequest,
+  type AuthenticationChallenge,
   type RequestAuthorizer,
 } from './lib/actor';
 export { CurrentActor, Public, RequireRoles } from './lib/decorators';

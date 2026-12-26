@@ -77,6 +77,7 @@ const DEMO_LIMITS = Symbol('DEMO_LIMITS');
     },
     DemoPurgeSchedule,
   ],
+  exports: [DEMO_SESSIONS, AdmitDemoRequest],
 })
 export class DemoAccessModule {}
 
@@ -85,6 +86,7 @@ function demoLimitsOf(config: ConfigService<Env, true>): DemoLimits {
     generationsPerHour: config.get('DEMO_GENERATIONS_PER_HOUR', { infer: true }),
     writesPerHour: config.get('DEMO_WRITES_PER_HOUR', { infer: true }),
     resetsPerHour: config.get('DEMO_RESETS_PER_HOUR', { infer: true }),
+    assistantReadsPerHour: config.get('DEMO_ASSISTANT_READS_PER_HOUR', { infer: true }),
     activeSessions: config.get('DEMO_MAX_ACTIVE_SESSIONS', { infer: true }),
     pendingGenerations: config.get('DEMO_MAX_PENDING_GENERATIONS', { infer: true }),
   };

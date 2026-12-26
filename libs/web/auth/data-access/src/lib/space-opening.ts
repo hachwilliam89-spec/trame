@@ -8,6 +8,8 @@ export interface SpaceOpening {
   lastSpace: LastSpace;
   /** Keycloak vient de répondre : lui redemander la même chose tournerait en boucle. */
   isSignInReturn: boolean;
+  /** La page pose une question au visiteur : elle reste, et ne fait que chercher sa démonstration. */
+  asksVisitor: boolean;
   /** Retient la page à rouvrir, juste avant la redirection. */
   beforeLeaving: () => void;
 }
@@ -21,6 +23,10 @@ const SPACES_OPENING_DEMO: readonly (Space | undefined)[] = [undefined, 'demo', 
 export async function openLastSpace(opening: SpaceOpening): Promise<'opened' | 'leaving'> {
   const { session, demo, lastSpace } = opening;
   await session.initialize();
+  if (opening.asksVisitor) {
+    await demo.lookUp();
+    return 'opened';
+  }
   const space = lastSpace.read();
   if (session.status() === 'authenticated') {
     if (space === 'sortie' && (await closeAccount(opening))) return 'leaving';
