@@ -20,5 +20,10 @@ export const appRoutes: Route[] = [
     path: 'mentions-legales',
     loadComponent: () => import('./legal/legal-page').then((module) => module.LegalPage),
   },
+  {
+    path: 'autoriser',
+    loadChildren: () =>
+      import('./authorization/authorization.routes').then((module) => module.authorizationRoutes),
+  },
   { path: '**', redirectTo: '' },
 ];

@@ -28,6 +28,12 @@ export type RequestAuthorizer = (actor: Actor, request: Request) => boolean;
 /** Jeton d'injection du `RequestAuthorizer`. */
 export const REQUEST_AUTHORIZER = Symbol('REQUEST_AUTHORIZER');
 
+/** En-tête `WWW-Authenticate` d'un refus 401 : comment s'authentifier sur cette route. */
+export type AuthenticationChallenge = (request: Request) => string;
+
+/** Jeton d'injection de l'`AuthenticationChallenge`. */
+export const AUTHENTICATION_CHALLENGE = Symbol('AUTHENTICATION_CHALLENGE');
+
 /** Requête après passage de `AuthGuard`. */
 export interface AuthenticatedRequest extends Request {
   actor?: Actor;

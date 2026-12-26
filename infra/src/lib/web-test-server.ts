@@ -20,6 +20,9 @@ const APPLICATION_ROUTES = [
   '/mentions-legales',
 ];
 
+/** La demande d'un assistant porte son identifiant dans l'adresse. */
+const AUTHORIZATION_ROUTE = /^\/autoriser\/[\w-]+$/;
+
 const CONTENT_SECURITY_POLICY_FILE = resolve(
   __dirname,
   '../../docker/web/content-security-policy.txt',
@@ -102,7 +105,8 @@ async function serveAsset(
     return;
   }
   response.setHeader('Content-Security-Policy', await contentSecurityPolicy(options.issuerOrigin));
-  const relative = APPLICATION_ROUTES.includes(path) ? '/index.html' : decodeURIComponent(path);
+  const isApplicationRoute = APPLICATION_ROUTES.includes(path) || AUTHORIZATION_ROUTE.test(path);
+  const relative = isApplicationRoute ? '/index.html' : decodeURIComponent(path);
   const file = resolve(root, '.' + relative);
   if (!file.startsWith(root + sep)) {
     response.writeHead(404);

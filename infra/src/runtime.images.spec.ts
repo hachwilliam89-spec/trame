@@ -89,6 +89,21 @@ it('envoie la CSP avec chaque page et masque la version de nginx (US-092)', asyn
   }
 });
 
+it('relaie à l’API les deux documents de découverte des assistants, et eux seuls (#168)', async () => {
+  // La démonstration est fermée ici : l'API refuse, mais c'est bien elle qui répond.
+  for (const path of [
+    'oauth-authorization-server/api/v1/oauth',
+    'oauth-protected-resource/api/v1/mcp',
+  ]) {
+    const response = await fetch(`${origin}/.well-known/${path}`);
+    expect(response.status, path).toBe(404);
+    expect(response.headers.get('content-type'), path).toContain('application/problem+json');
+  }
+  const unknown = await fetch(`${origin}/.well-known/openid-configuration`);
+  expect(unknown.status).toBe(404);
+  expect(unknown.headers.get('content-type')).toContain('text/html');
+});
+
 it('utilise des processus non root, des fichiers en lecture seule et des logs plafonnés', async () => {
   for (const service of ['api', 'relay', 'engine', 'worker', 'web']) {
     const id = (await imageCompose(stack, ['ps', '--quiet', service])).trim();

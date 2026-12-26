@@ -9,6 +9,8 @@ import { APP_GUARD } from '@nestjs/core';
 import {
   ACTOR_RESOLVER,
   type ActorResolver,
+  AUTHENTICATION_CHALLENGE,
+  type AuthenticationChallenge,
   REQUEST_AUTHORIZER,
   type RequestAuthorizer,
 } from './actor';
@@ -19,6 +21,8 @@ export interface AuthModuleOptions {
   resolveActor?: ActorResolver;
   /** Par défaut, les rôles seuls décident. */
   authorizeRequest?: RequestAuthorizer;
+  /** Par défaut, `Bearer` (RFC 6750). */
+  challenge?: AuthenticationChallenge;
 }
 
 export interface AuthModuleAsyncOptions {
@@ -31,6 +35,7 @@ const AUTH_OPTIONS = Symbol('AUTH_OPTIONS');
 
 const noActor: ActorResolver = () => undefined;
 const rolesOnly: RequestAuthorizer = () => true;
+const bearer: AuthenticationChallenge = () => 'Bearer';
 
 /** Tirés des mêmes options, résolues une seule fois. */
 const guardProviders: Provider[] = [
@@ -44,6 +49,11 @@ const guardProviders: Provider[] = [
     inject: [AUTH_OPTIONS],
     useFactory: ({ authorizeRequest }: AuthModuleOptions): RequestAuthorizer =>
       authorizeRequest ?? rolesOnly,
+  },
+  {
+    provide: AUTHENTICATION_CHALLENGE,
+    inject: [AUTH_OPTIONS],
+    useFactory: ({ challenge }: AuthModuleOptions): AuthenticationChallenge => challenge ?? bearer,
   },
   { provide: APP_GUARD, useClass: AuthGuard },
 ];

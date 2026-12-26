@@ -47,7 +47,14 @@ describe('Ouverture du dernier espace (US-021)', () => {
 
   function open(space: Space | undefined, isSignInReturn = false) {
     if (space !== undefined) lastSpace.remember(space);
-    return openLastSpace({ session, demo, lastSpace, isSignInReturn, beforeLeaving });
+    return openLastSpace({
+      session,
+      demo,
+      lastSpace,
+      isSignInReturn,
+      asksVisitor: false,
+      beforeLeaving,
+    });
   }
 
   it('retient le compte qui vient de se connecter, sans regarder la démonstration', async () => {
@@ -59,6 +66,21 @@ describe('Ouverture du dernier espace (US-021)', () => {
     expect(session.identity()?.subject).toBe('kim');
     expect(api.current).not.toHaveBeenCalled();
   });
+
+  it.each(['compte', 'sortie', 'demo', undefined] as const)(
+    'demande d’un assistant, dernier espace « %s » : la page reste, sans rien ouvrir',
+    async (space) => {
+      if (space !== undefined) lastSpace.remember(space);
+      const opening = { session, demo, lastSpace, isSignInReturn: false, beforeLeaving };
+
+      await expect(openLastSpace({ ...opening, asksVisitor: true })).resolves.toBe('opened');
+
+      expect(reconnect).not.toHaveBeenCalled();
+      expect(demo.waiting()).toEqual(DEMO);
+      expect(session.status()).toBe('anonymous');
+      expect(lastSpace.read()).toBe(space);
+    },
+  );
 
   it('page rechargée avec un compte : demande la session à Keycloak, sans ouvrir la démo', async () => {
     await expect(open('compte')).resolves.toBe('leaving');

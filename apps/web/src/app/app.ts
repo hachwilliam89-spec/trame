@@ -1,4 +1,3 @@
-import { Location } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -12,7 +11,6 @@ import {
 } from '@angular/core';
 import { DemoVisit, isDemoVisitor, LastSpace, WebSession } from '@trame/web/auth/data-access';
 import {
-  isActive,
   type IsActiveMatchOptions,
   Router,
   RouterLink,
@@ -35,12 +33,11 @@ import { DemoBar } from './demo/demo-bar';
 import { DEMO_ENDED, entryNotice } from './demo/demo-notice';
 import { DemoGuide, GuideButton } from '@trame/web/demo/feature-guide';
 import { LandingPage } from './landing/landing-page';
+import { PublicPages } from './public-pages';
 import { SpaceMenu } from './space/space-menu';
 import { SpaceSwitch } from './space/space-switch';
 import { ThemePreference } from './theme/theme-preference';
 import { ThemeSwitch } from './theme/theme-switch';
-
-const LEGAL_ADDRESS = '/mentions-legales';
 
 /** Le planning et sa comparaison forment une seule rubrique, quels que soient leurs paramètres. */
 const PLANNING_SECTION: IsActiveMatchOptions = {
@@ -81,17 +78,11 @@ export class App {
   protected readonly canOpenPlanning = computed(() => canManagePlanning(this.session.identity()));
   /** L'accueil reste affiché jusqu'au planning : la page de diagnostic n'apparaît pas entre-temps. */
   protected readonly isOpeningDemo = signal(false);
-  private readonly opensOnLegalPage = inject(Location).path().split('?')[0] === LEGAL_ADDRESS;
-  private readonly isLegalAddress = isActive(LEGAL_ADDRESS, this.router);
-  /** Avant la fin de la première navigation, seule l'adresse dit quelle page s'ouvre. */
-  private readonly isLegalPage = computed(() => {
-    const isFirstPageOpening = this.router.lastSuccessfulNavigation() === null;
-    return this.isLegalAddress() || (isFirstPageOpening && this.opensOnLegalPage);
-  });
-  /** Les mentions légales se lisent sans compte ; toute autre page demande une session. */
+  private readonly publicPages = inject(PublicPages);
   protected readonly isPageShown = computed(
     () =>
-      this.isLegalPage() || (this.session.status() === 'authenticated' && !this.isOpeningDemo()),
+      this.publicPages.isOpen() ||
+      (this.session.status() === 'authenticated' && !this.isOpeningDemo()),
   );
   private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');
   private readonly guideButton = viewChild(GuideButton);

@@ -190,6 +190,29 @@ describe('stacks des environnements déployés (US-005 B2a)', () => {
     expect(limit('writes', 'average')).toBeGreaterThan(0);
   });
 
+  it('laisse les assistants de plusieurs visiteurs appeler le serveur MCP ensemble (#168)', () => {
+    const labels = service('staging', 'web').labels ?? {};
+    const router = (name: string, key: string) =>
+      labels[`traefik.http.routers.trame-staging-${name}.${key}`];
+    const limit = (key: string) =>
+      Number(labels[`traefik.http.middlewares.trame-staging-mcp.ratelimit.${key}`]);
+    // Une application en ligne appelle depuis les adresses de son éditeur, communes à tous ses
+    // utilisateurs. Un assistant lit rarement plus d'une fois toutes les deux secondes.
+    const readsPerMinute = 30;
+    const simultaneousAssistants = 10;
+
+    // Renouveler l'accès part des mêmes adresses que la lecture.
+    expect(router('mcp', 'rule')).toBe(
+      'Host(`staging.trame.wkhach.dev`) && (Path(`/api/v1/mcp`) || Path(`/api/v1/oauth/token`))',
+    );
+    expect(router('mcp', 'entrypoints')).toBe('websecure');
+    expect(router('mcp', 'middlewares')).toBe('trame-staging-ratelimit,trame-staging-mcp');
+    expect(Number(router('mcp', 'priority'))).toBeGreaterThan(Number(router('writes', 'priority')));
+    expect(labels['traefik.http.middlewares.trame-staging-mcp.ratelimit.period']).toBe('1m');
+    expect(limit('average')).toBe(simultaneousAssistants * readsPerMinute);
+    expect(limit('burst')).toBeGreaterThan(0);
+  });
+
   it('laisse plusieurs visiteurs d’un même réseau ouvrir leur planning ensemble (US-092)', () => {
     const labels = service('staging', 'web').labels ?? {};
     const limit = (key: string) =>

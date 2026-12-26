@@ -7,6 +7,7 @@ const clock = new FixedClock('2026-12-25T10:05:00Z');
 function demosWith(purge: DemoPurge['purge']): DemoPurge {
   return {
     retireExpiredSessions: () => Promise.resolve(),
+    forgetExpiredAuthorizations: () => Promise.resolve(),
     listDue: () => Promise.resolve(['a', 'b', 'c']),
     purge,
   };

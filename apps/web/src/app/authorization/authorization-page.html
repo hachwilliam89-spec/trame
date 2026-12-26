@@ -1,0 +1,116 @@
+<section class="authorization">
+  @let current = step(); @switch (current.kind) { @case ('loading') {
+  <p role="status">Lecture de la demande…</p>
+  } @case ('unavailable') {
+  <h1 trAuthorizationTitle>La demande n’a pas pu être lue</h1>
+  <p>Rien n’a été partagé. Vous pouvez réessayer.</p>
+  <div class="authorization-actions">
+    <button type="button" class="action" (click)="read()">Réessayer</button>
+  </div>
+  } @case ('expired') {
+  <tr-closed-authorization reason="expired" />
+  } @case ('asking') { @let application = current.request.applicationName; @if (demoEnd(); as end) {
+  <h1 trAuthorizationTitle>Autoriser {{ application }} à lire ma démo ?</h1>
+  <dl class="authorization-facts">
+    <div>
+      <dt>Demande de</dt>
+      <dd>
+        {{ current.request.isLocalProgram ? application + ', sur cet ordinateur' :
+        current.request.returnHost }}
+      </dd>
+    </div>
+    <div>
+      <dt>Retour vers</dt>
+      <dd>
+        {{ current.request.returnHost }}{{ current.request.isLocalProgram ? ', cet ordinateur' : ''
+        }}
+      </dd>
+    </div>
+    <div>
+      <dt>Fin de l’accès</dt>
+      <dd>avec votre démo, {{ end }}</dd>
+    </div>
+  </dl>
+  @if (current.request.isLocalProgram) {
+  <div class="notice warning" role="note">
+    <strong>Cette demande vient d’un programme de cet ordinateur</strong>
+    <p>Autorisez-la seulement si vous venez de lancer la connexion dans {{ application }}.</p>
+  </div>
+  }
+  <div>
+    <h2>{{ application }} pourra lire</h2>
+    <ul class="authorization-list granted">
+      <li>La semaine, les postes, les créneaux et les compétences, avec leurs noms</li>
+      <li>
+        Les salariés sous un repère (S01, S02…), avec leurs compétences et leurs heures de contrat
+      </li>
+    </ul>
+  </div>
+  <div>
+    <h2>{{ application }} n’aura pas</h2>
+    <ul class="authorization-list withheld">
+      <li>Les noms des salariés et les motifs d’absence</li>
+      <li>Le droit de modifier la démo ou de lancer un calcul</li>
+    </ul>
+  </div>
+  <p class="muted">
+    Ce que {{ application }} lit est transmis à Anthropic, son éditeur. N’autorisez pas l’accès si
+    votre démo contient des informations réelles.
+  </p>
+  <div class="authorization-actions">
+    <button type="button" class="action" [disabled]="current.isDeciding" (click)="approve()">
+      Autoriser
+    </button>
+    <button
+      type="button"
+      class="authorization-secondary"
+      [disabled]="current.isDeciding"
+      (click)="refuse()"
+    >
+      Refuser
+    </button>
+  </div>
+  } @else {
+  <h1 trAuthorizationTitle>Ouvrez une démo pour continuer</h1>
+  <p>
+    {{ application }} demande à lire une démo Trame, et aucune n’est ouverte dans ce navigateur.
+  </p>
+  <p>
+    La démo s’ouvre sans compte, avec des données fictives, pour 24 heures. Vous choisirez ensuite
+    d’autoriser {{ application }} ou non.
+  </p>
+  @if (demoNotice(); as notice) {
+  <div [class]="'notice ' + notice.tone" role="alert">
+    <strong>{{ notice.title }}</strong>
+    <p>{{ notice.text }}</p>
+  </div>
+  }
+  <div class="authorization-actions">
+    <button
+      type="button"
+      class="action"
+      [disabled]="isOpeningDemo() || current.isDeciding"
+      [attr.aria-busy]="isOpeningDemo()"
+      (click)="openDemo()"
+    >
+      {{ isOpeningDemo() ? 'Ouverture de la démo…' : 'Ouvrir une démo' }}
+    </button>
+    <button
+      type="button"
+      class="authorization-secondary"
+      [disabled]="isOpeningDemo() || current.isDeciding"
+      (click)="refuse()"
+    >
+      Revenir à {{ application }}
+    </button>
+  </div>
+  <p class="muted">
+    Votre démo est déjà ouverte ailleurs ? Relancez la connexion depuis cet autre navigateur.
+  </p>
+  } @if (current.failure; as failure) {
+  <div class="notice error" role="alert">
+    <strong>Votre choix n’a pas été enregistré</strong>
+    <p>Rien n’a été partagé. {{ retryLabel(failure) }}</p>
+  </div>
+  } } }
+</section>

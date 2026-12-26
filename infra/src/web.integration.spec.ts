@@ -287,6 +287,70 @@ describe('Front Guidé construit et chaîne réelle', () => {
     }, 180_000);
   }
 
+  const ASSISTANT_CALLBACK = 'https://claude.ai/api/mcp/auth_callback';
+
+  /** L'adresse qu'ouvre Claude quand le visiteur choisit « Connecter ». */
+  function assistantAuthorizationUrl(origin: string): string {
+    const query = new URLSearchParams({
+      client_id: 'https://claude.ai/oauth/mcp-oauth-client-metadata',
+      redirect_uri: ASSISTANT_CALLBACK,
+      response_type: 'code',
+      scope: 'demo:read',
+      state: 'etat-du-client',
+      resource: `${origin}/api/v1/mcp`,
+      code_challenge: 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM',
+      code_challenge_method: 'S256',
+    });
+    return `${origin}/api/v1/oauth/auth?${query.toString()}`;
+  }
+
+  for (const [name, browserType] of [
+    ['Chromium', chromium],
+    ['Firefox', firefox],
+    ['WebKit', webkit],
+  ] as const) {
+    it(`${name} : un visiteur ouvre une démo, puis autorise Claude à la lire (#168)`, async () => {
+      const browser: Browser = await launchTestBrowser(browserType);
+      const context = await browser.newContext({
+        ignoreHTTPSErrors: true,
+        viewport: { width: 390, height: 844 },
+      });
+      let assistantReturn = '';
+      // Playwright n'intercepte pas l'arrivée d'une redirection : elle est lue ici sans être suivie,
+      // et le navigateur ne joint jamais le vrai claude.ai.
+      await context.route('**/api/v1/oauth/auth/*', async (route) => {
+        const response = await route.fetch({ maxRedirects: 0 });
+        assistantReturn = response.headers()['location'] ?? '';
+        await route.fulfill({ body: 'Retour dans Claude' });
+      });
+      const page = await context.newPage();
+      const errors: string[] = [];
+      page.on('pageerror', (error) => errors.push(error.message));
+      try {
+        await page.goto(assistantAuthorizationUrl(demoWeb.origin));
+        await page.getByRole('heading', { name: 'Ouvrez une démo pour continuer' }).waitFor();
+        await noViolations(page);
+
+        await page.getByRole('button', { name: 'Ouvrir une démo' }).click();
+        await page.getByRole('heading', { name: 'Autoriser Claude à lire ma démo ?' }).waitFor();
+        await noViolations(page);
+        expect(await overflowsHorizontally(page)).toBe(false);
+        await page.emulateMedia({ colorScheme: 'dark' });
+        await noViolations(page);
+
+        await page.getByRole('button', { name: 'Autoriser', exact: true }).click();
+        await page.getByText('Retour dans Claude').waitFor();
+        const { origin, pathname, searchParams } = new URL(assistantReturn);
+        expect(origin + pathname).toBe(ASSISTANT_CALLBACK);
+        expect(searchParams.get('state')).toBe('etat-du-client');
+        expect(searchParams.get('code')).toBeTruthy();
+        expect(errors).toEqual([]);
+      } finally {
+        await browser.close();
+      }
+    }, 90_000);
+  }
+
   /** La bulle tient dans l'écran et ne cache pas l'élément qu'elle montre. */
   async function guideHidesItsTarget(page: Page): Promise<boolean> {
     return page.evaluate(() => {
