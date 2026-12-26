@@ -12,6 +12,7 @@ import { LoggingModule } from '@trame/platform/logging';
 import { ProblemDetailsModule } from '@trame/platform/problem-details';
 import { type Env, envSchema } from '../config/env.schema';
 import { DemoAccessModule } from './demo/access/demo-access.module';
+import { AssistantModule } from './demo/assistant/assistant.module';
 import { demandModule, rulesModule, staffModule } from './context-modules';
 import { SchedulingEngineModule } from './scheduling/scheduling-engine.module';
 import { SchedulingWeekPlanningModule } from './scheduling/scheduling-week-planning.module';
@@ -53,6 +54,7 @@ import { trameAuthOptions } from './trame-auth-options';
     demandModule,
     rulesModule,
     DemoAccessModule,
+    AssistantModule,
   ],
 })
 export class AppModule {}

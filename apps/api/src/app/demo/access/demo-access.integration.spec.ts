@@ -11,7 +11,7 @@ import {
   DemoTestApp,
   type Visitor,
 } from '../../../testing/demo-app';
-import { DEMO_ROUTES } from './demo-access-policy';
+import { DEMO_ROUTES, MCP_PATH } from './demo-access-policy';
 
 const START = '2026-12-24T10:00:00Z';
 
@@ -162,7 +162,8 @@ describe('accès visiteur à la démonstration, sur PostgreSQL (US-021)', () => 
 
   it('Droits bornés : chaque route de l’API est fermée au visiteur, sauf la liste', async () => {
     const visitor = await newVisitor();
-    const routes = protectedRoutesOf(app);
+    // Le serveur MCP ne reconnaît que la clé d'un assistant : `assistant.integration.spec.ts`.
+    const routes = protectedRoutesOf(app).filter((route) => !route.endsWith(` ${MCP_PATH}`));
     // Des identifiants mal formés : une route ouverte répond 400 ou 200, et ne modifie rien.
     const statuses = new Map<string, number>();
     for (const route of routes) {

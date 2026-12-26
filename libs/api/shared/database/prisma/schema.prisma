@@ -403,6 +403,7 @@ model DemoSession {
   lastResetKeyHash String?            @map("last_reset_key_hash") @db.Char(64)
   tokens           DemoSessionToken[]
   usages           DemoUsage[]
+  assistantKey     DemoAssistantKey?
 
   @@index([expiresAt], map: "sessions_expires_at_idx")
   @@map("sessions")
@@ -418,6 +419,18 @@ model DemoSessionToken {
 
   @@index([sessionId], map: "session_tokens_session_id_idx")
   @@map("session_tokens")
+  @@schema("demo")
+}
+
+/// Clé qui branche un assistant sur la démonstration : une seule par session, en lecture seule.
+model DemoAssistantKey {
+  sessionId String      @id @map("session_id") @db.Uuid
+  /// SHA-256 de la clé. La clé elle-même n'est jamais enregistrée.
+  keyHash   String      @unique(map: "assistant_keys_key_hash_key") @map("key_hash") @db.Char(64)
+  createdAt DateTime    @map("created_at") @db.Timestamptz(3)
+  session   DemoSession @relation(fields: [sessionId], references: [id], onDelete: Cascade, map: "assistant_keys_session_id_fkey")
+
+  @@map("assistant_keys")
   @@schema("demo")
 }
 

@@ -1,0 +1,28 @@
+# ADR-0045 — Serveur MCP de la démonstration : une clé temporaire, en lecture seule
+
+- **Statut** : Proposé (2026-12-26). Complète l'ADR-0039 (session de démonstration) et l'ADR-0040 (quotas). Plan, connexion par clé temporaire et scénarios validés par Kim (issue #168).
+- **Contexte** : un visiteur doit pouvoir brancher son propre assistant (Claude, par exemple) sur sa démonstration et lui poser des questions. TRame n'appelle et ne paie aucun modèle. L'assistant n'est pas un navigateur : il n'a pas le cookie du visiteur, et ce qu'il lit part vers un service extérieur.
+- **Décision proposée** :
+  - Le serveur MCP est une route de l'API, `POST /api/v1/mcp`, servie par le SDK officiel (`@modelcontextprotocol/server`). Il est sans état : ni session MCP, ni connexion gardée ouverte. Il sert la version 2026-07-28 du protocole et celles de 2025.
+  - Le visiteur crée une clé (`POST /api/v1/demo/assistant-key`). Elle est montrée une fois ; `demo.assistant_keys` n'en garde que l'empreinte SHA-256. Une démonstration a une clé au plus : en créer une autre ou la supprimer coupe l'ancienne dès l'appel suivant.
+  - La clé voyage dans l'en-tête `Authorization: Bearer trame_…`, jamais dans l'adresse. Elle finit avec la démonstration, 24 heures au plus, et suit la session après un retour au scénario initial ou un import.
+  - La route choisit ce qui est reconnu : la clé n'est lue que par le serveur MCP, qui ne reconnaît ni cookie ni compte. L'assistant porte un rôle à lui, qu'aucune autre route n'accepte.
+  - Tous les outils sont en lecture seule. Ils appellent les use cases publics des contextes et construisent leur réponse champ par champ.
+  - Aucun nom de salarié ni motif d'absence ne sort : TRame donne un repère, `S01`, selon l'ordre de création. Le code d'un fichier importé ne sort pas non plus, car il peut identifier une personne. Les noms de poste, de créneau et de compétence sortent, annoncés comme des données et non comme des consignes.
+  - Les lectures ont leur propre quota, 120 par heure et par démonstration. Atteint, l'outil répond par une erreur lisible avec le délai ; l'écran du visiteur continue de fonctionner. Les journaux retiennent l'outil, la durée et l'issue.
+  - Une requête sans `Origin` est acceptée, celle d'un autre site est refusée : c'est la protection que MCP demande contre la redirection DNS.
+  - Traefik donne au serveur MCP sa propre limite, 300 appels par minute et par adresse : les applications en ligne appellent depuis les adresses de leur éditeur, communes à tous leurs utilisateurs.
+- **Conséquences** :
+  - (+) Une clé perdue ou volée ne permet que de lire des données fictives, un jour au plus.
+  - (+) Une consigne cachée dans un nom importé ne peut rien modifier : aucun outil n'écrit.
+  - (−) Le visiteur recopie une adresse et une clé dans son assistant.
+  - (−) La documentation de Claude se contredit sur les clés en en-tête dans son application. Claude Code les accepte ; l'application est à essayer sur le staging avant de construire l'écran.
+  - (−) Deux dépendances de plus dans l'API.
+- **Alternatives écartées** :
+  - une adresse publique sans clé : chaque assistant lirait la même démonstration, et pas celle du visiteur ;
+  - OAuth avec Keycloak : le mode prévu par MCP pour des comptes, trop lourd pour un visiteur sans compte ; à reprendre si les comptes réels ont un jour un serveur MCP ;
+  - la clé dans l'adresse : elle finirait dans des journaux et des historiques ;
+  - un service séparé : un déploiement de plus, sans besoin mesuré ;
+  - écrire le protocole à la main : deux familles de versions à suivre.
+- **Essayer** : `claude mcp add --transport http trame https://staging.trame.wkhach.dev/api/v1/mcp --header "Authorization: Bearer <clé>"`.
+- **Sources** : [transport HTTP de MCP](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports) ; [SDK TypeScript](https://github.com/modelcontextprotocol/typescript-sdk) ; [MCP dans Claude Code](https://code.claude.com/docs/en/mcp).

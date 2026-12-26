@@ -15,6 +15,7 @@ const LIMITS = {
   generationsPerHour: 20,
   writesPerHour: 200,
   resetsPerHour: 5,
+  assistantReadsPerHour: 120,
   activeSessions: 2,
   pendingGenerations: 2,
 };

@@ -12,7 +12,12 @@ import {
   ensureWithinQuota,
   quotaWindowStart,
 } from './demo-limits';
-import { type DemoCapacity, type DemoUsages, unsettledSince } from './demo-usages';
+import {
+  type DemoCapacity,
+  type DemoUsageKind,
+  type DemoUsages,
+  unsettledSince,
+} from './demo-usages';
 
 export interface AdmissionSteps {
   usages: DemoUsages;
@@ -42,13 +47,16 @@ export class AdmitDemoRequest {
 
   /** @throws DemoLimitReachedError */
   admitWrite(sessionId: string): Promise<void> {
-    return this.unitOfWork.run(async ({ usages }) => {
-      await usages.lockSession(sessionId);
-      const now = this.clock.now();
-      const writes = await usages.listSince(sessionId, 'WRITE', quotaWindowStart(now));
-      ensureWithinQuota(writes, this.limits.writesPerHour, now);
-      await usages.record(sessionId, 'WRITE', now);
-    });
+    return this.consume(sessionId, 'WRITE', this.limits.writesPerHour);
+  }
+
+  /**
+   * Compté à part : un assistant trop curieux ne bloque pas l'écran du visiteur.
+   *
+   * @throws DemoLimitReachedError
+   */
+  admitAssistantRead(sessionId: string): Promise<void> {
+    return this.consume(sessionId, 'ASSISTANT_READ', this.limits.assistantReadsPerHour);
   }
 
   /**
@@ -81,6 +89,16 @@ export class AdmitDemoRequest {
 
   cancelGeneration(reservationId: string): Promise<void> {
     return this.unitOfWork.run(({ usages }) => usages.cancel(reservationId));
+  }
+
+  private consume(sessionId: string, kind: DemoUsageKind, hourlyLimit: number): Promise<void> {
+    return this.unitOfWork.run(async ({ usages }) => {
+      await usages.lockSession(sessionId);
+      const now = this.clock.now();
+      const recent = await usages.listSince(sessionId, kind, quotaWindowStart(now));
+      ensureWithinQuota(recent, hourlyLimit, now);
+      await usages.record(sessionId, kind, now);
+    });
   }
 
   /** Vrai aussi pour une demande admise dont la génération n'est pas encore enregistrée. */

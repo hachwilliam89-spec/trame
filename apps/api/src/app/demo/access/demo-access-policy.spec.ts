@@ -8,6 +8,7 @@ const visitor: Actor = {
   organizationId: 'org-v',
   roles: ['manager', 'demo-visitor'],
 };
+const assistant: Actor = { userId: 'v-1', organizationId: 'org-v', roles: ['demo-assistant'] };
 const manager: Actor = { userId: 'u-1', organizationId: 'org-a', roles: ['manager'] };
 
 function requestTo(method: string, path: string, origin?: string): Request {
@@ -48,6 +49,21 @@ describe('droits d’un visiteur de la démonstration', () => {
 
     expect(authorize(visitor, requestTo('POST', route, ORIGIN))).toBe(true);
     expect(authorize(visitor, requestTo('POST', route))).toBe(false);
+  });
+
+  it.each([
+    ['POST', '/api/v1/mcp', undefined, true],
+    ['POST', '/api/v1/mcp', ORIGIN, true],
+    ['POST', '/api/v1/mcp', 'https://autre.test', false],
+    ['POST', '/api/v1/mcp', 'null', false],
+    ['GET', '/api/v1/sites', undefined, false],
+    ['POST', '/api/v1/demo/assistant-key', ORIGIN, false],
+  ])('assistant : %s %s, origine %s, ouvert : %s', (method, path, origin, isOpen) => {
+    expect(authorize(assistant, requestTo(method, path, origin))).toBe(isOpen);
+  });
+
+  it('ferme le serveur MCP au visiteur lui-même', () => {
+    expect(authorize(visitor, requestTo('POST', '/api/v1/mcp', ORIGIN))).toBe(false);
   });
 
   it('ne change rien pour un compte : ses rôles seuls décident', () => {

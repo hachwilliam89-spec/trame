@@ -81,7 +81,7 @@ export class PrismaDemoSessions implements DemoSessions {
   }
 }
 
-function toDemoSession(row: Prisma.DemoSessionModel): DemoSession {
+export function toDemoSession(row: Prisma.DemoSessionModel): DemoSession {
   return {
     id: row.id,
     organizationId: row.organizationId,

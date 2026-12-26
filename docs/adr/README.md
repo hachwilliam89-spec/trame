@@ -50,3 +50,4 @@ Les ADR 0018, 0020, 0021 et 0022 ont été amendées le 2026-11-01 après la rev
 | [0042](0042-fichier-excel-lu-dans-le-navigateur.md)            | Import Excel : fichier lu dans le navigateur, l'API ne reçoit que les données        | Accepté                                   |
 | [0043](0043-reconnexion-du-compte-au-chargement.md)            | Reconnexion du compte au chargement : redirection sans formulaire, un seul mot gardé | Proposé                                   |
 | [0044](0044-ajustement-juge-en-lot-par-le-moteur.md)           | Ajustement à la main : jugé en lot par le moteur, sur l'instantané du calcul         | Proposé                                   |
+| [0045](0045-serveur-mcp-de-la-demonstration.md)                | Serveur MCP de la démonstration : une clé temporaire, en lecture seule               | Proposé                                   |
