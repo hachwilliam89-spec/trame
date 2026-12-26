@@ -315,8 +315,14 @@ describe('Front Guidé construit et chaîne réelle', () => {
         ignoreHTTPSErrors: true,
         viewport: { width: 390, height: 844 },
       });
-      // L'assistant est joué ici : le navigateur ne quitte jamais la machine de test.
-      await context.route(`${ASSISTANT_CALLBACK}*`, (route) => route.fulfill({ body: 'Retour' }));
+      let assistantReturn = '';
+      // Playwright n'intercepte pas l'arrivée d'une redirection : elle est lue ici sans être suivie,
+      // et le navigateur ne joint jamais le vrai claude.ai.
+      await context.route('**/api/v1/oauth/auth/*', async (route) => {
+        const response = await route.fetch({ maxRedirects: 0 });
+        assistantReturn = response.headers()['location'] ?? '';
+        await route.fulfill({ body: 'Retour dans Claude' });
+      });
       const page = await context.newPage();
       const errors: string[] = [];
       page.on('pageerror', (error) => errors.push(error.message));
@@ -333,10 +339,11 @@ describe('Front Guidé construit et chaîne réelle', () => {
         await noViolations(page);
 
         await page.getByRole('button', { name: 'Autoriser', exact: true }).click();
-        await page.waitForURL(`${ASSISTANT_CALLBACK}*`);
-        const answer = new URL(page.url()).searchParams;
-        expect(answer.get('state')).toBe('etat-du-client');
-        expect(answer.get('code')).toBeTruthy();
+        await page.getByText('Retour dans Claude').waitFor();
+        const { origin, pathname, searchParams } = new URL(assistantReturn);
+        expect(origin + pathname).toBe(ASSISTANT_CALLBACK);
+        expect(searchParams.get('state')).toBe('etat-du-client');
+        expect(searchParams.get('code')).toBeTruthy();
         expect(errors).toEqual([]);
       } finally {
         await browser.close();
