@@ -1,5 +1,5 @@
 import type { Route } from '@angular/router';
-import { redirectVisitorToOwnSite, redirectVisitorToPlanning } from './demo/demo-address';
+import { redirectVisitorToPlanning } from './demo/demo-address';
 import { DiagnosticPage } from '@trame/web/scheduling/feature-diagnostic';
 
 export const appRoutes: Route[] = [
@@ -10,17 +10,8 @@ export const appRoutes: Route[] = [
     canActivate: [redirectVisitorToPlanning],
   },
   {
-    path: 'planning/comparaison',
-    loadComponent: () =>
-      import('@trame/web/scheduling/feature-planning').then((module) => module.ComparisonPage),
-  },
-  {
     path: 'planning',
-    canActivate: [redirectVisitorToOwnSite],
-    // Le site est dans la requête de l'adresse, que les gardes ignorent par défaut.
-    runGuardsAndResolvers: 'paramsOrQueryParamsChange',
-    loadComponent: () =>
-      import('@trame/web/scheduling/feature-planning').then((module) => module.PlanningPage),
+    loadChildren: () => import('./planning.routes').then((module) => module.planningRoutes),
   },
   {
     path: 'mentions-legales',

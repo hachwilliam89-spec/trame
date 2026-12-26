@@ -16,6 +16,7 @@ function driver(isAuthenticated = false): IdentityDriver {
     identity: () => ({ subject: 'kim', organizationId: 'org-A', roles: ['manager'] }),
     accessToken: async () => 'jeton',
     login: async () => undefined,
+    reconnect: async () => undefined,
     logout: async () => undefined,
     onExpired: () => undefined,
   };

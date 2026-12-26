@@ -9,7 +9,7 @@ import {
   ScenarioState,
   type PlanningCatalog,
 } from '@trame/web/scheduling/data-access';
-import type { Type } from '@angular/core';
+import { PlanningPage } from '@trame/web/scheduling/feature-planning';
 
 const SITE = '0190f0a0-0000-7000-8000-0000000000d1';
 const MORNING = '0190f0a0-0000-7000-8000-000000000011';
@@ -159,12 +159,9 @@ describe('Page Planning', () => {
     resume: ReturnType<typeof vi.fn>;
   };
   let query: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
-  let PlanningPage: Type<unknown>;
   let identity: ReturnType<typeof signal<WebIdentity | undefined>>;
 
   beforeEach(async () => {
-    // La page est chargée à la demande, comme par la route `planning`.
-    ({ PlanningPage } = await import('@trame/web/scheduling/feature-planning'));
     identity = signal<WebIdentity | undefined>({
       subject: 'manager-A',
       organizationId: 'org-A',

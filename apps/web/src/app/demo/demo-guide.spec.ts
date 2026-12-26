@@ -5,6 +5,7 @@ import type { DemoSessionV1 } from '@trame/shared/contracts/demo';
 import {
   DemoVisit,
   type IdentityDriver,
+  LastSpace,
   type WebIdentity,
   WebSession,
 } from '@trame/web/auth/data-access';
@@ -46,6 +47,7 @@ function driver(identity?: WebIdentity): IdentityDriver {
     identity: () => identity,
     accessToken: async () => '',
     login: async () => undefined,
+    reconnect: async () => undefined,
     logout: async () => undefined,
     onExpired: () => undefined,
   };
@@ -102,6 +104,7 @@ describe('Guide de la démonstration (US-097)', () => {
         provideRouter(appRoutes),
         { provide: WebSession, useValue: web },
         { provide: DemoVisit, useValue: visit },
+        { provide: LastSpace, useValue: new LastSpace(() => localStorage) },
         {
           provide: ScenarioImport,
           useValue: new ScenarioImport(noReader, noImport, visit, () => 'cle'),

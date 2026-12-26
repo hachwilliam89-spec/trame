@@ -64,6 +64,14 @@ describe('retour au planning après la connexion', () => {
     expect(planningReturnAddress(storage)).toBe('/');
   });
 
+  it('rouvre les mentions légales, lues sans compte, après une reconnexion (US-021)', () => {
+    const storage = memoryStorage();
+
+    rememberPlanningReturn(storage, '/mentions-legales', '');
+
+    expect(planningReturnAddress(storage)).toBe('/mentions-legales');
+  });
+
   it('revient à l’accueil depuis une autre page ou une adresse invalide', () => {
     const storage = memoryStorage();
     storage.setItem(
