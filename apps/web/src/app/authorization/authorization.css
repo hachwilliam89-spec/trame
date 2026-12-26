@@ -1,0 +1,111 @@
+/* Demande d'un assistant (#168) : une seule colonne, du demandeur à la décision. */
+.authorization {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  max-width: 640px;
+  margin: var(--space-5) auto;
+  padding: 38px 36px 36px;
+  background:
+    repeating-linear-gradient(90deg, var(--brand-warp) 0 12px, transparent 12px 16px) top / 100% 6px
+      no-repeat,
+    var(--surface);
+  border: 1px solid var(--line);
+  font-size: 16px;
+  line-height: 24px;
+}
+.authorization :is(h1, p, .notice) {
+  margin: 0;
+}
+.authorization h1 {
+  text-wrap: balance;
+}
+/* Reçoit le focus à l'ouverture, sans être une commande. */
+.authorization h1:focus {
+  outline: none;
+}
+.authorization h2 {
+  margin: 0 0 10px;
+  font-size: 18px;
+  line-height: 24px;
+}
+tr-closed-authorization {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.authorization-facts,
+.authorization-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.authorization-facts div {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  gap: 4px 16px;
+}
+.authorization-facts dt {
+  color: var(--muted);
+}
+.authorization-facts dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.authorization-list li {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: 10px;
+}
+.authorization-list li::before {
+  font-weight: 600;
+}
+/* Texte vide après la barre oblique : le titre de la liste dit déjà ce que le signe montre. */
+.authorization-list.granted li::before {
+  content: '✓' / '';
+  color: var(--focus);
+}
+.authorization-list.withheld li::before {
+  content: '✕' / '';
+  color: var(--brand-warp);
+}
+.authorization-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.authorization-actions button {
+  min-height: 48px;
+  padding: 11px 22px;
+  font-weight: 600;
+}
+.authorization-secondary {
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  font: inherit;
+  cursor: pointer;
+}
+.authorization-secondary:hover:not(:disabled) {
+  background: var(--soft);
+}
+.authorization-secondary:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+@media (max-width: 650px) {
+  .authorization {
+    margin-top: 0;
+    padding: 30px 20px 24px;
+  }
+  .authorization-actions button {
+    width: 100%;
+  }
+}
