@@ -5,13 +5,13 @@ import { assembleDemoPreparationSteps } from '../demo-planning-steps';
 import type { DemoUnitOfWork } from '../load-demo-warehouse';
 import { prismaDemoPreparationRepositories } from '../prisma-demo-repositories';
 import { runLockedForDemo } from '../prisma-demo-unit-of-work';
-import type { DemoResetSteps } from './reset-demo';
+import type { DemoReplacementSteps } from './replace-demo-scenario';
 import { PrismaDemoSessions } from './prisma-demo-sessions';
 import { PrismaDemoCapacity, PrismaDemoUsages } from './prisma-demo-usages';
 import { PrismaRetiredOrganizations } from './prisma-retired-organizations';
 
-/** Entrée ou réinitialisation d'un visiteur, dans une même transaction PostgreSQL. */
-export class PrismaDemoEntryUnitOfWork implements DemoUnitOfWork<DemoResetSteps> {
+/** Entrée d'un visiteur ou remplacement de son scénario, dans une même transaction PostgreSQL. */
+export class PrismaDemoEntryUnitOfWork implements DemoUnitOfWork<DemoReplacementSteps> {
   constructor(
     private readonly prisma: PrismaService,
     private readonly clock: Clock,
@@ -20,7 +20,7 @@ export class PrismaDemoEntryUnitOfWork implements DemoUnitOfWork<DemoResetSteps>
 
   run<Result>(
     organizationId: string,
-    work: (steps: DemoResetSteps) => Promise<Result>,
+    work: (steps: DemoReplacementSteps) => Promise<Result>,
   ): Promise<Result> {
     return runLockedForDemo(this.prisma, organizationId, (database) => {
       const repositories = prismaDemoPreparationRepositories(database);

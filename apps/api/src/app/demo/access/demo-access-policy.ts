@@ -30,6 +30,7 @@ export const DEMO_ROUTES: ReadonlySet<string> = new Set([
   'PUT /api/v1/sites/:siteId/rule-parameters',
   // Import d'une équipe (US-096).
   'POST /api/v1/demo/scenario-import/check',
+  'POST /api/v1/demo/scenario-import',
   // Calcul et suivi.
   'POST /api/v1/schedule-generations',
   'GET /api/v1/schedule-generations',

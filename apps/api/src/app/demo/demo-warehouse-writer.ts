@@ -1,20 +1,15 @@
 import type { DemoLoadingSteps } from './demo-loading-steps';
-import type {
-  DemoEmployee,
-  DemoPositionKey,
-  DemoShiftKey,
-  DemoSkillKey,
-  DemoWarehouse,
-} from './demo-warehouse';
+import type { DemoEmployee, DemoWarehouse } from './demo-warehouse';
 
 /**
  * Écrit un entrepôt de démonstration par les use cases publics des trois contextes, dans l'ordre
- * de leurs dépendances : site, compétences, postes, créneaux, salariés et contrats, besoins.
+ * de leurs dépendances : site, compétences, postes, créneaux, salariés et contrats, besoins,
+ * absences.
  */
 export class DemoWarehouseWriter {
-  private readonly skillIds = new Map<DemoSkillKey, string>();
-  private readonly positionIds = new Map<DemoPositionKey, string>();
-  private readonly shiftTemplateIds = new Map<DemoShiftKey, string>();
+  private readonly skillIds = new Map<string, string>();
+  private readonly positionIds = new Map<string, string>();
+  private readonly shiftTemplateIds = new Map<string, string>();
 
   constructor(
     private readonly steps: DemoLoadingSteps,
@@ -30,10 +25,15 @@ export class DemoWarehouseWriter {
     await this.writeSkills(warehouse);
     await this.writePositions(warehouse, site.id);
     await this.writeShiftTemplates(warehouse, site.id);
+    const employeeIds = new Map<DemoEmployee, string>();
     for (const employee of warehouse.employees) {
-      await this.writeEmployee(employee, site.id);
+      employeeIds.set(employee, await this.writeEmployee(employee, site.id));
     }
     await this.writeNeeds(warehouse, site.id, weekStartsOn);
+    // Après les besoins : une absence se valorise sur les jours où le site en a.
+    for (const [employee, employeeId] of employeeIds) {
+      await this.writeAbsences(employee, employeeId, warehouse.site.timeZone);
+    }
     return site.id;
   }
 
@@ -73,7 +73,7 @@ export class DemoWarehouseWriter {
     }
   }
 
-  private async writeEmployee(employee: DemoEmployee, siteId: string): Promise<void> {
+  private async writeEmployee(employee: DemoEmployee, siteId: string): Promise<string> {
     const created = await this.steps.createEmployee.execute({
       organizationId: this.organizationId,
       siteId,
@@ -90,6 +90,24 @@ export class DemoWarehouseWriter {
       ...employee.contract,
       endsOn: undefined,
     });
+    return created.id;
+  }
+
+  /** Le motif d'un import n'est pas demandé : l'absence est rangée sous « autre ». */
+  private async writeAbsences(
+    employee: DemoEmployee,
+    employeeId: string,
+    timeZone: string,
+  ): Promise<void> {
+    for (const day of employee.absentOn) {
+      await this.steps.declareAbsence.execute({
+        organizationId: this.organizationId,
+        employeeId,
+        startsAt: day.toZonedDateTime(timeZone).toInstant(),
+        endsAt: day.add({ days: 1 }).toZonedDateTime(timeZone).toInstant(),
+        reason: 'OTHER',
+      });
+    }
   }
 
   private async writeNeeds(
@@ -113,11 +131,11 @@ export class DemoWarehouseWriter {
   }
 }
 
-/** Identifiant attribué à une clé du jeu ; une clé inconnue est une erreur du jeu lui-même. */
-function idOf<Key extends string>(ids: ReadonlyMap<Key, string>, key: Key): string {
+/** Identifiant attribué à une clé de l'entrepôt ; une clé inconnue est une erreur de sa description. */
+function idOf(ids: ReadonlyMap<string, string>, key: string): string {
   const id = ids.get(key);
   if (id === undefined) {
-    throw new Error(`Jeu de démonstration incohérent : « ${key} » n'a pas été créé.`);
+    throw new Error(`Entrepôt de démonstration incohérent : « ${key} » n'a pas été créé.`);
   }
   return id;
 }

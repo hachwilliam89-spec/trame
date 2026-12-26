@@ -1,8 +1,4 @@
-import {
-  DefineWeeklyCoverage,
-  type SiteCatalog,
-  type WeeklyCoverageRepository,
-} from '@trame/api/demand/application';
+import { DefineWeeklyCoverage, type SiteCatalog } from '@trame/api/demand/application';
 import {
   CreatePosition,
   CreateShiftTemplate,
@@ -13,15 +9,12 @@ import {
   GetSite,
   GetSkill,
   ListSites,
-  type PositionRepository,
-  type ShiftTemplateRepository,
-  type SiteRepository,
-  type SkillRepository,
 } from '@trame/api/organization/application';
 import {
-  type ContractRepository,
+  type AbsenceRepository,
   CreateContract,
   CreateEmployee,
+  DeclareAbsence,
   type EmployeeRepository,
   type OrganizationCatalog,
 } from '@trame/api/staff/application';
@@ -29,16 +22,12 @@ import type { Clock } from '@trame/platform/clock';
 import type { IdGenerator } from '@trame/platform/ids';
 import { SiteCatalogAdapter } from '../demand/site-catalog.adapter';
 import { OrganizationCatalogAdapter } from '../staff/organization-catalog.adapter';
+import { type DemoAbsenceRepositories, assembleAbsenceFreezer } from './demo-absence-freezer';
 
 /** Dépôts des trois contextes qu'un chargement remplit. */
-export interface DemoRepositories {
-  sites: SiteRepository;
-  skills: SkillRepository;
-  positions: PositionRepository;
-  shiftTemplates: ShiftTemplateRepository;
+export interface DemoRepositories extends DemoAbsenceRepositories {
   employees: EmployeeRepository;
-  contracts: ContractRepository;
-  coverages: WeeklyCoverageRepository;
+  absences: AbsenceRepository;
 }
 
 /** Use cases publics d'`organization`, `staff` et `demand` qu'un chargement appelle. */
@@ -51,6 +40,7 @@ export interface DemoLoadingSteps {
   createEmployee: CreateEmployee;
   createContract: CreateContract;
   defineWeeklyCoverage: DefineWeeklyCoverage;
+  declareAbsence: DeclareAbsence;
 }
 
 /**
@@ -84,5 +74,12 @@ export function assembleDemoLoadingSteps(
     createEmployee: new CreateEmployee(organizationCatalog, employees, clock, ids),
     createContract: new CreateContract(employees, contracts, clock, ids),
     defineWeeklyCoverage: new DefineWeeklyCoverage(siteCatalog, coverages, clock),
+    declareAbsence: new DeclareAbsence(
+      employees,
+      repositories.absences,
+      assembleAbsenceFreezer(repositories),
+      clock,
+      ids,
+    ),
   };
 }

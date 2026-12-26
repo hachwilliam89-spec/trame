@@ -1,9 +1,10 @@
-export type DemoSkillKey = 'caces1A' | 'caces3' | 'caces5';
-export type DemoPositionKey = 'forkliftDriver' | 'orderPicker' | 'receiver';
-export type DemoShiftKey = 'morning' | 'afternoon';
+type DemoSkillKey = 'caces1A' | 'caces3' | 'caces5';
+type DemoPositionKey = 'forkliftDriver' | 'orderPicker' | 'receiver';
+type DemoShiftKey = 'morning' | 'afternoon';
 
 export interface DemoQualification {
-  skill: DemoSkillKey;
+  /** Clé d'une compétence de l'entrepôt, comme `position` et `shift` dans les besoins. */
+  skill: string;
   expiresOn: Temporal.PlainDate | undefined;
 }
 
@@ -12,21 +13,24 @@ export interface DemoEmployee {
   lastName: string;
   qualifications: DemoQualification[];
   contract: { weeklyMinutesMin: number; weeklyMinutesMax: number; startsOn: Temporal.PlainDate };
+  /** Jours entiers d'absence, à l'heure du site. */
+  absentOn: Temporal.PlainDate[];
 }
 
 export interface DemoNeed {
   date: Temporal.PlainDate;
-  shift: DemoShiftKey;
-  position: DemoPositionKey;
+  shift: string;
+  position: string;
   requiredCount: number;
 }
 
+/** Un entrepôt à charger, fictif ou importé. Ses éléments se désignent entre eux par leur clé. */
 export interface DemoWarehouse {
   site: { code: string; name: string; timeZone: string };
-  skills: { key: DemoSkillKey; name: string }[];
-  positions: { key: DemoPositionKey; name: string; skills: DemoSkillKey[] }[];
+  skills: { key: string; name: string }[];
+  positions: { key: string; name: string; skills: string[] }[];
   shiftTemplates: {
-    key: DemoShiftKey;
+    key: string;
     label: string;
     start: Temporal.PlainTime;
     end: Temporal.PlainTime;
@@ -35,6 +39,12 @@ export interface DemoWarehouse {
   employees: DemoEmployee[];
   needs: DemoNeed[];
 }
+
+/** Décrit l'entrepôt à charger, pour la semaine préparée et le jour du chargement. */
+export type DemoWarehouseBuilder = (
+  weekStartsOn: Temporal.PlainDate,
+  loadedOn: Temporal.PlainDate,
+) => DemoWarehouse;
 
 export const DEMO_TIME_ZONE = 'Europe/Paris';
 
@@ -117,6 +127,7 @@ function demoEmployees(
     lastName,
     qualifications: qualifications.map(([skill, expiresOn]) => ({ skill, expiresOn })),
     contract,
+    absentOn: [],
   });
 
   return [

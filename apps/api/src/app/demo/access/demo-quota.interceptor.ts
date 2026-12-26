@@ -16,8 +16,11 @@ import { DEMO_VISITOR_ROLE } from './demo-actor-resolver';
 import { type DemoLimitKind, DemoLimitReachedError } from './demo-limits';
 
 const GENERATION_ROUTE = 'POST /api/v1/schedule-generations';
-/** Applique lui-même son quota, dans la transaction de la réinitialisation. */
-const RESET_ROUTE = 'POST /api/v1/demo/session/reset';
+/** Appliquent elles-mêmes leur quota, dans la transaction qui remplace le scénario. */
+const REPLACEMENT_ROUTES: ReadonlySet<string> = new Set([
+  'POST /api/v1/demo/session/reset',
+  'POST /api/v1/demo/scenario-import',
+]);
 
 const PROBLEMS: Record<DemoLimitKind, { status: number; type: string }> = {
   QUOTA: { status: 429, type: problemTypes.demoQuotaExceeded },
@@ -40,7 +43,10 @@ export class DemoQuotaInterceptor implements NestInterceptor {
   private admitted(request: AuthenticatedRequest, next: CallHandler): Observable<unknown> {
     const { actor } = request;
     const isVisitor = actor?.roles.includes(DEMO_VISITOR_ROLE) ?? false;
-    if (actor === undefined || !isVisitor || isRead(request) || routeOf(request) === RESET_ROUTE) {
+    if (actor === undefined || !isVisitor || isRead(request)) {
+      return next.handle();
+    }
+    if (REPLACEMENT_ROUTES.has(routeOf(request))) {
       return next.handle();
     }
     if (routeOf(request) === GENERATION_ROUTE) {

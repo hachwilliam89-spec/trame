@@ -2,6 +2,7 @@ import type { ScheduleGeneration } from '@trame/api/scheduling/domain';
 import type { Clock } from '@trame/platform/clock';
 import { IdempotencyKey } from '@trame/platform/idempotency';
 import type { DemoPreparationSteps } from './demo-planning-steps';
+import { type DemoWarehouseBuilder, demoWarehouse } from './demo-warehouse';
 import {
   type DemoUnitOfWork,
   fillEmptyOrganization,
@@ -42,12 +43,18 @@ export async function prepareOrganization(
   steps: DemoPreparationSteps,
   organizationId: string,
   clock: Clock,
+  buildWarehouse: DemoWarehouseBuilder = demoWarehouse,
 ): Promise<PreparedDemo> {
   const existing = await steps.generations.findByKey(organizationId, INITIAL_PLANNING_KEY);
   if (existing !== undefined) {
     return preparedDemoOf(existing);
   }
-  const { siteId, weekStartsOn } = await fillEmptyOrganization(steps, organizationId, clock);
+  const { siteId, weekStartsOn } = await fillEmptyOrganization(
+    steps,
+    organizationId,
+    clock,
+    buildWarehouse,
+  );
   const generation = await steps.startScheduleGeneration.execute({
     organizationId,
     siteId,
