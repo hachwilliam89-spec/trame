@@ -16,11 +16,21 @@ export interface CampaignSettings {
   /** Sous cette probabilité, la réponse devient une abstention. */
   minimumProbability: number;
   waitBeforeRetry: () => Promise<void>;
+  /** Reçoit chaque appel et chaque réponse sur le moment : un arrêt brutal ne perd rien. */
+  recordEvent: (event: CampaignEvent) => void;
 }
 
-export interface CampaignReply {
+export type CampaignEvent =
+  | ({ type: 'call'; call: number } & Turn)
+  | ({ type: 'reply'; call: number; dollars: number } & ModelReply);
+
+/** La place d'une question dans la campagne. */
+interface Turn {
   caseId: string;
   repetition: number;
+}
+
+export interface CampaignReply extends Turn {
   optionId: string;
   probability: number | null;
 }
@@ -51,15 +61,16 @@ export async function runCampaign(
   const replies: CampaignReply[] = [];
   const scores: Score[] = [];
 
-  for (let repetition = 0; repetition < settings.repetitions; repetition += 1) {
+  for (let repetition = 1; repetition <= settings.repetitions; repetition += 1) {
     const answers = new Map<string, Answer>();
     for (const sentenceCase of cases) {
+      const turn: Turn = { caseId: sentenceCase.id, repetition };
       const question = questionFor(sentenceCase, repetition);
-      const reply = await askWithOneRetry(meter, question, settings);
+      const reply = await askWithOneRetry(meter, question, turn);
       models.add(reply.model);
       answers.set(sentenceCase.id, toAnswer(reply, question, settings.minimumProbability));
       const { optionId, probability } = reply;
-      replies.push({ caseId: sentenceCase.id, repetition: repetition + 1, optionId, probability });
+      replies.push({ ...turn, optionId, probability });
     }
     scores.push(scoreAnswers(cases, answers));
   }
@@ -81,17 +92,21 @@ class SpendingMeter {
 
   constructor(
     private readonly model: DecisionModel,
-    private readonly limits: Pick<CampaignSettings, 'maximumCalls' | 'maximumDollars'>,
+    readonly settings: CampaignSettings,
   ) {}
 
-  async ask(question: DecisionQuestion): Promise<ModelReply> {
-    if (this.calls >= this.limits.maximumCalls) throw new Error('Plafond d’appels atteint.');
-    if (this.dollars >= this.limits.maximumDollars) throw new Error('Plafond de dépense atteint.');
+  async ask(question: DecisionQuestion, turn: Turn): Promise<ModelReply> {
+    const { maximumCalls, maximumDollars, recordEvent } = this.settings;
+    if (this.calls >= maximumCalls) throw new Error('Plafond d’appels atteint.');
+    if (this.dollars >= maximumDollars) throw new Error('Plafond de dépense atteint.');
 
     this.calls += 1;
+    const call = this.calls;
+    recordEvent({ type: 'call', call, ...turn });
     const reply = await this.model.ask(question);
     const { input, output } = this.model.dollarsPerMillionTokens;
     this.dollars += (reply.inputTokens * input + reply.outputTokens * output) / 1_000_000;
+    recordEvent({ type: 'reply', call, dollars: this.dollars, ...reply });
     return reply;
   }
 }
@@ -100,21 +115,21 @@ function questionFor(sentenceCase: SentenceCase, repetition: number): DecisionQu
   const { sentence, situation } = sentenceCase;
   return {
     sentence: replaceKnownNames(sentence, situation.employees),
-    options: rotateOptions(decisionOptions(situation), repetition),
+    options: rotateOptions(decisionOptions(situation), repetition - 1),
   };
 }
 
 async function askWithOneRetry(
   meter: SpendingMeter,
   question: DecisionQuestion,
-  { waitBeforeRetry }: CampaignSettings,
+  turn: Turn,
 ): Promise<ModelReply> {
   try {
-    return await meter.ask(question);
+    return await meter.ask(question, turn);
   } catch (error) {
     if (!(error instanceof TemporaryFailure)) throw error;
-    await waitBeforeRetry();
-    return meter.ask(question);
+    await meter.settings.waitBeforeRetry();
+    return meter.ask(question, turn);
   }
 }
 

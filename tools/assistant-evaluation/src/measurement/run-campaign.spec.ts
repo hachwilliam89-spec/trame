@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { calibrationSentences } from '../sentences/calibration-sentences';
 import type { DecisionModel, DecisionQuestion, ModelReply } from './decision-model';
 import { TemporaryFailure } from './decision-model';
-import { runCampaign, type CampaignSettings } from './run-campaign';
+import { runCampaign, type CampaignEvent, type CampaignSettings } from './run-campaign';
 
 const [firstCase, secondCase] = calibrationSentences;
 if (!firstCase || !secondCase) throw new Error('Deux phrases de réglage sont nécessaires.');
@@ -13,6 +13,7 @@ const settings: CampaignSettings = {
   maximumDollars: 1,
   minimumProbability: 0.5,
   waitBeforeRetry: () => Promise.resolve(),
+  recordEvent: () => undefined,
 };
 
 function reply(change: Partial<ModelReply> = {}): ModelReply {
@@ -122,5 +123,25 @@ describe('campagne de mesure', () => {
 
     await expect(campaign).rejects.toThrow(message);
     expect(attempts).toBe(1);
+  });
+
+  it('enregistre chaque appel avant de l’envoyer, puis sa réponse', async () => {
+    const events: CampaignEvent[] = [];
+    const eventsBeforeEachCall: number[] = [];
+    const model = fakeModel(() => {
+      eventsBeforeEachCall.push(events.length);
+      if (events.length > 2) return Promise.reject(new Error('Clé refusée'));
+      return Promise.resolve(reply());
+    });
+    const recordEvent = (event: CampaignEvent) => events.push(event);
+    const campaign = runCampaign([firstCase, secondCase], model, { ...settings, recordEvent });
+
+    await expect(campaign).rejects.toThrow('Clé refusée');
+    expect(eventsBeforeEachCall).toEqual([1, 3]);
+    expect(events).toMatchObject([
+      { type: 'call', call: 1, caseId: firstCase.id, repetition: 1 },
+      { type: 'reply', call: 1, optionId: 'review_need:saturday-morning-forklift' },
+      { type: 'call', call: 2, caseId: secondCase.id, repetition: 1 },
+    ]);
   });
 });
