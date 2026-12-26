@@ -104,7 +104,7 @@ Kim a choisi le premier usage le 26 décembre 2026 : le bouton « Trouver une so
 courte phrase. Le plan, les seuils et les scénarios validés sont dans
 l'[issue #24](https://github.com/hachwilliam89-spec/trame/issues/24#issuecomment-8080227799).
 Ce second banc, dans `src/sentences/`, prépare la comparaison entre Jev, Mistral et une règle par
-mots-clés. Il n'appelle encore aucun modèle.
+mots-clés. Seule la commande `measure` appelle un modèle.
 
 ```bash
 pnpm nx run assistant-evaluation:sentences
@@ -137,6 +137,34 @@ désignent aussi un manque, un créneau ou une règle de la situation, jamais un
 La version `2026-12-26.2` corrige les phrases de mesure après la relecture de Kim, avant tout appel à
 un modèle : trois phrases par règle, des longueurs proches entre actions, moins de chiffres dans les
 phrases sur les règles, des demandes de précision explicites et des arrêts moins évidents.
+
+### Mesurer Jev et Mistral
+
+Cette commande fait des **appels payants**. Elle lit `TYPESAFE_API_KEY` ou `MISTRAL_API_KEY` dans le
+fichier `.env` de la racine, jamais commité :
+
+```bash
+pnpm nx run assistant-evaluation:measure --args="jev calibration"
+pnpm nx run assistant-evaluation:measure --args="mistral calibration"
+```
+
+1. Lancer `calibration`, puis fixer `minimumProbability` (`measure-main.ts`) et les consignes d'après
+   ces 20 phrases.
+2. Lancer `evaluation` une seule fois par modèle, sans rien changer ensuite.
+
+- **Même question pour tous** : les mêmes consignes et la même liste de réponses. Aucun modèle ne
+  reçoit la réponse attendue.
+- **Trois répétitions**, avec un ordre différent des réponses : Jev penche vers la première. Chaque
+  répétition a sa note, et `stableSentences` compte les réponses identiques aux trois. Une méthode
+  n'est retenue que si les trois notes passent les seuils.
+- **Plafonds par commande** : 150 appels et 1 $. Le délai est de 10 s par appel, avec une seule
+  nouvelle tentative après une panne passagère. Une campagne interrompue ne donne aucune note.
+- **Versions figées** : `jev-1.16.0` et `mistral-small-2603`, celui-ci sur l'adresse européenne.
+- **Dépense** : calculée avec les tarifs relevés le 26 décembre 2026. Un appel resté sans réponse
+  n'y figure pas ; la facture du fournisseur fait foi.
+- **Résultats** : écrits dans `results/`, à commiter pour publier la mesure, échecs compris.
+
+Mistral ne donne pas de probabilité : il ne peut s'abstenir qu'en demandant une précision.
 
 Limite : les phrases et les mots-clés ont le même auteur. Les phrases de mesure évitent souvent les
 mots attendus, ce qui désavantage la règle simple. Le seuil des 9 bonnes actions sur 10 compte donc
