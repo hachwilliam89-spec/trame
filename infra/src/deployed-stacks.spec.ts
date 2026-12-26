@@ -201,7 +201,10 @@ describe('stacks des environnements déployés (US-005 B2a)', () => {
     const readsPerMinute = 30;
     const simultaneousAssistants = 10;
 
-    expect(router('mcp', 'rule')).toBe('Host(`staging.trame.wkhach.dev`) && Path(`/api/v1/mcp`)');
+    // Renouveler l'accès part des mêmes adresses que la lecture.
+    expect(router('mcp', 'rule')).toBe(
+      'Host(`staging.trame.wkhach.dev`) && (Path(`/api/v1/mcp`) || Path(`/api/v1/oauth/token`))',
+    );
     expect(router('mcp', 'entrypoints')).toBe('websecure');
     expect(router('mcp', 'middlewares')).toBe('trame-staging-ratelimit,trame-staging-mcp');
     expect(Number(router('mcp', 'priority'))).toBeGreaterThan(Number(router('writes', 'priority')));
