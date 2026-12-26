@@ -9,6 +9,7 @@
 @import '../../../libs/web/brand/src/tokens.css';
 @import './landing.css';
 @import './app/demo/demo.css';
+@import './app/space/space-menu.css';
 @import '../../../libs/web/demo/feature-import/src/lib/scenario-import.css';
 @import '../../../libs/web/demo/feature-guide/src/lib/demo-guide.css';
 @import './app/legal/legal.css';
@@ -396,17 +397,6 @@ dd {
 }
 footer {
   margin-top: 28px;
-}
-.text-action {
-  font: inherit;
-  font-size: 12px;
-  color: var(--muted);
-  background: none;
-  border: 0;
-  padding: 8px 0;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  min-height: 44px;
 }
 .sr-only {
   position: absolute;

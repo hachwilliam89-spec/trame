@@ -96,6 +96,54 @@ describe('Ouverture du dernier espace (US-021)', () => {
     expect(demo.waiting()).toEqual(DEMO);
   });
 
+  it('personne passée dans la démo depuis son compte : elle y reste (issue 179)', async () => {
+    await expect(open('demo-compte')).resolves.toBe('opened');
+
+    expect(reconnect).not.toHaveBeenCalled();
+    expect(demo.session()).toEqual(DEMO);
+    expect(lastSpace.read()).toBe('demo-compte');
+  });
+
+  it('déconnexion depuis la démo : retrouve la session du compte, puis la ferme', async () => {
+    const logout = vi.spyOn(driver, 'logout');
+
+    await expect(open('sortie')).resolves.toBe('leaving');
+    expect(reconnect).toHaveBeenCalledOnce();
+    expect(logout).not.toHaveBeenCalled();
+
+    driver.initialize = async () => true;
+    await expect(open(undefined, true)).resolves.toBe('leaving');
+    expect(logout).toHaveBeenCalledOnce();
+    expect(lastSpace.read()).toBe('accueil');
+  });
+
+  it('déconnexion depuis la démo, session déjà finie : arrive sur l’accueil', async () => {
+    await expect(open('sortie', true)).resolves.toBe('opened');
+
+    expect(session.status()).toBe('anonymous');
+    expect(lastSpace.read()).toBe('accueil');
+    expect(demo.waiting()).toEqual(DEMO);
+  });
+
+  it('entrée préparée depuis un compte : l’espace du compte reste ouvert', async () => {
+    driver.initialize = async () => true;
+    await open('compte', true);
+
+    await expect(demo.prepare()).resolves.toEqual(DEMO);
+
+    expect(session.identity()?.subject).toBe('kim');
+    expect(demo.session()).toBeUndefined();
+  });
+
+  it('service arrêté pendant la démo : le visiteur la garde', async () => {
+    reconnect.mockRejectedValue(new TypeError('réseau'));
+    await open('demo-compte');
+
+    await expect(session.reconnect()).resolves.toBe(false);
+
+    expect(demo.session()).toEqual(DEMO);
+  });
+
   it.each([undefined, 'demo'] as const)(
     'visiteur (%s) : sa démonstration s’ouvre comme avant',
     async (space) => {

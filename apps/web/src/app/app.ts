@@ -30,11 +30,13 @@ import {
 } from '@trame/web/scheduling/data-access';
 import { browserStorage } from './browser-storage';
 import { demoPlanningQuery } from './demo/demo-address';
-import { demoEndLabel } from './demo/demo-end';
+import { demoEndDay, demoEndLabel } from './demo/demo-end';
 import { DemoBar } from './demo/demo-bar';
 import { DEMO_ENDED, entryNotice } from './demo/demo-notice';
 import { DemoGuide, GuideButton } from '@trame/web/demo/feature-guide';
 import { LandingPage } from './landing/landing-page';
+import { SpaceMenu } from './space/space-menu';
+import { SpaceSwitch } from './space/space-switch';
 import { ThemePreference } from './theme/theme-preference';
 import { ThemeSwitch } from './theme/theme-switch';
 
@@ -58,6 +60,7 @@ const PLANNING_SECTION: IsActiveMatchOptions = {
     RouterLinkActive,
     RouterOutlet,
     LandingPage,
+    SpaceMenu,
     ThemeSwitch,
   ],
   templateUrl: './app.html',
@@ -67,6 +70,7 @@ export class App {
   protected readonly session = inject(WebSession);
   protected readonly demo = inject(DemoVisit);
   private readonly lastSpace = inject(LastSpace);
+  protected readonly spaces = inject(SpaceSwitch);
   private readonly router = inject(Router);
   protected readonly theme = inject(ThemePreference).theme;
   private readonly diagnostic = inject(DiagnosticState);
@@ -95,6 +99,13 @@ export class App {
   protected readonly isAccount = computed(
     () => this.session.status() === 'authenticated' && !this.isVisitor(),
   );
+  protected readonly isAccountInDemo = computed(
+    () => this.isVisitor() && this.spaces.hasAccountInDemo(),
+  );
+  protected readonly demoEndDay = computed(() => {
+    const session = this.demo.session() ?? this.demo.waiting();
+    return session === undefined ? undefined : demoEndDay(session);
+  });
   /** Un visiteur a une seule semaine préparée : le menu la rouvre directement. */
   protected readonly planningQuery = computed(() => {
     const session = this.demo.session();
@@ -148,12 +159,16 @@ export class App {
     this.isOpeningDemo.set(true);
     const session = await this.demo.enter();
     if (session !== undefined) {
-      this.lastSpace.remember('demo');
+      this.spaces.rememberVisitor();
       await this.router.navigate(['/planning'], { queryParams: demoPlanningQuery(session) });
     }
     this.isOpeningDemo.set(false);
     // Le bouton pressé disparaît avec l'accueil : la lecture reprend au début du planning.
     if (session !== undefined) this.main().nativeElement.focus();
+  }
+  /** Pour dire dans le menu jusqu'à quand la démonstration d'un compte est disponible. */
+  protected lookForDemo(): void {
+    if (this.isAccount()) void this.demo.lookUp();
   }
   /** Le guide fermé, la lecture reprend au bouton qui le rouvre, sinon en haut de la page. */
   protected resumeReading(): void {
@@ -161,6 +176,7 @@ export class App {
   }
   protected async login(): Promise<void> {
     this.actionError.set('');
+    this.spaces.forgetPendingLogout();
     const isLeavingDemo = this.isVisitor() || this.demo.hasEnded();
     if (isLeavingDemo) {
       forgetPlanningReturn(browserStorage());
@@ -174,19 +190,24 @@ export class App {
     }
   }
   protected async logout(): Promise<void> {
+    this.actionError.set('');
+    forgetPlanningReturn(browserStorage());
+    const hasLeft = await (this.isVisitor() ? this.spaces.logoutFromDemo() : this.closeAccount());
+    if (!hasLeft) this.actionError.set('La déconnexion n’a pas pu aboutir. Réessayez.');
+  }
+  private async closeAccount(): Promise<boolean> {
     this.diagnostic.disconnect();
     this.planning.disconnect();
     this.comparison.disconnect();
     this.scenario.disconnect();
-    this.actionError.set('');
-    forgetPlanningReturn(browserStorage());
     // Avant la redirection : au retour, ni le compte ni la démonstration ne s'ouvrent seuls.
     this.lastSpace.remember('accueil');
     try {
       await this.session.logout();
+      return true;
     } catch {
       this.lastSpace.remember('compte');
-      this.actionError.set('La déconnexion n’a pas pu aboutir. Réessayez.');
+      return false;
     }
   }
 }

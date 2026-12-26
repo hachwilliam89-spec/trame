@@ -89,7 +89,8 @@ export class WebSession {
       await this.driver.reconnect();
       return true;
     } catch {
-      this.status.set('unavailable');
+      // Un visiteur garde sa démonstration : elle ne dépend pas de ce service.
+      if (!isDemoVisitor(this.identity())) this.status.set('unavailable');
       return false;
     }
   }

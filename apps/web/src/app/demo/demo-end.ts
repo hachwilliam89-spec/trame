@@ -12,3 +12,10 @@ const END_FORMAT = new Intl.DateTimeFormat('fr-FR', {
 export function demoEndLabel(session: DemoSessionV1): string {
   return END_FORMAT.format(new Date(session.expiresAt));
 }
+
+const SHORT_END_FORMAT = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long' });
+
+/** `25 décembre`, pour le menu des espaces. */
+export function demoEndDay(session: DemoSessionV1): string {
+  return SHORT_END_FORMAT.format(new Date(session.expiresAt));
+}
