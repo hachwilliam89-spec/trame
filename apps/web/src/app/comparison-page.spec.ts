@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { signal, type Type } from '@angular/core';
+import { signal } from '@angular/core';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
 import type { ScheduleGenerationV1 } from '@trame/shared/contracts/scheduling';
@@ -8,6 +8,7 @@ import {
   type ComparedGenerations,
   type PlanningCatalog,
 } from '@trame/web/scheduling/data-access';
+import { ComparisonPage } from '@trame/web/scheduling/feature-planning';
 
 const SITE = '0190f0a0-0000-7000-8000-0000000000d1';
 const MORNING = '0190f0a0-0000-7000-8000-000000000011';
@@ -122,11 +123,8 @@ describe('Page de comparaison (US-095)', () => {
     open: ReturnType<typeof vi.fn>;
   };
   let query: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
-  let ComparisonPage: Type<unknown>;
 
   beforeEach(async () => {
-    // La page est chargée à la demande, comme par la route `planning/comparaison`.
-    ({ ComparisonPage } = await import('@trame/web/scheduling/feature-planning'));
     comparison = {
       phase: signal('ready'),
       generations: signal<ComparedGenerations | undefined>({ before, after: after() }),

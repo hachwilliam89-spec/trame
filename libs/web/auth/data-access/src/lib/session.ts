@@ -10,6 +10,8 @@ export interface IdentityDriver {
   identity(): WebIdentity | undefined;
   accessToken(): Promise<string>;
   login(): Promise<void>;
+  /** Part vérifier si la session du compte est encore ouverte, sans jamais montrer de formulaire. */
+  reconnect(): Promise<void>;
   logout(): Promise<void>;
   onExpired: () => void;
 }
@@ -80,6 +82,16 @@ export class WebSession {
   }
   login(): Promise<void> {
     return this.driver.login();
+  }
+  /** Vrai si la page part vers le service d'identification ; faux s'il ne répond pas. */
+  async reconnect(): Promise<boolean> {
+    try {
+      await this.driver.reconnect();
+      return true;
+    } catch {
+      this.status.set('unavailable');
+      return false;
+    }
   }
   logout(): Promise<void> {
     return this.driver.logout();

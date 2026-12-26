@@ -6,6 +6,7 @@ import {
   type DemoGateway,
   DemoHttpError,
   DemoVisit,
+  LastSpace,
   type IdentityDriver,
   WebSession,
 } from '@trame/web/auth/data-access';
@@ -35,6 +36,7 @@ const anonymousDriver: IdentityDriver = {
   identity: () => undefined,
   accessToken: async () => '',
   login: openSignInPage,
+  reconnect: async () => undefined,
   logout: async () => undefined,
   onExpired: () => undefined,
 };
@@ -50,6 +52,16 @@ const VALID_FILE: ScenarioFileReading = {
     needs: [],
     absences: [],
   },
+};
+
+const account: IdentityDriver = {
+  ...anonymousDriver,
+  initialize: async () => true,
+  identity: () => ({
+    subject: 'compte',
+    organizationId: '0190f0a0-0000-7000-8000-0000000000a1',
+    roles: ['manager'],
+  }),
 };
 
 /** Une façade de page, sans donnée : ces tests portent sur la coque. */
@@ -74,6 +86,20 @@ function idleState() {
   };
 }
 
+/** Un entrepôt sans calcul : l'en-tête de la semaine s'affiche, avec ses boutons. */
+function openedPlanning() {
+  return {
+    ...idleState(),
+    phase: signal('ready'),
+    catalog: signal({
+      site: { name: 'Entrepôt' },
+      employees: [],
+      positions: [],
+      shiftTemplates: [],
+    }),
+  };
+}
+
 /** Un import dont le fichier est toujours valide : ces tests portent sur le bandeau. */
 function scenarioImportFor(visit: DemoVisit): ScenarioImport {
   const reader = { read: async () => VALID_FILE };
@@ -92,10 +118,12 @@ describe('Parcours du visiteur (US-021)', () => {
   let web: WebSession;
   let fixture: ComponentFixture<App>;
   let page: HTMLElement;
+  const lastSpace = new LastSpace(() => localStorage);
 
   beforeEach(async () => {
     openSignInPage.mockReset().mockResolvedValue(undefined);
     sessionStorage.clear();
+    localStorage.clear();
     // jsdom n'ouvre pas les fenêtres natives ; leur comportement réel est vérifié en navigateur.
     HTMLDialogElement.prototype.showModal = function () {
       this.open = true;
@@ -114,24 +142,25 @@ describe('Parcours du visiteur (US-021)', () => {
 
   afterEach(() => page.remove());
 
-  async function openApp(isDemoOpen = true): Promise<void> {
+  async function openApp(isDemoOpen = true, address = '/', opensDemo = true): Promise<void> {
     let count = 0;
     const visit = new DemoVisit(api, web, () => `cle-${(count += 1)}`, isDemoOpen);
-    await visit.restore();
+    await (opensDemo ? visit.restore() : visit.lookUp());
     await TestBed.configureTestingModule({
       imports: [App],
       providers: [
         provideRouter(appRoutes),
         { provide: WebSession, useValue: web },
         { provide: DemoVisit, useValue: visit },
+        { provide: LastSpace, useValue: lastSpace },
         { provide: ScenarioImport, useValue: scenarioImportFor(visit) },
         { provide: DiagnosticState, useValue: idleState() },
-        { provide: PlanningState, useValue: idleState() },
+        { provide: PlanningState, useValue: openedPlanning() },
         { provide: ComparisonState, useValue: idleState() },
         { provide: ScenarioState, useValue: idleState() },
       ],
     }).compileComponents();
-    await TestBed.inject(Router).navigateByUrl('/');
+    await TestBed.inject(Router).navigateByUrl(address);
     fixture = TestBed.createComponent(App);
     page = fixture.nativeElement as HTMLElement;
     document.body.append(page);
@@ -257,7 +286,7 @@ describe('Parcours du visiteur (US-021)', () => {
   it('Import d’une équipe : le nouvel entrepôt remplace celui de l’adresse', async () => {
     await enterDemo();
 
-    await press('Importer mon équipe');
+    await press('Importer un fichier Excel');
     const dialog = page.querySelector('tr-scenario-import dialog') as HTMLDialogElement;
     expect(dialog.open).toBe(true);
     const field = dialog.querySelector('input[type=file]') as HTMLInputElement;
@@ -268,6 +297,26 @@ describe('Parcours du visiteur (US-021)', () => {
 
     expect(dialog.open).toBe(false);
     expect(TestBed.inject(Router).url).toBe(RENEWED_ADDRESS);
+    // Le bouton pressé a pu disparaître avec l'ancien entrepôt : la lecture reprend au planning.
+    expect(document.activeElement).toBe(page.querySelector('tr-planning-route'));
+  });
+
+  it('Import d’une équipe : le bouton est sur le planning, avant « Modifier le scénario »', async () => {
+    await enterDemo();
+
+    const actions = Array.from(page.querySelectorAll('.week-heading button')).map(text);
+    expect(actions).toEqual(['Importer un fichier Excel', 'Modifier le scénario']);
+    expect(text(page.querySelector('tr-demo-bar'))).not.toContain('Importer');
+  });
+
+  it('Import d’une équipe : un compte ne voit pas le bouton sur son planning', async () => {
+    web = new WebSession(account);
+    await web.initialize();
+    await openApp(true, FIRST_ADDRESS);
+
+    const actions = Array.from(page.querySelectorAll('.week-heading button')).map(text);
+    expect(actions).toEqual(['Modifier le scénario']);
+    expect(page.querySelector('tr-scenario-import')).toBeNull();
   });
 
   it('Retour en échec : le scénario actuel reste ouvert, et l’écran le dit', async () => {
@@ -282,6 +331,65 @@ describe('Parcours du visiteur (US-021)', () => {
       'Votre scénario actuel est intact',
     );
   });
+  it('Personne avec un compte : l’accueil propose de reprendre sa démo, puis l’ouvre', async () => {
+    api.current.mockResolvedValue(FIRST);
+    await openApp(true, '/', false);
+
+    const hero = page.querySelector('.landing-hero');
+    expect(text(hero)).toContain('Votre démo vous attend jusqu’au vendredi 25 décembre');
+    expect(text(hero)).not.toContain('Essayer la démo');
+    await press('Reprendre ma démo');
+
+    expect(TestBed.inject(Router).url).toBe(FIRST_ADDRESS);
+    expect(lastSpace.read()).toBe('demo');
+  });
+
+  it('Session expirée : l’accueil le dit et propose d’abord de se reconnecter', async () => {
+    api.current.mockResolvedValue(FIRST);
+    web.expire();
+    await openApp(true, FIRST_ADDRESS, false);
+
+    const hero = page.querySelector('.landing-hero') as HTMLElement;
+    expect(text(hero)).toContain('Votre session a expiré');
+    expect(Array.from(hero.querySelectorAll('button')).map(text)).toEqual([
+      'Se connecter',
+      'Reprendre ma démo',
+    ]);
+    history.replaceState(null, '', FIRST_ADDRESS);
+    await press('Se connecter', hero);
+    history.replaceState(null, '', '/');
+
+    expect(sessionStorage.getItem(PLANNING_RETURN_KEY)).toContain(FIRST.siteId);
+  });
+
+  it('Service d’identification arrêté : l’accueil le dit et propose la démo', async () => {
+    web = new WebSession({
+      ...anonymousDriver,
+      reconnect: () => Promise.reject(new TypeError('réseau')),
+    });
+    await web.reconnect();
+    await openApp(true, '/', false);
+
+    const hero = page.querySelector('.landing-hero');
+    expect(text(hero)).toContain('Connexion indisponible');
+    expect(text(hero)).toContain('Essayer la démo');
+  });
+
+  it('Déconnexion : le prochain chargement s’arrête à l’accueil, sauf si elle a échoué', async () => {
+    const leave = vi.fn<IdentityDriver['logout']>().mockRejectedValueOnce(new Error('réseau'));
+    web = new WebSession({ ...account, logout: leave });
+    await web.initialize();
+    await openApp(true, FIRST_ADDRESS);
+    sessionStorage.setItem(PLANNING_RETURN_KEY, '/planning');
+
+    await press('Se déconnecter');
+    expect(lastSpace.read()).toBe('compte');
+    await press('Se déconnecter');
+
+    expect(lastSpace.read()).toBe('accueil');
+    expect(sessionStorage.getItem(PLANNING_RETURN_KEY)).toBeNull();
+  });
+
   it('Se connecter : la page d’identification s’ouvre sans confirmation ni adresse de la démo', async () => {
     // Une adresse retenue plus tôt ne doit pas resservir non plus.
     sessionStorage.setItem(PLANNING_RETURN_KEY, '/planning');

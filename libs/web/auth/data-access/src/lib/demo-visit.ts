@@ -17,6 +17,7 @@ export type DemoFailure = DemoRefusal | { kind: 'too-many-entries' | 'unavailabl
 /** La visite sans compte : entrer, retrouver sa démonstration, revenir au scénario initial. */
 export class DemoVisit {
   private readonly sessionState = signal<DemoSessionV1 | undefined>(undefined);
+  private readonly waitingState = signal<DemoSessionV1 | undefined>(undefined);
   private readonly busyState = signal<'entering' | 'resetting' | undefined>(undefined);
   private readonly failureState = signal<DemoFailure | undefined>(undefined);
 
@@ -25,6 +26,8 @@ export class DemoVisit {
   readonly hasEnded = computed(
     () => this.sessionState() !== undefined && this.web.status() === 'expired',
   );
+  /** La démonstration à reprendre depuis l'accueil, sans l'ouvrir d'elle-même. */
+  readonly waiting = this.waitingState.asReadonly();
   readonly busy = this.busyState.asReadonly();
   readonly failure = this.failureState.asReadonly();
 
@@ -41,13 +44,14 @@ export class DemoVisit {
 
   /** Au chargement de la page. Un compte connecté passe avant une démonstration. */
   async restore(): Promise<void> {
-    if (!this.isOpen || this.web.status() === 'authenticated') return;
-    try {
-      const session = await this.api.current();
-      if (session !== undefined) this.welcome(session);
-    } catch {
-      // L'accueil reste utilisable : « Essayer la démo » retrouvera la même session.
-    }
+    if (this.web.status() === 'authenticated') return;
+    const session = await this.current();
+    if (session !== undefined) this.welcome(session);
+  }
+
+  /** Pour une personne qui a un compte : la démonstration lui est proposée, pas ouverte. */
+  async lookUp(): Promise<void> {
+    this.waitingState.set(await this.current());
   }
 
   async enter(): Promise<DemoSessionV1 | undefined> {
@@ -101,6 +105,16 @@ export class DemoVisit {
     this.failureState.set(undefined);
   }
 
+  private async current(): Promise<DemoSessionV1 | undefined> {
+    if (!this.isOpen) return undefined;
+    try {
+      return await this.api.current();
+    } catch {
+      // L'accueil reste utilisable : « Essayer la démo » retrouvera la même session.
+      return undefined;
+    }
+  }
+
   private begin(operation: 'entering' | 'resetting'): void {
     this.failureState.set(undefined);
     this.busyState.set(operation);
@@ -108,6 +122,7 @@ export class DemoVisit {
 
   private welcome(session: DemoSessionV1): void {
     this.sessionState.set(session);
+    this.waitingState.set(undefined);
     this.web.welcomeVisitor(session.siteId);
   }
 }

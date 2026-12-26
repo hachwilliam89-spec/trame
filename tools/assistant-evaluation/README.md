@@ -162,6 +162,9 @@ pnpm nx run assistant-evaluation:measure --args="mistral calibration"
 - **Versions figées** : `jev-1.16.0` et `mistral-small-2603`, celui-ci sur l'adresse européenne.
 - **Dépense** : calculée avec les tarifs relevés le 26 décembre 2026. Un appel resté sans réponse
   n'y figure pas ; la facture du fournisseur fait foi.
+- **Journal** : chaque appel est noté avant son envoi, puis chaque réponse dès son arrivée, dans
+  `results/*.journal.jsonl`. Une mesure interrompue garde donc ses réponses et le nombre d'appels
+  partis. Ce fichier reste local. Un arrêt sans réponse du fournisseur donne une erreur.
 - **Résultats** : écrits dans `results/`, à commiter pour publier la mesure, échecs compris.
 
 Mistral ne donne pas de probabilité : il ne peut s'abstenir qu'en demandant une précision.

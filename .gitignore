@@ -9,6 +9,9 @@ coverage
 .vitest
 __screenshots__/
 
+# Journaux de mesure de l'assistant (les rapports, eux, sont commités)
+tools/assistant-evaluation/results/*.journal.jsonl
+
 # Code généré (ne jamais commiter)
 libs/api/shared/database/src/generated/
 

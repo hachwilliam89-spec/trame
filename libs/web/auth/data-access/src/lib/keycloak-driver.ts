@@ -17,12 +17,15 @@ const identityClaims = z.object({
   roles: z.array(z.string()),
 });
 
+/** Au-delà, l'accueil dit que la connexion est indisponible. */
+const REACHABILITY_TIMEOUT_MS = 5_000;
+
 /** Le SDK gère state, nonce, vérificateur PKCE et jetons ; le front ne les persiste pas. */
 export class KeycloakDriver implements IdentityDriver {
   onExpired: () => void = () => undefined;
   private readonly keycloak: Keycloak;
   constructor(
-    configuration: WebConfiguration,
+    private readonly configuration: WebConfiguration,
     private readonly redirectUri: string,
   ) {
     this.keycloak = new Keycloak({
@@ -59,8 +62,26 @@ export class KeycloakDriver implements IdentityDriver {
   login(): Promise<void> {
     return this.keycloak.login({ redirectUri: this.redirectUri });
   }
+  async reconnect(): Promise<void> {
+    await this.assertReachable();
+    const address = await this.keycloak.createLoginUrl({
+      prompt: 'none',
+      redirectUri: this.redirectUri,
+    });
+    // `login()` ajouterait une page à l'historique : « Précédent » relancerait la redirection.
+    location.replace(address);
+  }
   logout(): Promise<void> {
     return this.keycloak.logout({ redirectUri: this.redirectUri, logoutMethod: 'POST' });
+  }
+  /** Une redirection vers un service arrêté laisserait la personne sur une erreur du navigateur. */
+  private async assertReachable(): Promise<void> {
+    const { authServerUrl, realm } = this.configuration;
+    const response = await fetch(
+      `${authServerUrl.replace(/\/$/, '')}/realms/${realm}/.well-known/openid-configuration`,
+      { cache: 'no-store', signal: AbortSignal.timeout(REACHABILITY_TIMEOUT_MS) },
+    );
+    if (!response.ok) throw new Error('Service d’identification indisponible');
   }
 }
 

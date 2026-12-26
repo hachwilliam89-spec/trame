@@ -66,6 +66,7 @@
       [sessionExpired]="session.status() === 'expired' && !demo.hasEnded()"
       [connectionUnavailable]="session.status() === 'unavailable'"
       [isDemoOpen]="demo.isOpen"
+      [waitingDemoEnd]="waitingDemoEnd()"
       [isEnteringDemo]="isOpeningDemo()"
       [demoNotice]="demoNotice()"
       (demoRequested)="enterDemo()"
