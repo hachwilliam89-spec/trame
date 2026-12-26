@@ -14,6 +14,26 @@
     </svg>
     Importer un fichier Excel
   </button>
+  } @if (isAccount()) {
+  <div class="empty-space" data-empty-space>
+    @if (visit.isOpen) {
+    <p>En attendant, la démo montre tout le parcours avec un entrepôt fictif.</p>
+    }
+    <div class="empty-space-actions">
+      @if (visit.isOpen) {
+      <button
+        type="button"
+        class="action"
+        [disabled]="isOpeningDemo()"
+        [attr.aria-busy]="isOpeningDemo()"
+        (click)="spaces.openDemo()"
+      >
+        {{ isOpeningDemo() ? 'Ouverture de la démo…' : 'Découvrir avec la démo' }}
+      </button>
+      }
+      <a routerLink="/diagnostic">Tester le moteur</a>
+    </div>
+  </div>
   }
 </tr-planning-page>
 @if (demoEnd(); as endLabel) {

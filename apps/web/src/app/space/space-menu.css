@@ -77,3 +77,25 @@ tr-space-menu {
     margin-left: auto;
   }
 }
+/* Actions d'un espace sans site, projetées sous son explication. */
+.empty-space {
+  display: grid;
+  gap: var(--space-4);
+}
+.empty-space p {
+  margin: 0;
+}
+.empty-space-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+}
+.empty-space-actions a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--brand-warp);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}

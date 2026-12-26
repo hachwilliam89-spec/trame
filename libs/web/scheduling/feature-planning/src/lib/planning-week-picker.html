@@ -1,3 +1,13 @@
+@if (hasNoSite()) {
+<section class="planning-notice planning-picker" aria-labelledby="empty-space-title">
+  <h1 id="empty-space-title">Votre espace est encore vide</h1>
+  <p>
+    Un planning a besoin d’un site, de postes et d’une équipe. Vous ne pouvez pas encore les ajouter
+    vous-même.
+  </p>
+  <ng-content select="[data-empty-space]" />
+</section>
+} @else {
 <section class="planning-notice planning-picker" aria-labelledby="planning-picker-title">
   <h1 id="planning-picker-title">Planning</h1>
   @if (!canOpenPlanning()) {
@@ -7,7 +17,7 @@
   } @else if (sites.error()) {
   <p role="alert">Impossible de charger les sites.</p>
   <button type="button" class="quiet-button" (click)="sites.reload()">Réessayer</button>
-  } @else if (sites.hasValue() && sites.value().length > 0) {
+  } @else {
   <form (submit)="open($event)">
     <div class="planning-field">
       <label for="planning-site">Site</label>
@@ -37,7 +47,6 @@
     </div>
     <button type="submit" class="action">Ouvrir la semaine</button>
   </form>
-  } @else {
-  <p>Aucun site n’est configuré dans votre organisation.</p>
   }
 </section>
+}

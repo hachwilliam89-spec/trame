@@ -16,6 +16,7 @@ const APPLICATION_ROUTES = [
   '/oidc-callback',
   '/planning',
   '/planning/comparaison',
+  '/diagnostic',
   '/mentions-legales',
 ];
 

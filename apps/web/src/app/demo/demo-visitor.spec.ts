@@ -544,4 +544,36 @@ describe('Parcours du visiteur (US-021)', () => {
     ]);
     expect(page.querySelector('nav a[href^="/planning"]')).toBeNull();
   });
+
+  it('Manager sans page demandée : il arrive sur « Planning », dont l’espace vide', async () => {
+    await openAsAccount();
+
+    expect(TestBed.inject(Router).url).toBe('/planning');
+    expect(text(page.querySelector('main h1'))).toBe('Votre espace est encore vide');
+    expect(text(page.querySelector('main'))).toContain('d’un site, de postes et d’une équipe');
+    await press('Découvrir avec la démo');
+    expect(loadPage).toHaveBeenCalledWith(FIRST_ADDRESS);
+    const engineLink = page.querySelector<HTMLAnchorElement>('main a[href="/diagnostic"]');
+    expect(text(engineLink)).toBe('Tester le moteur');
+  });
+
+  it('Espace vide, démo fermée : seul le test du moteur est proposé', async () => {
+    web = new WebSession(account);
+    await web.initialize();
+    await openApp(false);
+
+    const main = page.querySelector('main') as HTMLElement;
+    expect(text(main)).toContain('Votre espace est encore vide');
+    expect(text(main)).not.toContain('démo');
+    expect(main.querySelector('a[href="/diagnostic"]')).not.toBeNull();
+  });
+
+  it('Employé sans page demandée : le message de l’espace vide ne lui est pas montré', async () => {
+    await openAsAccount({
+      identity: () => ({ subject: 'employe', organizationId: 'org', roles: ['employee'] }),
+    });
+
+    expect(TestBed.inject(Router).url).toBe('/diagnostic');
+    expect(text(page)).not.toContain('Votre espace est encore vide');
+  });
 });
