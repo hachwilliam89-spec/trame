@@ -1,4 +1,8 @@
-import type { ScheduleGenerationV1, SchedulingProblemV1 } from '@trame/shared/contracts/scheduling';
+import type {
+  ScheduleDraftV1,
+  ScheduleGenerationV1,
+  SchedulingProblemV1,
+} from '@trame/shared/contracts/scheduling';
 import type { PlanningCatalog } from '@trame/web/scheduling/data-access';
 import {
   compactTimeLabel,
@@ -35,7 +39,10 @@ export interface PlannedShift {
    */
   hours: string;
   positionName: string;
+  /** Les salariés affichés sur ce créneau : ceux du calcul, ajustements à la main compris. */
   employeeIds: string[];
+  /** Les salariés que le calcul avait affectés. */
+  calculatedEmployeeIds: string[];
 }
 
 /** Index du calcul et du catalogue, construits une fois pour toutes les vues. */
@@ -44,6 +51,8 @@ export interface PlanningFacts {
   timeZone: string;
   weekStartsOn: string;
   days: WeekDay[];
+  /** Les salariés du calcul, dans son ordre. */
+  employeeIds: string[];
   shiftKinds: ShiftKind[];
   /** Dans l'ordre des jours, des créneaux de la journée, puis des postes du site. */
   shifts: PlannedShift[];
@@ -63,9 +72,11 @@ const UNKNOWN_SKILL = 'Habilitation inconnue';
 /** Sans règle de durée hebdomadaire dans le calcul : la valeur par défaut du cadrage (§6). */
 const DEFAULT_WEEKLY_MAXIMUM_MINUTES = 48 * 60;
 
+/** Avec un brouillon, les affectations sont celles du planning ajusté à la main (US-072). */
 export function planningFacts(
   generation: ScheduleGenerationV1,
   catalog: PlanningCatalog,
+  draft?: ScheduleDraftV1,
 ): PlanningFacts {
   const problem = generation.problem;
   const days = weekDays(problem.weekStartsOn);
@@ -82,8 +93,9 @@ export function planningFacts(
     timeZone: problem.timeZone,
     weekStartsOn: problem.weekStartsOn,
     days,
+    employeeIds: problem.employees.map((employee) => employee.id),
     shiftKinds,
-    shifts: plannedShifts(generation, catalog, days, shiftKinds, positionOrder),
+    shifts: plannedShifts(generation, catalog, { days, shiftKinds, positionOrder, draft }),
     positionOrder,
     skillOrder: new Map(catalog.skills.map((skill, index) => [skill.id, index])),
     weeklyScaleMinutes: weeklyMaximumOf(problem),
@@ -104,6 +116,14 @@ function weeklyMaximumOf(problem: SchedulingProblemV1): number {
 function initialsOf(label: string): string {
   const words = label.split(/[\s-]+/u).filter((word) => word.length > 0);
   return words.map((word) => word.charAt(0).toLocaleUpperCase('fr')).join('');
+}
+
+/** La semaine à remplir : ses jours, ses créneaux, ses postes et le brouillon affiché. */
+interface ShownWeek {
+  days: WeekDay[];
+  shiftKinds: ShiftKind[];
+  positionOrder: Map<string, number>;
+  draft: ScheduleDraftV1 | undefined;
 }
 
 /** Un créneau par modèle, ordonné par son heure de début locale. */
@@ -136,11 +156,12 @@ function shiftKindsOf(problem: SchedulingProblemV1, catalog: PlanningCatalog): S
 function plannedShifts(
   generation: ScheduleGenerationV1,
   catalog: PlanningCatalog,
-  days: WeekDay[],
-  shiftKinds: ShiftKind[],
-  positionOrder: Map<string, number>,
+  week: ShownWeek,
 ): PlannedShift[] {
-  const employeesByShift = assigneesByShift(generation);
+  const { days, shiftKinds, positionOrder } = week;
+  const calculated = generation.outcome?.result.schedule ?? undefined;
+  const calculatedByShift = assigneesByShift(calculated);
+  const employeesByShift = assigneesByShift(week.draft?.schedule ?? calculated);
   const positionNames = new Map(catalog.positions.map((position) => [position.id, position.name]));
   const planned: PlannedShift[] = [];
   for (const shift of generation.problem.shifts) {
@@ -155,19 +176,26 @@ function plannedShifts(
       kind,
       hours: hoursOf(shift, generation.problem.timeZone),
       positionName: positionNames.get(shift.positionId) ?? 'Poste',
-      employeeIds: employeesByShift.get(shift.id) ?? [],
+      employeeIds: assigneesOf(shift, employeesByShift),
+      calculatedEmployeeIds: assigneesOf(shift, calculatedByShift),
     });
   }
   return planned.sort((left, right) => compareShifts(left, right, shiftKinds, positionOrder));
+}
+
+function assigneesOf(shift: ProblemShift, employeesByShift: Map<string, string[]>): string[] {
+  return employeesByShift.get(shift.id) ?? [];
 }
 
 function hoursOf(shift: ProblemShift, timeZone: string): string {
   return `${localTimeLabel(shift.startsAt, timeZone)}–${localTimeLabel(shift.endsAt, timeZone)}`;
 }
 
-function assigneesByShift(generation: ScheduleGenerationV1): Map<string, string[]> {
+function assigneesByShift(
+  schedule: ScheduleDraftV1['schedule'] | undefined,
+): Map<string, string[]> {
   const employeesByShift = new Map<string, string[]>();
-  for (const assignment of generation.outcome?.result.schedule?.assignments ?? []) {
+  for (const assignment of schedule?.assignments ?? []) {
     const assigned = employeesByShift.get(assignment.shiftId) ?? [];
     assigned.push(assignment.employeeId);
     employeesByShift.set(assignment.shiftId, assigned);

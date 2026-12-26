@@ -49,6 +49,8 @@ export interface TeamRow {
   absenceLabel: string | undefined;
   contractLabel: string;
   band: HoursBand;
+  /** `7 h à compléter` après un ajustement ; `undefined` si le moteur n'a rien relevé. */
+  toCompleteLabel: string | undefined;
 }
 
 /** Un jour de la fiche du salarié et ses affectations. */
@@ -68,8 +70,12 @@ export function teamRows(
   employees: ProblemEmployee[],
   facts: PlanningFacts,
   days: readonly DisplayedDay[],
+  toComplete: ReadonlyMap<string, string>,
 ): TeamRow[] {
-  const rows = employees.map((employee) => teamRow(employee, facts, days));
+  const rows = employees.map((employee) => ({
+    ...teamRow(employee, facts, days),
+    toCompleteLabel: toComplete.get(employee.id),
+  }));
   return rows.sort((left, right) => compareRows(left, right, facts));
 }
 
@@ -77,10 +83,14 @@ function teamRow(
   employee: ProblemEmployee,
   facts: PlanningFacts,
   days: readonly DisplayedDay[],
-): TeamRow {
+): Omit<TeamRow, 'toCompleteLabel'> {
   const name = facts.nameOf(employee.id);
   const worked = facts.shifts.filter((planned) => planned.employeeIds.includes(employee.id));
-  const groupPositionId = mainPositionOf(worked, facts.positionOrder);
+  // Un ajustement ne change pas un salarié de groupe : sa ligne resterait introuvable (US-072).
+  const calculated = facts.shifts.filter((planned) =>
+    planned.calculatedEmployeeIds.includes(employee.id),
+  );
+  const groupPositionId = mainPositionOf(calculated, facts.positionOrder);
   const cellsByDate = new Map<string, TeamCell[]>();
   let plannedMinutes = 0;
   for (const planned of worked) {
@@ -102,7 +112,7 @@ function teamRow(
     employeeId: employee.id,
     name,
     groupPositionId,
-    groupPositionName: worked.find((planned) => planned.shift.positionId === groupPositionId)
+    groupPositionName: calculated.find((planned) => planned.shift.positionId === groupPositionId)
       ?.positionName,
     positionsLabel: positionNames.length === 0 ? 'Non planifié' : positionNames.join(' · '),
     qualifications,

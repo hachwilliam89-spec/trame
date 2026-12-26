@@ -69,6 +69,17 @@ export function shortDayLabel(isoDate: string): string {
   return SHORT_DAY.format(toUtcMidnight(isoDate));
 }
 
+const DAY_AND_MONTH = new Intl.DateTimeFormat('fr-FR', {
+  day: 'numeric',
+  month: 'long',
+  timeZone: 'UTC',
+});
+
+/** Un jour civil dans une phrase : `9 décembre`. */
+export function dayAndMonthLabel(isoDate: string): string {
+  return DAY_AND_MONTH.format(toUtcMidnight(isoDate));
+}
+
 /** Un jour civil et son mois, pour une date hors de la semaine : `mer. 9 déc.`. */
 export function shortDateLabel(isoDate: string): string {
   return SHORT_DATE.format(toUtcMidnight(isoDate));

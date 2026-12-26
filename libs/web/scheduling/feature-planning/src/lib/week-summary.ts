@@ -16,8 +16,9 @@ export interface WeekSummary {
   plannedMinutes: number;
   /** Règles que le moteur a vérifiées pour ce planning : six pour une génération d'avant US-033. */
   checkedRulesCount: number;
-  /** `7 règles`, `1 règle`. */
+  /** `7 règles`, `1 règle` ; `6 / 7` quand un ajustement laisse des heures à compléter. */
   checkedRulesLabel: string;
+  hasRuleToReview: boolean;
   /** `Proposé par le moteur · 4,2 s`. */
   engineLabel: string | undefined;
 }
@@ -32,6 +33,7 @@ export function weekSummary(
   generation: ScheduleGenerationV1,
   rows: CoverageRow[],
   coverage: CoverageSummary,
+  rulesToReview = 0,
 ): WeekSummary {
   let missingPlaces = 0;
   let plannedMinutes = 0;
@@ -50,9 +52,15 @@ export function weekSummary(
     plannedHoursLabel: durationLabel(plannedMinutes),
     plannedMinutes,
     checkedRulesCount,
-    checkedRulesLabel: `${checkedRulesCount} règle${checkedRulesCount > 1 ? 's' : ''}`,
+    checkedRulesLabel: checkedRulesLabel(checkedRulesCount, rulesToReview),
+    hasRuleToReview: rulesToReview > 0,
     engineLabel: outcome === undefined ? undefined : engineLabel(outcome.solveSeconds),
   };
+}
+
+function checkedRulesLabel(checked: number, toReview: number): string {
+  if (toReview > 0) return `${checked - toReview} / ${checked}`;
+  return `${checked} règle${checked > 1 ? 's' : ''}`;
 }
 
 /**
