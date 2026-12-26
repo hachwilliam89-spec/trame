@@ -97,3 +97,37 @@ invente pas.
   faits, écritures, arrêts, précisions et séparation des ensembles.
 - `main.spec.ts` : vrai processus CLI, fichiers temporaires, codes de sortie, rapport et
   erreurs de saisie. Aucun accès réseau ni clé requis.
+
+## Phrases du manager — premier usage de Jev
+
+Kim a choisi le premier usage le 26 décembre 2026 : le bouton « Trouver une solution » avec une
+courte phrase. Le plan, les seuils et les scénarios validés sont dans
+l'[issue #24](https://github.com/hachwilliam89-spec/trame/issues/24#issuecomment-8080227799).
+Ce second banc, dans `src/sentences/`, prépare la comparaison entre Jev, Mistral et une règle par
+mots-clés. Il n'appelle encore aucun modèle.
+
+```bash
+pnpm nx run assistant-evaluation:sentences
+```
+
+Chaque phrase fictive attend une action parmi cinq : revoir un besoin, décaler un créneau,
+revenir vers la limite légale d'une règle, demander une précision ou s'arrêter. Les trois premières
+désignent aussi un manque, un créneau ou une règle de la situation, jamais une valeur.
+
+| Ensemble      | Phrases | Règle par mots-clés, version `2026-12-26.1` |
+| ------------- | ------- | ------------------------------------------- |
+| `calibration` | 20      | 19 bonnes actions                           |
+| `evaluation`  | 40      | 13 bonnes actions                           |
+
+- **Régler sur `calibration` seulement.** Une méthode corrigée d'après ses erreurs sur `evaluation`
+  ne serait plus mesurée honnêtement. Changer une phrase change `sentenceSetVersion`.
+- **Seuils** (`judge-method.ts`) : au moins 9 bonnes actions sur 10 réponses, et au moins 15 points
+  d'avance sur les mots-clés. Une abstention ne compte pas comme une réponse, mais elle compte comme
+  une phrase non comprise dans l'avance.
+- **Réponse hors de la liste** : comptée à part (`forbidden`). TRame devra la refuser.
+- **Noms** : les noms connus sont remplacés par des repères avant la décision. Un nom mal écrit
+  passe : ce banc n'utilise donc que des phrases fictives.
+
+Limite : les phrases et les mots-clés ont le même auteur. Les phrases de mesure évitent souvent les
+mots attendus, ce qui désavantage la règle simple. Le seuil des 9 bonnes actions sur 10 compte donc
+plus que l'avance.

@@ -2,6 +2,7 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "entry": [
     "tools/assistant-evaluation/src/main.ts",
+    "tools/assistant-evaluation/src/sentences-main.ts",
     "apps/api/src/main.ts",
     "apps/api/src/load-demo.ts",
     "apps/web/src/main.ts",

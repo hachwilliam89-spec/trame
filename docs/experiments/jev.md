@@ -20,6 +20,15 @@ le planning et ne décide pas de sa conformité. Les disponibilités, habilitati
 droits et résultats de la PE viennent des composants métier ; on ne les fait pas
 redéduire par le modèle.
 
+## Premier usage retenu le 26 décembre 2026
+
+Kim a choisi le bouton « Trouver une solution » avec une courte phrase du manager. Le moteur
+recalcule d'abord ; s'il reste un manque, le modèle lit la phrase et choisit une action dans une
+liste fermée. Le choix du remplaçant reste au moteur, qui le fait déjà. Le plan en trois PR, les
+seuils et les dix scénarios validés sont dans
+l'[issue #24](https://github.com/hachwilliam89-spec/trame/issues/24#issuecomment-8080227799) ;
+ils précisent le plan ci-dessous. L'IA de comparaison est Mistral Small 4.
+
 ## Plan en petites étapes
 
 1. **Préparer le banc d'essai** : cas fictifs versionnés, actions autorisées et résultats
