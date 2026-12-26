@@ -2,6 +2,7 @@ export * from './auth/role.v1';
 export * from './common/page.v1';
 export * from './demand/weekly-coverage.v1';
 export * from './demo/assistant-authorization.v1';
+export * from './demo/assistant-change.v1';
 export * from './demo/assistant-context.v1';
 export * from './demo/assistant-planning.v1';
 export * from './demo/demo-scenario-import.v1';

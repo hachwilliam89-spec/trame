@@ -160,6 +160,7 @@ describe('assistant branché sur la démonstration, sur PostgreSQL (#168)', () =
       'read_planning',
       'read_coverage',
       'read_constraints',
+      'check_change',
     ]);
     for (const { annotations } of tools) {
       expect(annotations).toMatchObject({ readOnlyHint: true, openWorldHint: false });

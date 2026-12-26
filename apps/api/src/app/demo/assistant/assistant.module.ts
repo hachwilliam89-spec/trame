@@ -7,7 +7,7 @@ import {
 } from '@trame/api/organization/application';
 import { OrganizationModule } from '@trame/api/organization/infrastructure';
 import { GetSiteRuleParameters } from '@trame/api/rules/application';
-import { GetCurrentPlanning } from '@trame/api/scheduling/application';
+import { CheckAdjustments, GetCurrentPlanning } from '@trame/api/scheduling/application';
 import { ListContracts, ListEmployees, ListWeekAbsences } from '@trame/api/staff/application';
 import { CLOCK } from '@trame/platform/clock';
 import { rulesModule, staffModule } from '../../context-modules';
@@ -18,6 +18,7 @@ import { DEMO_SESSIONS } from '../access/demo-session.controller';
 import { ReadAssistantCatalog } from './assistant-catalog';
 import { AssistantReaders } from './assistant-readers';
 import { AssistantServerFactory } from './assistant-server.factory';
+import { CheckAssistantChange } from './check-assistant-change';
 import { McpController } from './mcp.controller';
 import { ReadAssistantConstraints } from './read-assistant-constraints';
 import { ReadAssistantContext } from './read-assistant-context';
@@ -50,7 +51,7 @@ import { ReadAssistantPlanning } from './read-assistant-planning';
     },
     {
       provide: ReadAssistantCatalog,
-      inject: [ListPositions, ListShiftTemplates, ListEmployees],
+      inject: [ListPositions, ListShiftTemplates, ListSkills, ListEmployees],
       useFactory: (...useCases: ConstructorParameters<typeof ReadAssistantCatalog>) =>
         new ReadAssistantCatalog(...useCases),
     },
@@ -73,12 +74,19 @@ import { ReadAssistantPlanning } from './read-assistant-planning';
         new ReadAssistantConstraints(...useCases),
     },
     {
+      provide: CheckAssistantChange,
+      inject: [GetCurrentPlanning, ReadAssistantCatalog, CheckAdjustments],
+      useFactory: (...useCases: ConstructorParameters<typeof CheckAssistantChange>) =>
+        new CheckAssistantChange(...useCases),
+    },
+    {
       provide: AssistantReaders,
       inject: [
         ReadAssistantContext,
         ReadAssistantPlanning,
         ReadAssistantCoverage,
         ReadAssistantConstraints,
+        CheckAssistantChange,
       ],
       useFactory: (...readers: ConstructorParameters<typeof AssistantReaders>) =>
         new AssistantReaders(...readers),

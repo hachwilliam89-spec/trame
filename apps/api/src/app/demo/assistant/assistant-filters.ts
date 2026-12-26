@@ -5,7 +5,7 @@ import type { AssistantCatalog } from './assistant-catalog';
 const DAYS_FROM_MONDAY_TO_SUNDAY = 6;
 
 /** Demande que l'assistant peut corriger : le message dit ce qui est accepté. */
-export class InvalidAssistantFilterError extends Error {}
+export class InvalidAssistantRequestError extends Error {}
 
 export interface AssistantFilters {
   day?: string | undefined;
@@ -39,7 +39,7 @@ function dayOf(day: string | undefined, weekStartsOn: Temporal.PlainDate): strin
   const weekEndsOn = weekStartsOn.add({ days: DAYS_FROM_MONDAY_TO_SUNDAY });
   const isBeforeTheWeek = Temporal.PlainDate.compare(day, weekStartsOn) < 0;
   if (isBeforeTheWeek || Temporal.PlainDate.compare(day, weekEndsOn) > 0) {
-    throw new InvalidAssistantFilterError(
+    throw new InvalidAssistantRequestError(
       `Ce jour est hors de la semaine préparée. Jours acceptés : du ${weekStartsOn.toString()} au ${weekEndsOn.toString()}.`,
     );
   }
@@ -56,7 +56,7 @@ function positionIdOf(
   const id = idOf(position, positionNames);
   if (id === undefined) {
     const accepted = Array.from(positionNames.values(), (name) => `« ${name} »`).join(', ');
-    throw new InvalidAssistantFilterError(`Poste inconnu. Postes acceptés : ${accepted}.`);
+    throw new InvalidAssistantRequestError(`Poste inconnu. Postes acceptés : ${accepted}.`);
   }
   return id;
 }
@@ -72,7 +72,7 @@ function employeeIdOf(
   if (id === undefined) {
     const references = [...employeeReferences.values()];
     const accepted = `${references.at(0) ?? 'aucun'} à ${references.at(-1) ?? 'aucun'}`;
-    throw new InvalidAssistantFilterError(`Salarié inconnu. Repères acceptés : ${accepted}.`);
+    throw new InvalidAssistantRequestError(`Salarié inconnu. Repères acceptés : ${accepted}.`);
   }
   return id;
 }
