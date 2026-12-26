@@ -1,6 +1,6 @@
 # ADR-0041 — Production sur le VPS partagé : promue du staging, fermée par sa configuration
 
-- **Statut** : Proposé (2026-12-25). Plan validé par Kim le même jour. Précise ADR-0011, ADR-0016 et US-005 C, et remplace le mode de fermeture prévu par ADR-0025.
+- **Statut** : Accepté (2026-12-26), proposé le 2026-12-25. Plan validé par Kim le même jour. Précise ADR-0011, ADR-0016 et US-005 C, et remplace le mode de fermeture prévu par ADR-0025.
 - **Contexte** :
   - La démonstration publique doit ouvrir au plus tard le 3 janvier 2027. Kim n'a pas d'autre serveur que le VPS du staging (6 vCPU, 11,4 Gio), qui héberge aussi KCD Formes et Équilibre.
   - Le 25 décembre 2026, 9 Gio étaient disponibles, staging en service. C'est un relevé ponctuel, pas un essai en charge.

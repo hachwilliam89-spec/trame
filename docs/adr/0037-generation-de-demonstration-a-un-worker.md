@@ -1,6 +1,6 @@
 # ADR-0037 — Génération de démonstration : un worker CP-SAT et une graine fixe
 
-- **Statut** : Proposé (2026-11-16). Exception à ADR-0020 (« mode déterministe réservé aux tests et aux benchmarks ») pour la génération du jalon 1 (US-061, PR 6a).
+- **Statut** : Accepté (2026-12-26), proposé le 2026-11-16. Exception à ADR-0020 (« mode déterministe réservé aux tests et aux benchmarks ») pour la génération du jalon 1 (US-061, PR 6a).
 - **Contexte** :
   - ADR-0020 garantit la reproductibilité par le stockage du problème, des paramètres et de la solution. Une nouvelle résolution identique n'y est attendue qu'avec un seul worker, réservé aux tests et aux benchmarks.
   - La démo du jalon 1 planifie douze salariés sur une semaine : CP-SAT conclut en moins d'une seconde, loin de la limite de 30 s du cadrage.

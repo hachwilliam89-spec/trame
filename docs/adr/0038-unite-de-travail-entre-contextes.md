@@ -1,6 +1,6 @@
 # ADR-0038 — Unité de travail entre contextes : une transaction, assemblée explicitement
 
-- **Statut** : Proposé (2026-11-17). Préparé pour le jeu de démonstration du jalon 1 (US-061, PR 7a).
+- **Statut** : Accepté (2026-12-26), proposé le 2026-11-17. Préparé pour le jeu de démonstration du jalon 1 (US-061, PR 7a).
 - **Contexte** :
   - Le jeu de démonstration écrit dans trois contextes par leurs use cases publics : un site, ses compétences, ses postes et ses créneaux (`organization`), douze employés et leurs contrats (`staff`), puis les besoins de la semaine (`demand`). Un chargement interrompu ne doit laisser aucune donnée partielle.
   - Chaque dépôt utilisait le client partagé `PrismaService`. Quatre d'entre eux ouvraient leur propre transaction : employés et postes avec `$transaction([...])`, contrats et besoins avec une transaction interactive. Le test d'intégration de cette PR le montre : une erreur survenue après la dernière écriture laissait une ligne dans chacune des dix tables touchées.
