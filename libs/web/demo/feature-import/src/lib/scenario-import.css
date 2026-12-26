@@ -1,0 +1,150 @@
+/* Fenêtre d'import d'une équipe dans la démonstration (US-096). */
+tr-scenario-import dialog {
+  width: min(560px, calc(100vw - 36px));
+  max-height: calc(100dvh - 36px);
+  margin: auto;
+  padding: var(--space-6);
+  border: 0;
+  border-top: 6px solid var(--brand-warp);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+}
+tr-scenario-import dialog::backdrop {
+  background: #111524b8;
+}
+tr-scenario-import h2 {
+  font-size: 22px;
+  /* Reçoit le focus à chaque étape, sans être une commande. */
+  outline: none;
+}
+tr-demo-bar tr-scenario-import .notice {
+  margin: 0 0 var(--space-4);
+}
+tr-scenario-import :is(.import-steps, .import-problems) {
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  list-style: none;
+}
+tr-scenario-import .import-steps li {
+  display: flex;
+  gap: 14px;
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--line);
+}
+tr-scenario-import .import-steps strong {
+  font-weight: 600;
+}
+tr-scenario-import :is(.import-steps p, .import-note) {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 20px;
+}
+tr-scenario-import dialog > .import-note {
+  margin-bottom: var(--space-4);
+}
+tr-scenario-import dialog > .actions + .import-note {
+  margin: var(--space-4) 0 0;
+}
+tr-scenario-import .import-number {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 16px;
+  font-weight: 500;
+}
+/* Comme la progression du calcul : plein quand c'est fini, vide sinon. */
+tr-scenario-import .import-node {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin-top: 6px;
+  box-shadow: inset 0 0 0 2px var(--brand-weft);
+}
+tr-scenario-import .import-node.done {
+  background: var(--brand-warp);
+  box-shadow: none;
+}
+tr-scenario-import .import-template {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--brand-warp);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+tr-scenario-import .import-file {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+tr-scenario-import .import-problems {
+  border-bottom: 1px solid var(--line);
+}
+tr-scenario-import .import-problems li {
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--line);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+tr-scenario-import .import-problems p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  margin: 0 0 var(--space-1);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 20px;
+}
+tr-scenario-import .import-problems strong {
+  color: var(--error);
+  font-weight: 600;
+}
+tr-scenario-import .import-totals {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0 0 var(--space-4);
+}
+/* Le chiffre se lit d'abord à l'écran ; le HTML impose le libellé avant sa valeur. */
+tr-scenario-import .import-totals > div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  padding: var(--space-3) 14px;
+  border-radius: var(--radius-sm);
+  background: var(--soft);
+}
+tr-scenario-import .import-totals dd {
+  margin: 0;
+  text-align: left;
+  font-family: var(--font-mono);
+  font-size: 24px;
+  font-weight: 500;
+  line-height: 30px;
+}
+tr-scenario-import .import-totals dt {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+tr-scenario-import .import-secondary {
+  min-height: 44px;
+  padding: 10px 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 500;
+}
+@media (max-width: 650px) {
+  tr-scenario-import dialog {
+    padding: 22px 20px;
+  }
+  tr-scenario-import .import-totals {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

@@ -2,7 +2,12 @@
   <p>
     <strong>Votre démonstration</strong> · données fictives, disponibles jusqu’au {{ endLabel() }}
   </p>
-  <button type="button" class="demo-reset" (click)="ask()">Revenir au scénario initial</button>
+  <div class="demo-bar-actions">
+    <button type="button" class="demo-reset" (click)="importDialog.open()">
+      Importer mon équipe
+    </button>
+    <button type="button" class="demo-reset" (click)="ask()">Revenir au scénario initial</button>
+  </div>
 </div>
 @if (notice(); as notice) {
 <div [class]="'notice ' + notice.tone" role="alert">
@@ -32,3 +37,4 @@
     </button>
   </div>
 </dialog>
+<tr-scenario-import #importDialog [endLabel]="endLabel()" (imported)="openPlanning($event)" />

@@ -10,6 +10,7 @@ import {
 import { Router } from '@angular/router';
 import type { DemoSessionV1 } from '@trame/shared/contracts/demo';
 import { DemoVisit } from '@trame/web/auth/data-access';
+import { ScenarioImportDialog } from '@trame/web/demo/feature-import';
 import { demoPlanningQuery } from './demo-address';
 import { resetNotice } from './demo-notice';
 
@@ -21,9 +22,10 @@ const END_FORMAT = new Intl.DateTimeFormat('fr-FR', {
   minute: '2-digit',
 });
 
-/** Bandeau du visiteur : données fictives, fin de la démonstration, retour au scénario initial. */
+/** Bandeau du visiteur : données fictives, fin de la démonstration, import et retour au scénario initial. */
 @Component({
   selector: 'tr-demo-bar',
+  imports: [ScenarioImportDialog],
   templateUrl: './demo-bar.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -61,7 +63,11 @@ export class DemoBar {
   protected async reset(): Promise<void> {
     const session = await this.visit.reset();
     this.close();
-    if (session === undefined) return;
+    if (session !== undefined) await this.openPlanning(session);
+  }
+
+  /** L'entrepôt a changé : l'ancienne adresse désigne des données effacées. */
+  protected async openPlanning(session: DemoSessionV1): Promise<void> {
     await this.router.navigate(['/planning'], { queryParams: demoPlanningQuery(session) });
   }
 }

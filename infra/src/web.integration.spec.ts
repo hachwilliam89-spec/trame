@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 import {
   chromium,
   devices,
@@ -27,6 +28,11 @@ import { launchTestBrowser } from './lib/test-browser';
 
 /** Organisation des comptes de développement (`infra/keycloak/trame-realm.json`). */
 const DEV_ORGANIZATION_ID = '019a4ac0-0000-7000-8000-000000000001';
+
+/** Le modèle d'import, où un repère est remplacé par « Julie Martin » (US-096). */
+const FILE_WITH_A_NAME = fileURLToPath(
+  new URL('../../libs/web/demo/data-access/src/lib/fixtures/nom-de-salarie.xlsx', import.meta.url),
+);
 
 describe('Front Guidé construit et chaîne réelle', () => {
   let demo: LoadedDemo;
@@ -261,6 +267,83 @@ describe('Front Guidé construit et chaîne réelle', () => {
         await page.waitForURL((url) => url.href !== firstAddress);
         await page.locator('.week-grid').waitFor({ timeout: 60_000 });
         expect(errors).toEqual([]);
+      } finally {
+        await browser.close();
+      }
+    }, 180_000);
+  }
+
+  /** Le modèle, tel que le visiteur le télécharge, prêt à être choisi dans la fenêtre d'import. */
+  async function downloadTemplate(page: Page) {
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('link', { name: 'Télécharger le modèle Excel' }).click(),
+    ]);
+    const chunks: Buffer[] = [];
+    for await (const chunk of await download.createReadStream()) chunks.push(Buffer.from(chunk));
+    return {
+      name: download.suggestedFilename(),
+      mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      buffer: Buffer.concat(chunks),
+    };
+  }
+
+  for (const [name, browserType] of [
+    ['Chromium', chromium],
+    ['Firefox', firefox],
+    ['WebKit', webkit],
+  ] as const) {
+    it(`${name} : un visiteur importe son équipe depuis le modèle Excel (US-096)`, async () => {
+      const browser: Browser = await launchTestBrowser(browserType);
+      const context = await browser.newContext({ ignoreHTTPSErrors: true });
+      const page = await context.newPage();
+      const problems: string[] = [];
+      const importRequests: string[] = [];
+      page.on('pageerror', (error) => problems.push(error.message));
+      page.on('request', (request) => {
+        const { pathname } = new URL(request.url());
+        if (pathname.includes('/scenario-import')) importRequests.push(pathname);
+      });
+      try {
+        await page.goto(demoWeb.origin);
+        await page.getByRole('button', { name: 'Essayer la démo' }).click();
+        await page.locator('.week-grid').waitFor({ timeout: 60_000 });
+        const firstAddress = page.url();
+        const opener = page.getByRole('button', { name: 'Importer mon équipe' });
+
+        // Au clavier : la fenêtre s'ouvre, Échap la ferme et rend la main au bouton.
+        await opener.focus();
+        await page.keyboard.press('Enter');
+        await page.getByRole('dialog', { name: 'Importer votre équipe' }).waitFor();
+        await noViolations(page);
+        await page.keyboard.press('Escape');
+        await page.getByRole('dialog').waitFor({ state: 'hidden' });
+        expect(await opener.evaluate((button) => button === document.activeElement)).toBe(true);
+
+        await opener.click();
+        const template = await downloadTemplate(page);
+        const field = page.getByLabel('Fichier Excel rempli');
+        await field.setInputFiles(FILE_WITH_A_NAME);
+        const correction = page.getByRole('dialog', { name: '1 point à corriger' });
+        await correction.getByText('Aucun nom.').waitFor();
+        await noViolations(page);
+        expect(importRequests).toEqual([]);
+
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.emulateMedia({ colorScheme: 'dark' });
+        await field.setInputFiles(template);
+        const confirmation = page.getByRole('dialog', { name: 'Remplacer votre scénario ?' });
+        await confirmation.getByText('Absence prévue : 1 jour entier.').waitFor();
+        await noViolations(page);
+        expect(await overflowsHorizontally(page)).toBe(false);
+        expect(page.url()).toBe(firstAddress);
+
+        await confirmation.getByRole('button', { name: 'Remplacer et calculer' }).click();
+        await page.waitForURL((url) => url.href !== firstAddress);
+        await page.locator('.week-facts').waitFor({ timeout: 60_000 });
+        expect(await page.locator('.week-facts dd').first().innerText()).toMatch(/^45\s*\/\s*45$/);
+        await page.getByText('Salarié S01').first().waitFor();
+        expect(problems).toEqual([]);
       } finally {
         await browser.close();
       }

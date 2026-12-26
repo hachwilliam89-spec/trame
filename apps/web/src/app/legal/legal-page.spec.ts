@@ -8,6 +8,7 @@ import {
   type WebIdentity,
   WebSession,
 } from '@trame/web/auth/data-access';
+import { ScenarioImport } from '@trame/web/demo/data-access';
 import {
   ComparisonState,
   DiagnosticState,
@@ -81,6 +82,7 @@ describe('Mentions légales (US-093)', () => {
             failure: signal(undefined),
           },
         },
+        { provide: ScenarioImport, useValue: { step: signal({ kind: 'choosing' }) } },
         { provide: DiagnosticState, useValue: idleState() },
         { provide: PlanningState, useValue: idleState() },
         { provide: ComparisonState, useValue: idleState() },
@@ -112,6 +114,7 @@ describe('Mentions légales (US-093)', () => {
     expect(title()).toBe('Mentions légales');
     expect(page.textContent).toContain('William Hach');
     expect(page.textContent).toContain('OVH SAS');
+    expect(page.textContent).toContain('Si vous importez un fichier Excel');
     expect(page.querySelector('tr-landing-page')).toBeNull();
     expect(page.textContent).not.toContain('Se déconnecter');
   });
