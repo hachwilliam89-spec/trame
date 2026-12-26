@@ -52,6 +52,16 @@ const VALID_FILE: ScenarioFileReading = {
   },
 };
 
+const account: IdentityDriver = {
+  ...anonymousDriver,
+  initialize: async () => true,
+  identity: () => ({
+    subject: 'compte',
+    organizationId: '0190f0a0-0000-7000-8000-0000000000a1',
+    roles: ['manager'],
+  }),
+};
+
 /** Une façade de page, sans donnée : ces tests portent sur la coque. */
 function idleState() {
   return {
@@ -71,6 +81,20 @@ function idleState() {
     absences: signal(undefined),
     slots: signal(undefined),
     saving: signal(false),
+  };
+}
+
+/** Un entrepôt sans calcul : l'en-tête de la semaine s'affiche, avec ses boutons. */
+function openedPlanning() {
+  return {
+    ...idleState(),
+    phase: signal('ready'),
+    catalog: signal({
+      site: { name: 'Entrepôt' },
+      employees: [],
+      positions: [],
+      shiftTemplates: [],
+    }),
   };
 }
 
@@ -114,7 +138,7 @@ describe('Parcours du visiteur (US-021)', () => {
 
   afterEach(() => page.remove());
 
-  async function openApp(isDemoOpen = true): Promise<void> {
+  async function openApp(isDemoOpen = true, address = '/'): Promise<void> {
     let count = 0;
     const visit = new DemoVisit(api, web, () => `cle-${(count += 1)}`, isDemoOpen);
     await visit.restore();
@@ -126,12 +150,12 @@ describe('Parcours du visiteur (US-021)', () => {
         { provide: DemoVisit, useValue: visit },
         { provide: ScenarioImport, useValue: scenarioImportFor(visit) },
         { provide: DiagnosticState, useValue: idleState() },
-        { provide: PlanningState, useValue: idleState() },
+        { provide: PlanningState, useValue: openedPlanning() },
         { provide: ComparisonState, useValue: idleState() },
         { provide: ScenarioState, useValue: idleState() },
       ],
     }).compileComponents();
-    await TestBed.inject(Router).navigateByUrl('/');
+    await TestBed.inject(Router).navigateByUrl(address);
     fixture = TestBed.createComponent(App);
     page = fixture.nativeElement as HTMLElement;
     document.body.append(page);
@@ -257,7 +281,7 @@ describe('Parcours du visiteur (US-021)', () => {
   it('Import d’une équipe : le nouvel entrepôt remplace celui de l’adresse', async () => {
     await enterDemo();
 
-    await press('Importer mon équipe');
+    await press('Importer un fichier Excel');
     const dialog = page.querySelector('tr-scenario-import dialog') as HTMLDialogElement;
     expect(dialog.open).toBe(true);
     const field = dialog.querySelector('input[type=file]') as HTMLInputElement;
@@ -268,6 +292,26 @@ describe('Parcours du visiteur (US-021)', () => {
 
     expect(dialog.open).toBe(false);
     expect(TestBed.inject(Router).url).toBe(RENEWED_ADDRESS);
+    // Le bouton pressé a pu disparaître avec l'ancien entrepôt : la lecture reprend au planning.
+    expect(document.activeElement).toBe(page.querySelector('tr-planning-route'));
+  });
+
+  it('Import d’une équipe : le bouton est sur le planning, avant « Modifier le scénario »', async () => {
+    await enterDemo();
+
+    const actions = Array.from(page.querySelectorAll('.week-heading button')).map(text);
+    expect(actions).toEqual(['Importer un fichier Excel', 'Modifier le scénario']);
+    expect(text(page.querySelector('tr-demo-bar'))).not.toContain('Importer');
+  });
+
+  it('Import d’une équipe : un compte ne voit pas le bouton sur son planning', async () => {
+    web = new WebSession(account);
+    await web.initialize();
+    await openApp(true, FIRST_ADDRESS);
+
+    const actions = Array.from(page.querySelectorAll('.week-heading button')).map(text);
+    expect(actions).toEqual(['Modifier le scénario']);
+    expect(page.querySelector('tr-scenario-import')).toBeNull();
   });
 
   it('Retour en échec : le scénario actuel reste ouvert, et l’écran le dit', async () => {
