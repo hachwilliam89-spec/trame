@@ -19,6 +19,7 @@ import { foundLabel, matchesEmployee } from './employee-search';
 import type { DisplayedDay, PlanningView } from './planning-view';
 import { followedMedia } from './followed-media';
 import type { GridChanges } from './planning-versions';
+import type { ProposedCells } from './proposal/proposal-view';
 import type { TeamGroup } from './team-groups';
 import type { TeamCell, TeamRow } from './team-view';
 import { WeekCoverage } from './week-coverage';
@@ -67,6 +68,8 @@ export class TeamGrid {
   readonly target = input<AdjustmentTarget>();
   /** Pendant un glisser-déposer : le jour concerné et le verdict de chaque personne. */
   readonly dropZone = input<DropZone>();
+  /** Les cases qu'un changement proposé par un assistant toucherait (#168). */
+  readonly proposed = input<ProposedCells>();
   readonly adjustRequested = output<void>();
   readonly picked = output<PickedCell>();
 
@@ -76,7 +79,11 @@ export class TeamGrid {
     this.view();
     return undefined;
   });
-  private readonly chosenDay = signal<string | undefined>(undefined);
+  /** Une proposition amène à son jour ; ensuite, le jour reste celui que la personne lit. */
+  private readonly chosenDay = linkedSignal<string | undefined, string | undefined>({
+    source: () => this.proposed()?.firstDate,
+    computation: (proposedDay, previous) => proposedDay ?? previous?.value,
+  });
   private readonly adjustButton = viewChild<ElementRef<HTMLButtonElement>>('adjustButton');
   private readonly closeButton = viewChild<ElementRef<HTMLButtonElement>>('closeButton');
   private readonly searchField = viewChild<ElementRef<HTMLInputElement>>('searchField');

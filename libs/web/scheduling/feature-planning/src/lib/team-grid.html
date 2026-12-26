@@ -169,8 +169,9 @@
         }
       </th>
       @for (entry of visibleDays(); track entry.day.date) { @let marks =
-      changes()?.cells.get(row.employeeId + '/' + entry.day.date); @let verdict = dropVerdict(row,
-      entry.day.date);
+      changes()?.cells.get(row.employeeId + '/' + entry.day.date); @let proposal =
+      proposed()?.labels?.get(row.employeeId + '/' + entry.day.date); @let verdict =
+      dropVerdict(row, entry.day.date);
       <td
         [trDropTarget]="{ date: entry.day.date, employeeId: row.employeeId }"
         [class.can-drop]="verdict?.isPossible"
@@ -179,6 +180,7 @@
         [class.closed]="!entry.day.hasNeeds"
         [class.changed-cell]="marks"
         [class.before-cell]="marks && before()"
+        [class.proposed-cell]="proposal"
       >
         @for (absence of row.absences[entry.index]; track absence) {
         <span class="absence">{{ absence }}</span>
@@ -197,13 +199,15 @@
         </button>
         } @for (mark of marks; track $index) {
         <span class="change-count">{{ mark }}@if (before()) { à {{ changes()?.time }} }</span>
+        } @if (proposal) {
+        <span class="proposed-label">{{ proposal }}</span>
         } @if (verdict) {
         <span class="drop-verdict"
           >{{ verdict.isPossible ? '✓' : '✕' }}<span class="drop-label"
             >&#32;{{ verdict.label }}</span
           ></span
         >
-        } @if (!verdict && !marks && isUnplanned(row, entry.index)) {
+        } @if (!verdict && !marks && !proposal && isUnplanned(row, entry.index)) {
         <span class="rest meta" aria-hidden="true">—</span>
         <span class="visually-hidden"
           >{{ entry.day.hasNeeds ? 'Non planifié' : 'Sans besoin' }}</span

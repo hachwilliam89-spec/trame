@@ -15,6 +15,8 @@ import type {
 } from '@trame/shared/contracts/rules';
 import type {
   AdjustmentCheckV1,
+  AdjustmentProposalV1,
+  ApplyProposalRequestV1,
   AdjustScheduleRequestV1,
   ReviseScheduleDraftRequestV1,
   ScheduleAdjustmentV1,
@@ -119,4 +121,17 @@ export interface AdjustmentGateway {
     request: ReviseScheduleDraftRequestV1,
     signal: AbortSignal,
   ): Promise<ScheduleDraftV1>;
+  /** Applique un changement proposé par un assistant : il devient un ajustement comme les autres. */
+  applyProposal(
+    generationId: string,
+    proposalId: string,
+    request: ApplyProposalRequestV1,
+    signal: AbortSignal,
+  ): Promise<ScheduleDraftV1>;
+}
+
+/** Les changements proposés par un assistant, que seule une personne applique ou refuse (#168). */
+export interface ProposalGateway {
+  proposals(generationId: string, signal: AbortSignal): Promise<AdjustmentProposalV1[]>;
+  dismissProposal(proposalId: string, signal: AbortSignal): Promise<void>;
 }

@@ -4,6 +4,7 @@ import {
   scheduleDraftV1,
   type AdjustmentCheckV1,
   type AdjustScheduleRequestV1,
+  type ApplyProposalRequestV1,
   type ReviseScheduleDraftRequestV1,
   type ScheduleAdjustmentV1,
   type ScheduleDraftV1,
@@ -51,6 +52,16 @@ export class AdjustmentApi extends ApiClient implements AdjustmentGateway {
     signal: AbortSignal,
   ): Promise<ScheduleDraftV1> {
     const path = `${draftPath(generationId)}/${revision}`;
+    return draftOf(generationId, await this.send('POST', path, request, signal));
+  }
+
+  async applyProposal(
+    generationId: string,
+    proposalId: string,
+    request: ApplyProposalRequestV1,
+    signal: AbortSignal,
+  ): Promise<ScheduleDraftV1> {
+    const path = `/adjustment-proposals/${encodeURIComponent(proposalId)}/apply`;
     return draftOf(generationId, await this.send('POST', path, request, signal));
   }
 }

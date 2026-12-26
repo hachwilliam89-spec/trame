@@ -100,6 +100,13 @@ export class AdjustmentState {
     );
   }
 
+  /** Applique un changement proposé par un assistant (#168) ; il s'annule comme les autres. */
+  applyProposal(proposalId: string): Promise<boolean> {
+    return this.write((generationId, expectedVersion, signal) =>
+      this.api.applyProposal(generationId, proposalId, { expectedVersion }, signal),
+    );
+  }
+
   /** Oublie une vérification en cours ou terminée : le choix qui l'a demandée n'est plus affiché. */
   forgetChecks(): void {
     this.verification.abort();

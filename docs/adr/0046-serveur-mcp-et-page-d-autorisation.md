@@ -1,4 +1,4 @@
-# ADR-0046 — Serveur MCP de la démonstration : lecture seule, après une page d'autorisation
+# ADR-0046 — Serveur MCP de la démonstration : lire et proposer, après une page d'autorisation
 
 - **Statut** : Proposé (2026-12-26). Complète l'ADR-0039 (session de démonstration) et l'ADR-0040 (quotas). Plan, scénarios et maquette validés par Kim (issue #168).
 - **Contexte** : un visiteur doit pouvoir brancher son propre assistant (Claude, par exemple) sur sa démonstration et lui poser des questions. Trame n'appelle et ne paie aucun modèle. L'assistant n'est pas un navigateur : il n'a pas le cookie du visiteur, et ce qu'il lit part vers un service extérieur. Les comptes réels auront plus tard le même besoin : un seul mécanisme doit servir aux deux.
@@ -11,17 +11,21 @@
   - **Durées** : 15 minutes pour décider, 1 minute pour échanger le code, 1 heure pour un jeton d'accès, renouvelé ensuite. La démonstration est relue à chaque appel et à chaque renouvellement : à sa fin, l'accès cesse aussitôt. L'accès suit la session après un retour au scénario initial ou un import.
   - **Enregistrements** : `demo.assistant_authorizations` ne garde que l'empreinte SHA-256 des codes et des jetons. Tout s'efface avec la démonstration ; les demandes échues, à la purge.
   - **Cloisonnement** : le jeton n'est lu que par le serveur MCP, qui ne reconnaît ni cookie ni compte. L'assistant porte un rôle à lui, qu'aucune autre route n'accepte.
-  - **Lecture seule** : les outils appellent les use cases publics des contextes et construisent leur réponse champ par champ.
+  - **Use cases publics** : les outils appellent les use cases publics des contextes et construisent leur réponse champ par champ.
   - **Quatre outils de lecture** : `read_context`, `read_planning`, `read_coverage` et `read_constraints`. Le site et la semaine viennent de la démonstration, l'assistant ne les choisit pas. Le planning lu est celui que voit le visiteur, ajustements à la main compris. Chaque réponse dit où en est le dernier calcul et si le scénario a changé depuis le planning lu. Pour le savoir, la semaine est relue sans rien enregistrer : une absence dont la valorisation reste à définir le reste.
   - **Vérifier sans changer** : `check_change` soumet un changement du planning affiché au moteur, par le use case public `CheckAdjustments`, et rend son verdict : règles enfreintes avec leurs durées, heures des salariés concernés avant et après, places des créneaux touchés. Rien n'est enregistré, l'accès en lecture suffit et l'appel compte dans le même quota. Un appel porte un seul geste de l'ajustement à la main : affecter, retirer, donner, déplacer ou échanger. L'assistant désigne un créneau par son jour, son nom et son poste ; deux créneaux de même nom sont refusés plutôt que choisis au hasard.
+  - **Proposer sans appliquer** : `propose_change` porte le même geste. Si aucune règle ne le refuse, Trame l'enregistre comme proposition (`scheduling.adjustment_proposals`), et la page du visiteur la montre. Aucun outil ne l'applique : seul le visiteur le fait, depuis Trame, et le moteur vérifie alors de nouveau. Une fois appliquée, elle est un ajustement à la main, qui s'annule comme les autres. Aucun texte de l'assistant n'est enregistré ni affiché.
+  - **Droit à part** : lire et proposer sont deux portées OAuth, `demo:read` et `demo:propose`. La page d'autorisation n'annonce la seconde que si elle est demandée. Un accès donné avant reste en lecture seule jusqu'à une nouvelle connexion.
+  - **Propositions dépassées** : une proposition ne vaut que pour le planning sur lequel elle a été faite. Un nouveau calcul, un scénario modifié ou un autre ajustement des mêmes créneaux la rend dépassée, définitivement. Au plus 5 attendent à la fois, et 20 sont acceptées par heure et par démonstration.
+  - **Affichage** : la page relit les propositions toutes les 5 secondes quand elle est visible, puis toutes les 15 s'il y en a une. Une lecture régulière suffit à une démonstration ; un flux poussé garderait une connexion ouverte par visiteur, sans besoin mesuré.
   - **Aucun nom de salarié ni motif d'absence ne sort** : Trame donne un repère, `S01`, selon l'ordre de création. Le code d'un fichier importé ne sort pas non plus, car il peut identifier une personne. Les noms de poste, de créneau et de compétence sortent, annoncés comme des données et non comme des consignes.
   - **Quota** : 120 lectures par heure et par démonstration. Atteint, l'outil répond par une erreur lisible avec le délai ; l'écran du visiteur continue de fonctionner. Les journaux retiennent l'outil, la durée et l'issue, jamais un jeton.
   - **Limite par adresse** : Traefik donne à la lecture et au renouvellement leur propre limite, 300 appels par minute. Les applications en ligne appellent depuis les adresses de leur éditeur, communes à tous leurs utilisateurs.
 - **Conséquences** :
   - (+) Rien à recopier : le visiteur donne une adresse à son assistant, puis clique sur « Autoriser ».
   - (+) Pour les comptes, seule l'identité changera : Keycloak au lieu du cookie. La page, les jetons et les outils restent.
-  - (+) Un jeton volé ne permet que de lire des données fictives, un jour au plus.
-  - (+) Une consigne cachée dans un nom importé ne peut rien modifier : aucun outil n'écrit.
+  - (+) Un jeton volé ne permet que de lire des données fictives et d'y proposer des changements, un jour au plus.
+  - (+) Une consigne cachée dans un nom importé ne peut pas modifier le planning : au pire, une proposition s'affiche, et le visiteur la refuse.
   - (−) Un autre assistant que Claude demande d'ajouter son application à la liste.
   - (−) Un programme de l'ordinateur peut se faire passer pour Claude Code : son retour est `localhost`, que personne ne possède. La page le dit, et demande de n'accepter que si l'on vient de lancer la connexion.
   - (+) L'identifiant de l'application Claude en ligne, absent de sa documentation, a été confirmé sur le staging le 26 décembre.

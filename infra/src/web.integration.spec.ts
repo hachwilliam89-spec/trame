@@ -300,7 +300,7 @@ describe('Front Guidé construit et chaîne réelle', () => {
       client_id: 'https://claude.ai/oauth/mcp-oauth-client-metadata',
       redirect_uri: ASSISTANT_CALLBACK,
       response_type: 'code',
-      scope: 'demo:read',
+      scope: 'demo:read demo:propose',
       state: 'etat-du-client',
       resource: `${origin}/api/v1/mcp`,
       code_challenge: 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM',
@@ -337,7 +337,7 @@ describe('Front Guidé construit et chaîne réelle', () => {
         await noViolations(page);
 
         await page.getByRole('button', { name: 'Ouvrir une démo' }).click();
-        await page.getByRole('heading', { name: 'Autoriser Claude à lire ma démo ?' }).waitFor();
+        await page.getByRole('heading', { name: 'Autoriser Claude sur ma démo ?' }).waitFor();
         await noViolations(page);
         expect(await overflowsHorizontally(page)).toBe(false);
         await page.emulateMedia({ colorScheme: 'dark' });

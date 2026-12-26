@@ -17,6 +17,8 @@ import {
   DiagnosticState,
   PlanningApi,
   PlanningState,
+  ProposalApi,
+  ProposalState,
   ScenarioState,
   planningReturnAddress,
   rememberPlanningReturn,
@@ -74,6 +76,9 @@ async function startApplication(): Promise<void> {
   const adjustments = new AdjustmentState(
     new AdjustmentApi(() => session.token(), configuration.apiBasePath),
   );
+  const proposals = new ProposalState(
+    new ProposalApi(() => session.token(), configuration.apiBasePath),
+  );
   const comparison = new ComparisonState(planningApi);
   const scenario = new ScenarioState(planningApi);
   await bootstrapApplication(App, {
@@ -87,6 +92,7 @@ async function startApplication(): Promise<void> {
       { provide: DiagnosticState, useValue: diagnostic },
       { provide: PlanningState, useValue: planning },
       { provide: AdjustmentState, useValue: adjustments },
+      { provide: ProposalState, useValue: proposals },
       { provide: ComparisonState, useValue: comparison },
       { provide: ScenarioState, useValue: scenario },
     ],

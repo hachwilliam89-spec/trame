@@ -64,6 +64,16 @@ export function hoursToCompleteText(
   return `${facts.nameOf(violation.employeeId)}, ${measured} sur ${limit} au minimum`;
 }
 
+/** `Yanis Morel passerait à 21 h. Son contrat en demande 28 h au minimum.` */
+export function hoursWarning(
+  { employeeId, measure }: AdjustmentViolationV1,
+  facts: PlanningFacts,
+): string | undefined {
+  if (measure === null) return undefined;
+  const { measuredMinutes, limitMinutes } = measure;
+  return `${facts.nameOf(employeeId)} passerait à ${durationLabel(measuredMinutes)}. Son contrat en demande ${durationLabel(limitMinutes)} au minimum.`;
+}
+
 /** Une ligne pour chaque ajustement : `Mardi matin : Yanis Morel → Inès Fabre`. */
 export function adjustmentLabel(adjustment: ScheduleAdjustmentV1, facts: PlanningFacts): string {
   const [removed, otherRemoved] = adjustment.removed;

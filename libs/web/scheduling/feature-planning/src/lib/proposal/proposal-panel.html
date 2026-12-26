@@ -1,0 +1,125 @@
+<div class="adjustment-head">
+  <h2 #title id="proposal-title" tabindex="-1">{{ heading() }}</h2>
+  @if (session.isReviewing()) {
+  <button type="button" class="adjustment-secondary" (click)="hide()">Fermer</button>
+  }
+</div>
+<div class="adjustment-body">
+  <div role="alert">
+    @if (session.notice(); as notice) {
+    <div class="adjustment-note is-error">
+      <strong>{{ notice.title }}</strong>
+      <p>&#32;{{ notice.text }}</p>
+      @if (notice.remedy; as remedy) {
+      <button type="button" class="adjustment-secondary" (click)="solve(remedy.action)">
+        {{ remedy.label }}
+      </button>
+      }
+    </div>
+    }
+  </div>
+  @let proposal = session.current(); @if (session.applied(); as applied) { @if (isCompact()) {
+  <p>&#32;{{ applied.label }}</p>
+  } @else {
+  <div class="adjustment-note is-done">
+    <strong>Le planning est à jour</strong>
+    <p>&#32;{{ applied.label }}</p>
+  </div>
+  <p class="meta">Claude le saura à sa prochaine lecture. Vous pouvez encore revenir en arrière.</p>
+  } } @else if (proposal) { @if (isCompact()) {
+  <p>&#32;{{ proposal.isOutdated ? 'Le planning a changé depuis.' : proposal.sentence }}</p>
+  } @else { @if (session.count() > 1) {
+  <div class="proposal-position">
+    <p class="meta">Proposition {{ session.position() }} sur {{ session.count() }}</p>
+    <button
+      type="button"
+      class="adjustment-secondary"
+      [disabled]="session.isBusy()"
+      (click)="next()"
+    >
+      Suivante
+    </button>
+  </div>
+  } @if (proposal.isOutdated) {
+  <div class="adjustment-note">
+    <strong>Le planning a changé depuis</strong>
+    <p>
+      &#32;Cette proposition de Claude ne correspond plus au planning affiché. Elle n’a pas été
+      appliquée.
+    </p>
+  </div>
+  <p class="meta">Demandez à Claude d’en faire une nouvelle.</p>
+  } @else {
+  <h3>{{ proposal.heading }}</h3>
+  <ul class="proposal-moves">
+    @for (move of proposal.moves; track move.employeeId) {
+    <li>
+      <strong>{{ move.name }}</strong>
+      @for (line of move.lines; track line) {
+      <span>&#32;{{ line }}</span>
+      }
+      <small>&#32;{{ move.hours }}</small>
+    </li>
+    }
+  </ul>
+  @if (proposal.isAwaitingCheck) {
+  <div class="adjustment-note">
+    <strong>Vérification en attente</strong>
+    <p>&#32;Le moteur ne répond pas pour le moment. Vous pourrez appliquer dès sa réponse.</p>
+  </div>
+  } @else {
+  <div class="adjustment-note is-done">
+    <strong>Possible, vérifié par le moteur</strong>
+    <p>&#32;Aucune règle n’interdit ce changement.</p>
+  </div>
+  } @for (warning of proposal.warnings; track warning) {
+  <div class="adjustment-note">
+    <strong>À compléter ensuite</strong>
+    <p>&#32;{{ warning }}</p>
+  </div>
+  }
+  <p class="meta">Le planning ne change que si vous appliquez.</p>
+  } } }
+</div>
+<div class="adjustment-foot">
+  <div class="adjustment-actions">
+    @if (session.applied()) {
+    <button
+      type="button"
+      class="adjustment-secondary"
+      [disabled]="session.isBusy()"
+      (click)="undo()"
+    >
+      Annuler ce changement
+    </button>
+    <button type="button" class="action" [disabled]="session.isBusy()" (click)="finish()">
+      Terminer
+    </button>
+    } @else if (proposal?.isOutdated) {
+    <button type="button" class="action" [disabled]="session.isBusy()" (click)="dismiss()">
+      Retirer la proposition
+    </button>
+    } @else if (isCompact()) {
+    <button #reviewButton type="button" class="action" (click)="review()">
+      Voir la proposition
+    </button>
+    } @else {
+    <button
+      type="button"
+      class="adjustment-secondary"
+      [disabled]="session.isBusy()"
+      (click)="dismiss()"
+    >
+      Refuser
+    </button>
+    <button
+      type="button"
+      class="action"
+      [disabled]="session.isBusy() || proposal?.isAwaitingCheck"
+      (click)="apply()"
+    >
+      Appliquer
+    </button>
+    }
+  </div>
+</div>

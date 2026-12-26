@@ -262,7 +262,7 @@ tr-guide-bubble[data-arrow='right'] .guide-arrow {
   }
 }
 
-/* Pendant un ajustement à la main, les éléments de la mission sont masqués : le guide attend. */
-body:has(tr-adjustment-panel) :is(tr-guide-bubble, tr-guide-button) {
+/* Pendant un ajustement à la main ou devant une proposition de Claude, le guide attend. */
+body:has(tr-adjustment-panel, tr-proposal-panel) :is(tr-guide-bubble, tr-guide-button) {
   display: none;
 }

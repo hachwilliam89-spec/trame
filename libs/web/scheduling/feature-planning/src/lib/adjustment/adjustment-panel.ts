@@ -25,7 +25,7 @@ import { AdjustmentDrag } from './adjustment-drag';
 import { failureNotice, type AdjustmentRemedy } from './adjustment-notice';
 import { AdjustmentSession } from './adjustment-session';
 import { adjustmentCount } from './adjustment-summary';
-import { adjustmentLabel, hoursToCompleteText } from './adjustment-text';
+import { adjustmentLabel, hoursToCompleteText, hoursWarning } from './adjustment-text';
 import { slotTitle } from './open-places';
 
 const TABS: { kind: AdjustmentKind; label: string }[] = [
@@ -98,13 +98,11 @@ export class AdjustmentPanel {
       isHeld: true,
     };
   });
-  /** `Yanis Morel passerait à 21 h. Son contrat en demande 28 h au minimum.` */
   protected readonly hoursWarning = computed(() => {
     const facts = this.session.facts();
     const violation = this.session.verdicts()?.hoursToComplete;
-    if (this.session.kind() !== 'give' || !facts || !violation?.measure) return undefined;
-    const { measuredMinutes, limitMinutes } = violation.measure;
-    return `${facts.nameOf(violation.employeeId)} passerait à ${durationLabel(measuredMinutes)}. Son contrat en demande ${durationLabel(limitMinutes)} au minimum.`;
+    if (this.session.kind() !== 'give' || !facts || !violation) return undefined;
+    return hoursWarning(violation, facts);
   });
   protected readonly history = computed(() => {
     const facts = this.session.facts();

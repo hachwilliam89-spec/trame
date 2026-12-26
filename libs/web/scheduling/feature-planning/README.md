@@ -30,3 +30,13 @@ Le panneau `adjustment/` donne, échange, déplace, retire ou affecte un crénea
 - **Clavier** : choisir une case mène au panneau, Échap ou « Retour » y revient, « Terminer » rend le focus au bouton d'ouverture.
 - **Écran étroit** : sous 1 100 px, le panneau est une barre en bas, puis une feuille quand une case est choisie. La page dessous est alors `inert`. La même largeur est écrite dans `adjustment-panel.css` et `planning-page.ts`.
 - **Guide** : il s'efface pendant un ajustement (`demo-guide.css`), car les boutons qu'il montre sont masqués.
+
+## Claude propose un changement (#168)
+
+Le panneau `proposal/` montre un changement proposé par l'assistant du visiteur, avec le verdict du moteur. L'assistant ne peut pas l'appliquer : seule la personne le fait, depuis cet écran.
+
+- **Session** : `ProposalSession`, fournie par la page, sait quelle proposition est lue et ce que la personne a décidé. Elle ne suit les propositions que pour le visiteur d'une démo, et tant que la page est visible.
+- **Une chose à la fois** : le panneau attend la fin d'un ajustement à la main, d'une modification du scénario ou d'un calcul. Il arrive sans prendre le focus et s'annonce aux lecteurs d'écran.
+- **Affichage** : `proposal-view.ts` (qui laisse et prend quoi, heures, cases de la grille) est fait de fonctions pures. Les cases touchées portent « À céder » et « Proposé », sans changer les totaux.
+- **Après « Appliquer »** : le changement est un ajustement comme les autres. « Annuler ce changement » n'est proposé que si rien d'autre n'a été ajusté depuis.
+- **Écran étroit** : même barre et même feuille que « Ajuster à la main ».
