@@ -7,16 +7,21 @@ import {
   linkedSignal,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 import type { ScheduleGenerationV1 } from '@trame/shared/contracts/scheduling';
-import { ScenarioState, type PlanningCatalog } from '@trame/web/scheduling/data-access';
+import {
+  ScenarioEditing,
+  ScenarioState,
+  type PlanningCatalog,
+} from '@trame/web/scheduling/data-access';
 import { weekDays } from '../calendar';
 import {
   ABSENCE_REASONS,
   absenceFormError,
   absencePeriodOf,
   absenceRows,
-  emptyAbsenceForm,
+  initialAbsenceForm,
   type AbsenceForm,
   type AbsenceRow,
 } from './absence-view';
@@ -37,6 +42,7 @@ export class AbsenceTab {
   readonly deleted = output<void>();
 
   private readonly scenario = inject(ScenarioState);
+  private readonly editing = inject(ScenarioEditing);
   protected readonly reasons = ABSENCE_REASONS;
   protected readonly days = computed(() => weekDays(this.weekStartsOn()));
 
@@ -44,13 +50,22 @@ export class AbsenceTab {
   protected readonly rows = computed(() =>
     absenceRows(this.absences(), this.catalog(), this.weekStartsOn(), this.schedule()),
   );
+  /** L'absence proposée par un guide, tant qu'elle n'est pas déclarée. */
+  private readonly suggestion = computed(() => {
+    const suggestion = this.editing.suggestedAbsence();
+    const isDeclared = this.absences().some(
+      ({ employeeId }) => employeeId === suggestion?.employeeId,
+    );
+    return isDeclared ? undefined : suggestion;
+  });
   protected readonly saving = computed(() => this.scenario.absences()?.saving() === true);
 
   private readonly declaredCount = signal(0);
   /** Les valeurs de départ des champs ; une nouvelle clé les recrée, donc les réinitialise. */
   protected readonly initialForm = computed(() => ({
     key: `${this.weekStartsOn()}/${this.declaredCount()}`,
-    values: emptyAbsenceForm(this.catalog(), this.weekStartsOn()),
+    // Lue une fois par fiche : une proposition changée ensuite n'efface pas la saisie en cours.
+    values: initialAbsenceForm(this.catalog(), this.weekStartsOn(), untracked(this.suggestion)),
   }));
   protected readonly form = linkedSignal(() => this.initialForm().values);
   /** L'erreur attend une première tentative, puis disparaît dès la correction. */

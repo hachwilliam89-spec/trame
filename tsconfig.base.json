@@ -65,6 +65,7 @@
       "@trame/platform/messaging/testing": ["./libs/platform/messaging/src/testing.ts"],
       "@trame/web/auth/data-access": ["./libs/web/auth/data-access/src/index.ts"],
       "@trame/web/demo/data-access": ["./libs/web/demo/data-access/src/index.ts"],
+      "@trame/web/demo/feature-guide": ["./libs/web/demo/feature-guide/src/index.ts"],
       "@trame/web/demo/feature-import": ["./libs/web/demo/feature-import/src/index.ts"],
       "@trame/web/scheduling/data-access": ["./libs/web/scheduling/data-access/src/index.ts"],
       "@trame/web/scheduling/feature-diagnostic": [

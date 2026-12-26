@@ -18,14 +18,12 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { isDemoVisitor, WebSession } from '@trame/web/auth/data-access';
 import {
-  absenceModifications,
   comparisonGap,
+  currentModifications,
   PlanningState,
   readPlanningAddress,
-  scenarioModifications,
+  ScenarioEditing,
   ScenarioState,
-  slotModifications,
-  type AnyModification,
 } from '@trame/web/scheduling/data-access';
 import { isoWeekNumber, shiftedWeek, weekRangeLabel } from './calendar';
 import { FirstCalculation } from './first-calculation';
@@ -56,6 +54,7 @@ import { TeamGrid } from './team-grid';
 export class PlanningPage {
   protected readonly planning = inject(PlanningState);
   private readonly scenario = inject(ScenarioState);
+  private readonly editing = inject(ScenarioEditing);
   private readonly session = inject(WebSession);
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
@@ -146,19 +145,9 @@ export class PlanningPage {
     return { avant: schedule.referenceGenerationId, apres: schedule.id };
   });
   /** Ce que le prochain calcul lira de différent du planning affiché (US-094). */
-  protected readonly modifications = computed<AnyModification[]>(() => {
-    const schedule = this.planning.latestSchedule();
-    const needs = this.scenario.needs();
-    const rules = this.scenario.rules();
-    const absences = this.scenario.absences();
-    const slots = this.scenario.slots();
-    if (schedule === null || !needs || !rules || !absences || !slots) return [];
-    return [
-      ...absenceModifications(schedule, absences.items()),
-      ...scenarioModifications(schedule.problem, needs.saved(), rules.saved()),
-      ...slotModifications(schedule.problem, slots.items()),
-    ];
-  });
+  protected readonly modifications = computed(() =>
+    currentModifications(this.planning.latestSchedule(), this.scenario),
+  );
   private readonly calculatedAt = computed(() => {
     const schedule = this.planning.latestSchedule();
     return schedule === null ? undefined : calculationTimeLabel(schedule);
@@ -211,7 +200,7 @@ export class PlanningPage {
   protected readonly isSaving = computed(() => this.runFacts().isSaving);
   /** Le bouton de la page suit les mêmes conditions que celui du panneau ; il reste en place pendant un enregistrement. */
   protected readonly showsPageAction = computed(() => this.run().canRun || this.isSaving());
-  protected readonly panelOpen = signal(false);
+  protected readonly panelOpen = this.editing.isPanelOpen;
   protected readonly rulesOpen = signal(false);
 
   constructor() {
@@ -224,6 +213,7 @@ export class PlanningPage {
         void this.scenario.open(address.siteId, address.weekStartsOn);
       });
     });
+    this.destroyRef.onDestroy(() => this.editing.closePanel());
   }
 
   /** Lance le calcul ou reprend son suivi, puis montre ce qu'il a changé. */
@@ -242,12 +232,12 @@ export class PlanningPage {
   /** Les modifications se comparent au dernier planning : c'est lui que la page montre alors. */
   protected openPanel(): void {
     this.showBefore.set(false);
-    this.panelOpen.set(true);
+    this.editing.openPanel();
   }
 
   /** Le bouton d'ouverture reprend le focus une fois la page de nouveau affichée. */
   protected closePanel(): void {
-    this.panelOpen.set(false);
+    this.editing.closePanel();
     afterNextRender(() => this.panelOpener()?.nativeElement.focus(), { injector: this.injector });
   }
 

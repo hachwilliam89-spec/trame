@@ -10,6 +10,7 @@
 @import './landing.css';
 @import './app/demo/demo.css';
 @import '../../../libs/web/demo/feature-import/src/lib/scenario-import.css';
+@import '../../../libs/web/demo/feature-guide/src/lib/demo-guide.css';
 @import './app/legal/legal.css';
 @import '../../../libs/web/scheduling/feature-diagnostic/src/lib/diagnostic-page.css';
 @import '../../../libs/web/scheduling/feature-diagnostic/src/lib/assignment-weave.css';

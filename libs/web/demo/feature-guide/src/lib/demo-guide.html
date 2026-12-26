@@ -1,0 +1,18 @@
+<p role="status" class="sr-only">{{ announcement() }}</p>
+@if (content(); as content) {
+<tr-guide-bubble
+  role="region"
+  aria-label="Guide"
+  [content]="content"
+  [guess]="guess()"
+  [takesFocus]="progress.wasAsked()"
+  (acted)="act($event)"
+  (guessed)="progress.answer($event)"
+  (closed)="quit()"
+/>
+} @else if (progress.isAway()) {
+<div class="guide-away">
+  <button type="button" (click)="progress.resume()">Reprendre le guide</button>
+  <button type="button" class="guide-away-quit" (click)="quit()">Quitter le guide</button>
+</div>
+}

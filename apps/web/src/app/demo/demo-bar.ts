@@ -38,10 +38,14 @@ export class DemoBar {
   /** Vide tant que la page d'identification peut s'ouvrir. */
   readonly loginError = input('');
   readonly loginRequested = output<void>();
+  /** La fenêtre « Revenir au scénario initial ? » est fermée ; vrai si l'entrepôt est nouveau. */
+  readonly resetAnswered = output<boolean>();
 
   private readonly visit = inject(DemoVisit);
   private readonly router = inject(Router);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
+
+  private hasReset = false;
 
   /** `vendredi 25 décembre à 13:31`, dans le fuseau du visiteur. */
   protected readonly endLabel = computed(() =>
@@ -53,7 +57,8 @@ export class DemoBar {
     return failure === undefined ? undefined : resetNotice(failure);
   });
 
-  protected ask(): void {
+  ask(): void {
+    this.hasReset = false;
     this.visit.forgetFailure();
     this.dialog().nativeElement.showModal();
   }
@@ -69,8 +74,13 @@ export class DemoBar {
 
   protected async reset(): Promise<void> {
     const session = await this.visit.reset();
+    this.hasReset = session !== undefined;
     this.close();
     if (session !== undefined) await this.openPlanning(session);
+  }
+
+  protected reportAnswer(): void {
+    this.resetAnswered.emit(this.hasReset);
   }
 
   /** L'entrepôt a changé : l'ancienne adresse désigne des données effacées. */

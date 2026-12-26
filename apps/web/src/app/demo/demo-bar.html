@@ -21,7 +21,12 @@
   <p>{{ loginError() }}</p>
 </div>
 }
-<dialog #dialog aria-labelledby="demo-reset-title" (cancel)="keepOpenWhileResetting($event)">
+<dialog
+  #dialog
+  aria-labelledby="demo-reset-title"
+  (cancel)="keepOpenWhileResetting($event)"
+  (close)="reportAnswer()"
+>
   <h2 id="demo-reset-title">Revenir au scénario initial ?</h2>
   <p>
     Vous retrouvez l’entrepôt et le planning de départ. Vos modifications et vos calculs seront
