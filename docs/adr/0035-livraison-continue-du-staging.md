@@ -1,6 +1,6 @@
 # ADR-0035 — Livraison continue du staging : à la demande, répétée, approuvée
 
-- **Statut** : Proposé (2026-11-16). Précise US-005 (livraison continue sur staging).
+- **Statut** : Accepté (2026-12-26), proposé le 2026-11-16. Précise US-005 (livraison continue sur staging).
 - **Contexte** :
   - Chaque mise en service du staging demande une demi-heure de commandes : vérification des images, répétition, connexion au VPS en root, mise à jour du clone, `deploy.sh`. Les PR du jalon 1 vont en demander plusieurs.
   - Le VPS héberge aussi d'autres projets. Jusqu'ici, aucune intervention n'y avait lieu sans que Kim lance lui-même chaque commande.
