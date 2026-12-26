@@ -32,6 +32,7 @@ export class DemoTestApp {
       OIDC_ISSUER_URL: 'https://idp.test/realms/trame',
       OIDC_AUDIENCE: 'trame-api',
       OIDC_JWKS_URL: 'https://idp.test/realms/trame/certs',
+      ENGINE_URL: 'http://engine.test:8000',
       DEMO_ORIGIN: DEMO_TEST_ORIGIN,
       ...limits,
     });

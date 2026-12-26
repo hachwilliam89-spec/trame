@@ -23,6 +23,7 @@ export default defineConfig(() => ({
       OIDC_ISSUER_URL: 'https://idp.test/realms/trame',
       OIDC_AUDIENCE: 'trame-api',
       OIDC_JWKS_URL: 'https://idp.test/realms/trame/protocol/openid-connect/certs',
+      ENGINE_URL: 'http://engine.test:8000',
     },
     include: ['{src,tests}/**/*.{test,spec}.ts'],
     exclude: ['**/*.integration.spec.ts'],

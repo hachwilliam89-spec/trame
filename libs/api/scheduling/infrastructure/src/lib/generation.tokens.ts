@@ -4,3 +4,6 @@ export const SCHEDULE_GENERATIONS = Symbol('SCHEDULE_GENERATIONS');
 export const WEEK_PLANNING_SOURCE = Symbol('WEEK_PLANNING_SOURCE');
 
 export const SCHEDULE_GENERATION_PROGRESS = Symbol('SCHEDULE_GENERATION_PROGRESS');
+
+/** Port vers la PE du moteur, fourni par un module de l'application (son adresse est configurée). */
+export const ADJUSTMENT_CHECKER = Symbol('ADJUSTMENT_CHECKER');

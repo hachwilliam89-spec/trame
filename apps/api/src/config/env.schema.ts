@@ -17,6 +17,9 @@ export const envSchema = z.object({
   OIDC_ISSUER_URL: z.url(),
   OIDC_AUDIENCE: z.string().min(1),
   OIDC_JWKS_URL: z.url(),
+  // Moteur, joint en HTTP pour vérifier un ajustement (US-070). Sans défaut : une adresse oubliée ne
+  // se verrait qu'au premier ajustement. Il peut être arrêté sans empêcher l'API de démarrer.
+  ENGINE_URL: z.url({ protocol: /^https?$/ }),
   // Origine publique du front, d'où les visiteurs entrent en démonstration (ADR-0039). Absente, la
   // démonstration est fermée. Exacte, telle que le navigateur l'envoie dans `Origin`.
   DEMO_ORIGIN: z

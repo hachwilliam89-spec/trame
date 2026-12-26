@@ -36,6 +36,8 @@ export const DEMO_ROUTES: ReadonlySet<string> = new Set([
   'GET /api/v1/schedule-generations',
   'GET /api/v1/schedule-generations/:generationId',
   'GET /api/v1/schedule-generations/:generationId/events',
+  // Ajustement à la main (US-070).
+  'POST /api/v1/schedule-generations/:generationId/adjustment-checks',
 ]);
 
 const READ_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD']);

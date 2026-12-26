@@ -56,3 +56,10 @@ export {
   PurgeSchedulingData,
   type SchedulingDataEraser,
 } from './lib/purge/purge-organization-data';
+export type { AdjustmentChecker } from './lib/adjustment/adjustment-checker';
+export {
+  AdjustmentCheckUnavailableError,
+  InapplicableAdjustmentError,
+  NoScheduleToAdjustError,
+} from './lib/adjustment/adjustment.errors';
+export { CheckAdjustments, type CheckAdjustmentsQuery } from './lib/adjustment/check-adjustments';

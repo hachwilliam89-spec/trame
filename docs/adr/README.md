@@ -49,3 +49,4 @@ Les ADR 0018, 0020, 0021 et 0022 ont été amendées le 2026-11-01 après la rev
 | [0041](0041-production-sur-le-vps-partage.md)                  | Production sur le VPS partagé : promue du staging, fermée par sa configuration       | Proposé                                   |
 | [0042](0042-fichier-excel-lu-dans-le-navigateur.md)            | Import Excel : fichier lu dans le navigateur, l'API ne reçoit que les données        | Proposé                                   |
 | [0043](0043-reconnexion-du-compte-au-chargement.md)            | Reconnexion du compte au chargement : redirection sans formulaire, un seul mot gardé | Proposé                                   |
+| [0044](0044-ajustement-juge-en-lot-par-le-moteur.md)           | Ajustement à la main : jugé en lot par le moteur, sur l'instantané du calcul         | Proposé                                   |

@@ -3,6 +3,7 @@ import {
   isSameWeek,
   progressStateOf,
   type ScheduleGeneration,
+  scheduleOf,
 } from './schedule-generation';
 
 const MONDAY = Temporal.PlainDate.from('2026-11-23');
@@ -44,6 +45,7 @@ describe('Planning exploitable d’une génération', () => {
     ['FEASIBLE', finished({ status: 'FEASIBLE', schedule })],
   ])('en a un avec l’issue %s', (_status, generation) => {
     expect(hasSchedule(generation)).toBe(true);
+    expect(scheduleOf(generation)).toBe(schedule);
   });
 
   it.each([
@@ -55,6 +57,7 @@ describe('Planning exploitable d’une génération', () => {
     ['en échec', { ...queued, status: 'FAILED' as const, failure: 'INVALID_MODEL' as const }],
   ])('n’en a pas %s', (_situation, generation) => {
     expect(hasSchedule(generation)).toBe(false);
+    expect(scheduleOf(generation)).toBeUndefined();
   });
 });
 

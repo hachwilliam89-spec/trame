@@ -889,7 +889,7 @@ Scénario: Délai de prévenance
 ```
 
 - p95 < 200 ms, mesuré et visible dans Grafana.
-- Issue commune avec US-072 : [#125](https://github.com/hachwilliam89-spec/trame/issues/125). La PE existe dans le moteur (test de cohérence, ADR-0020) mais n'est exposée ni par l'API ni par les messages ; `UNCERTAIN` reste à introduire.
+- Issue commune avec US-072 : [#125](https://github.com/hachwilliam89-spec/trame/issues/125). La vérification d'un ajustement à la main est exposée par le moteur et par l'API, sans enregistrement (ADR-0044) ; son écran (US-072) et son brouillon (US-073) suivent. `UNCERTAIN` reste à introduire, tout comme le suivi du p95 dans Grafana.
 
 ### US-071 — Grille de planning
 

@@ -123,6 +123,37 @@ Rôles admin et manager ; erreurs en `application/problem+json`.
   gardés aussi longtemps qu'elle et supprimés avec elle (purge des organisations de démo) : ni
   purge ni expiration propres, contrairement au diagnostic.
 
+## Vérifier un ajustement à la main (US-070)
+
+`POST /api/v1/schedule-generations/:generationId/adjustment-checks` (admin, manager, visiteur de la démonstration) fait juger de 1 à 100 ajustements par la PE du moteur, sans rien enregistrer (ADR-0044). Pas d'`Idempotency-Key` : la même demande rend le même verdict.
+
+```json
+{
+  "adjustments": [
+    {
+      "removed": [{ "shiftId": "2026-12-29/…", "employeeId": "…" }],
+      "added": [{ "shiftId": "2026-12-29/…", "employeeId": "…" }]
+    }
+  ]
+}
+```
+
+La réponse porte un résultat par ajustement, dans le même ordre : `verdict` (PE), `accepted` (aucune règle bloquante enfreinte), `violations` avec leurs faits, et `coverage` des créneaux touchés. Un écart non bloquant est un volume sous le minimum du contrat, à compléter.
+
+| Statut | Cas                                                                                                             |
+| ------ | --------------------------------------------------------------------------------------------------------------- |
+| 400    | demande vide, trop longue ou inattendue                                                                         |
+| 403    | employé                                                                                                         |
+| 404    | génération absente, mal formée ou d'une autre organisation                                                      |
+| 409    | l'ajustement ne correspond pas au planning : créneau complet, affectation absente, personne ou créneau inconnus |
+| 422    | génération sans planning                                                                                        |
+| 503    | moteur sans réponse valide en 3 s (`problemTypes.adjustmentCheckUnavailable`)                                   |
+
+- `application` : `CheckAdjustments` et son port `AdjustmentChecker`.
+- `infrastructure` : `HttpAdjustmentChecker` ; l'application lui donne l'adresse du moteur (`ENGINE_URL`).
+
+En local, lancer aussi `pnpm nx serve engine`.
+
 ## Vérifications
 
 ```bash

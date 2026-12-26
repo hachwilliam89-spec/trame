@@ -43,6 +43,13 @@ describe('droits d’un visiteur de la démonstration', () => {
     expect(authorize(visitor, requestTo('PUT', '/api/v1/coverage-needs', ORIGIN))).toBe(true);
   });
 
+  it('ouvre la vérification d’un ajustement, depuis le site seulement (US-070)', () => {
+    const route = '/api/v1/schedule-generations/:generationId/adjustment-checks';
+
+    expect(authorize(visitor, requestTo('POST', route, ORIGIN))).toBe(true);
+    expect(authorize(visitor, requestTo('POST', route))).toBe(false);
+  });
+
   it('ne change rien pour un compte : ses rôles seuls décident', () => {
     expect(authorize(manager, requestTo('POST', '/api/v1/sites'))).toBe(true);
   });

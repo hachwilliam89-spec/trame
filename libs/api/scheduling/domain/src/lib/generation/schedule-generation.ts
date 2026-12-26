@@ -79,6 +79,16 @@ export function hasSchedule(generation: ScheduleGeneration): boolean {
   return SCHEDULE_STATUSES.some((scheduleStatus) => scheduleStatus === status);
 }
 
+export type Schedule = NonNullable<ScheduleOutcomeV1['result']['schedule']>;
+
+/** Le planning exploitable de la génération, ou `undefined` si elle n'en a pas. */
+export function scheduleOf(generation: ScheduleGeneration): Schedule | undefined {
+  if (!hasSchedule(generation)) {
+    return undefined;
+  }
+  return generation.outcome?.result.schedule ?? undefined;
+}
+
 /** Même demande de lancement : même site et même semaine. */
 export function isSameWeek(
   generation: ScheduleGeneration,

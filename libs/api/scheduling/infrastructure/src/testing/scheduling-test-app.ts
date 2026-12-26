@@ -2,6 +2,7 @@ import type { DynamicModule } from '@nestjs/common';
 import { DIAGNOSTIC_PROGRESS } from '../lib/diagnostic-progress.token';
 import { Test } from '@nestjs/testing';
 import {
+  InMemoryAdjustmentChecker,
   InMemoryDiagnosticRuns,
   InMemoryScheduleGenerations,
   InMemoryWeekPlanningSource,
@@ -14,6 +15,7 @@ import { ID_GENERATOR, IdsModule, SequentialIdGenerator } from '@trame/platform/
 import { ProblemDetailsModule } from '@trame/platform/problem-details';
 import { DIAGNOSTIC_RUNS } from '../lib/diagnostic-runs.token';
 import {
+  ADJUSTMENT_CHECKER,
   SCHEDULE_GENERATION_PROGRESS,
   SCHEDULE_GENERATIONS,
   WEEK_PLANNING_SOURCE,
@@ -157,13 +159,19 @@ export async function createScheduleGenerationTestApp() {
     providers: [{ provide: WEEK_PLANNING_SOURCE, useValue: planning }],
     exports: [WEEK_PLANNING_SOURCE],
   };
+  const adjustmentChecker = new InMemoryAdjustmentChecker();
+  const engine: DynamicModule = {
+    module: class TestEngineModule {},
+    providers: [{ provide: ADJUSTMENT_CHECKER, useValue: adjustmentChecker }],
+    exports: [ADJUSTMENT_CHECKER],
+  };
   const moduleRef = await Test.createTestingModule({
     imports: [
       ProblemDetailsModule,
       AuthModule.forRoot({ resolveActor: testActorResolver }),
       ClockModule,
       IdsModule,
-      ScheduleGenerationModule.forRoot({ weekPlanning }),
+      ScheduleGenerationModule.forRoot({ weekPlanning, engine }),
     ],
   })
     .overrideProvider(CLOCK)
@@ -178,5 +186,5 @@ export async function createScheduleGenerationTestApp() {
   const app = moduleRef.createNestApplication({ logger: false });
   app.setGlobalPrefix('api/v1');
   await app.init();
-  return { app, clock, generations };
+  return { app, clock, generations, adjustmentChecker };
 }
