@@ -1,6 +1,6 @@
 # ADR-0042 — Import Excel : le fichier est lu dans le navigateur, l'API ne reçoit que les données
 
-- **Statut** : Proposé (2026-12-26). Plan d'US-096 validé par Kim le 25 décembre 2026. Précise ADR-0018 et ADR-0024.
+- **Statut** : Accepté (2026-12-26), proposé le 2026-12-26. Plan d'US-096 validé par Kim le 25 décembre 2026. Précise ADR-0018 et ADR-0024.
 - **Contexte** :
   - Un visiteur de la démonstration importe son équipe depuis un modèle Excel fixe (US-096, #126). Les données doivent rester fictives ou anonymisées : des repères comme `S01`, aucun nom.
   - Un fichier `.xlsx` est une archive. Elle peut contenir des formules, et une archive piégée de moins de 1 Mo peut occuper des centaines de mégaoctets une fois ouverte.

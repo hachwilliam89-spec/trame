@@ -1,6 +1,6 @@
 # ADR-0036 — Worker : un calcul à la fois, et un arrêt qui ne compte pas d'échec
 
-- **Statut** : Proposé (2026-11-16). Précise ADR-0021 (messagerie) pour la génération d'un planning (US-061, PR 5b).
+- **Statut** : Accepté (2026-12-26), proposé le 2026-11-16. Précise ADR-0021 (messagerie) pour la génération d'un planning (US-061, PR 5b).
 - **Contexte** :
   - Le worker consomme deux files : les diagnostics, bornés à 5 s, et les générations, jusqu'à 300 s. Au staging, il dispose d'un seul CPU.
   - `prefetch=1` limite les livraisons détenues par consommateur, pas pour le worker entier : avec deux consommateurs, deux calculs pourraient se chevaucher.
