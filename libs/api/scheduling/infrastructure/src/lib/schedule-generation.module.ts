@@ -97,6 +97,15 @@ const draftProviders: Provider[] = [
   },
 ];
 
+/** Ce que les autres modules de l'application appellent, comme le serveur MCP (#168). */
+const publicUseCases = [
+  CheckAdjustments,
+  GetCurrentPlanning,
+  GetScheduleGeneration,
+  ProposeAdjustment,
+  ReviewProposals,
+];
+
 /**
  * Génération du planning d'une semaine (US-061) : lancement, lecture et progression par HTTP. Le
  * relais publie la demande et reçoit le résultat (`ScheduleTransport`). La vérification d'un
@@ -159,13 +168,7 @@ export class ScheduleGenerationModule {
             new GetWeekScheduleGenerations(generations, planning),
         },
       ],
-      exports: [
-        CheckAdjustments,
-        GetCurrentPlanning,
-        GetScheduleGeneration,
-        ProposeAdjustment,
-        ReviewProposals,
-      ],
+      exports: publicUseCases,
     };
   }
 }
