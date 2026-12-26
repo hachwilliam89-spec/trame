@@ -123,8 +123,8 @@ describe('Premier parcours Guidé', () => {
         },
       ],
     }).compileComponents();
-    // Le diagnostic est la page d'accueil : la coque la rend par son routeur.
-    await TestBed.inject(Router).navigateByUrl('/');
+    // Une adresse sans compte requis : chaque test ouvre ensuite la sienne.
+    await TestBed.inject(Router).navigateByUrl('/diagnostic');
   });
   it('affiche le logo et déclenche la connexion par redirection sans formulaire de mot de passe', async () => {
     const fixture = TestBed.createComponent(App);
@@ -242,7 +242,7 @@ describe('Premier parcours Guidé', () => {
     launch?.click();
     expect(diagnostic.start).toHaveBeenCalledOnce();
   });
-  it('ouvre le planning depuis le diagnostic, puis revient à l’accueil par le logo', async () => {
+  it('ouvre le planning depuis le diagnostic, puis revient au choix de la semaine par le logo', async () => {
     session.identity.set(identity);
     session.status.set('authenticated');
     listSites.mockImplementationOnce(async () => {
@@ -279,7 +279,7 @@ describe('Premier parcours Guidé', () => {
     expect(logo.getAttribute('href')).toBe('/');
     logo.click();
     await fixture.whenStable();
-    expect(element.querySelector('h1')?.textContent).toBe('Tester le moteur');
+    expect(router.url).toBe('/planning');
   });
 
   it('ouvre une comparaison par son adresse, et la lie au compte connecté (US-095)', async () => {

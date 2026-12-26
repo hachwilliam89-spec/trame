@@ -12,12 +12,7 @@
     @if (session.status() === 'authenticated') {
     <nav class="app-navigation" aria-label="Navigation principale">
       @if (!isVisitor()) {
-      <a
-        routerLink="/"
-        routerLinkActive="active"
-        [routerLinkActiveOptions]="{ exact: true }"
-        ariaCurrentWhenActive="page"
-      >
+      <a routerLink="/diagnostic" routerLinkActive="active" ariaCurrentWhenActive="page">
         Diagnostic
       </a>
       } @if (canOpenPlanning()) {

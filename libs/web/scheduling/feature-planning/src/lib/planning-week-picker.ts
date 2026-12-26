@@ -18,6 +18,10 @@ import {
 } from '@trame/web/scheduling/data-access';
 import { mondayOfDay } from './calendar';
 
+/**
+ * Choix du site et de la semaine. Une organisation sans site lit que son espace est vide ; la page
+ * qui l'assemble y projette ses propres actions (`data-empty-space`).
+ */
 @Component({
   selector: 'tr-planning-week-picker',
   templateUrl: './planning-week-picker.html',
@@ -35,6 +39,9 @@ export class PlanningWeekPicker {
     params: () => (this.canOpenPlanning() ? this.accountScope() : undefined),
     loader: ({ abortSignal }) => this.loadSites(abortSignal),
   });
+  protected readonly hasNoSite = computed(
+    () => this.sites.hasValue() && this.sites.value().length === 0,
+  );
   protected readonly siteId = linkedSignal(() => {
     if (!this.sites.hasValue()) return '';
     const sites = this.sites.value();
