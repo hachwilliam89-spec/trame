@@ -19,6 +19,16 @@ const REASON_ORDER: readonly RuleId[] = [
   'DUREE_HEBDOMADAIRE_MAX',
   'VOLUME_CONTRACTUEL',
 ];
+/** La raison en deux mots, pour une case de la grille. */
+const SHORT_REFUSALS: Record<RuleId, string> = {
+  HABILITATION_REQUISE: 'Habilitation',
+  INDISPONIBILITE: 'Absence',
+  UN_SEUL_SHIFT: 'Déjà pris',
+  REPOS_QUOTIDIEN_MIN: 'Repos trop court',
+  DUREE_QUOTIDIENNE_MAX: 'Journée trop longue',
+  DUREE_HEBDOMADAIRE_MAX: 'Trop d’heures',
+  VOLUME_CONTRACTUEL: 'Trop d’heures',
+};
 const MINUTES_IN_HOUR = 60;
 const UNKNOWN_SLOT = 'un créneau';
 
@@ -27,6 +37,11 @@ export function blockingViolations(check: AdjustmentCheckV1): AdjustmentViolatio
   return check.violations
     .filter((violation) => violation.blocking)
     .sort((left, right) => REASON_ORDER.indexOf(left.ruleId) - REASON_ORDER.indexOf(right.ruleId));
+}
+
+export function shortRefusal(check: AdjustmentCheckV1): string {
+  const [first] = blockingViolations(check);
+  return first === undefined ? '' : SHORT_REFUSALS[first.ruleId];
 }
 
 /** `9 h 10 de repos entre lundi après-midi et mardi matin, 11 h au minimum · et 2 autres règles`. */

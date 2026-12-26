@@ -26,6 +26,7 @@ import {
   ScenarioEditing,
   ScenarioState,
 } from '@trame/web/scheduling/data-access';
+import { AdjustmentDrag } from './adjustment/adjustment-drag';
 import { adjustmentChanges } from './adjustment/adjustment-changes';
 import type { AdjustmentRemedy } from './adjustment/adjustment-notice';
 import { AdjustmentPanel } from './adjustment/adjustment-panel';
@@ -66,7 +67,7 @@ const ADJUSTMENT_SHEET = '(max-width: 1100px)';
   ],
   templateUrl: './planning-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  providers: [AdjustmentSession],
+  providers: [AdjustmentSession, AdjustmentDrag],
 })
 export class PlanningPage {
   protected readonly planning = inject(PlanningState);
@@ -74,6 +75,7 @@ export class PlanningPage {
   private readonly editing = inject(ScenarioEditing);
   protected readonly adjustments = inject(AdjustmentState);
   protected readonly adjusting = inject(AdjustmentSession);
+  protected readonly drag = inject(AdjustmentDrag);
   private readonly session = inject(WebSession);
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);

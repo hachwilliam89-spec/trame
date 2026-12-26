@@ -209,6 +209,7 @@
         [canAdjust]="canAdjust()"
         [adjusting]="adjusting.isOpen()"
         [target]="adjusting.target()"
+        [dropZone]="drag.zone()"
         (adjustRequested)="startAdjusting()"
         (picked)="adjusting.pick($event.target, $event.trigger)"
       />

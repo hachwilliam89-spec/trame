@@ -13,6 +13,8 @@ import {
   viewChild,
 } from '@angular/core';
 import type { AdjustmentTarget } from './adjustment/adjustment-choices';
+import type { DropVerdict, DropZone } from './adjustment/adjustment-drag';
+import { DragSource, DropTarget } from './adjustment/drag-directives';
 import { foundLabel, matchesEmployee } from './employee-search';
 import type { DisplayedDay, PlanningView } from './planning-view';
 import { followedMedia } from './followed-media';
@@ -46,7 +48,7 @@ export interface PickedCell {
 @Component({
   selector: 'tr-team-grid',
   templateUrl: './team-grid.html',
-  imports: [WeekCoverage],
+  imports: [DragSource, DropTarget, WeekCoverage],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     // Échap referme la fiche d'un salarié, où que soit le focus dans la grille.
@@ -63,6 +65,8 @@ export class TeamGrid {
   /** Pendant l'ajustement, une case se choisit et les places à pourvoir s'affichent (US-072). */
   readonly adjusting = input(false);
   readonly target = input<AdjustmentTarget>();
+  /** Pendant un glisser-déposer : le jour concerné et le verdict de chaque personne. */
+  readonly dropZone = input<DropZone>();
   readonly adjustRequested = output<void>();
   readonly picked = output<PickedCell>();
 
@@ -185,6 +189,12 @@ export class TeamGrid {
       return;
     }
     this.selectedCell.set({ employeeId: row.employeeId, date, shiftId: cell.shiftId });
+  }
+
+  /** Le verdict du moteur, le jour de l'affectation qui glisse. */
+  protected dropVerdict(row: TeamRow, date: string): DropVerdict | undefined {
+    const zone = this.dropZone();
+    return zone?.date === date ? zone.verdicts.get(row.employeeId) : undefined;
   }
 
   /** Ni affectation ni absence ce jour-là. */

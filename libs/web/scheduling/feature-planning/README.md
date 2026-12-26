@@ -26,6 +26,7 @@ Le panneau `adjustment/` donne, échange, déplace, retire ou affecte un crénea
 - **Session** : `AdjustmentSession`, fournie par la page, sait quelle case est choisie, ce que le manager veut en faire et le dernier résultat. Changer de planning la remet à zéro.
 - **Affichage** : `planningFacts` applique le brouillon au planning calculé ; la grille, les totaux et les marques « Ajouté » / « Retiré » en découlent. Un planning ajusté se compare à son calcul : la bascule Avant / Après disparaît.
 - **Scénario modifié depuis le calcul** : le panneau demande de recalculer d'abord. Recalculer abandonne les ajustements, après confirmation.
+- **Glisser-déposer** : `AdjustmentDrag` fait juger, dès le départ du geste, le don du créneau à chaque autre salarié ; les cases du jour montrent la réponse. Le dépôt est jugé de nouveau à l'enregistrement. Déposer sur une place à pourvoir déplace, ailleurs sur cette ligne retire. Réservé à un pointeur précis : au toucher et au clavier, le panneau propose les mêmes gestes.
 - **Clavier** : choisir une case mène au panneau, Échap ou « Retour » y revient, « Terminer » rend le focus au bouton d'ouverture.
 - **Écran étroit** : sous 1 100 px, le panneau est une barre en bas, puis une feuille quand une case est choisie. La page dessous est alors `inert`. La même largeur est écrite dans `adjustment-panel.css` et `planning-page.ts`.
 - **Guide** : il s'efface pendant un ajustement (`demo-guide.css`), car les boutons qu'il montre sont masqués.

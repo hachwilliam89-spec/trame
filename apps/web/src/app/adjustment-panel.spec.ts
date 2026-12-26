@@ -170,6 +170,11 @@ function fakeAdjustments() {
       return proposed.map(judge);
     }),
     adjust: vi.fn<AdjustmentGateway['adjust']>(async (id, { adjustment }) => {
+      const check = judge(adjustment);
+      if (!check.accepted) {
+        const type = problemTypes.adjustmentRefused;
+        throw new PlanningHttpError(422, undefined, { type, check });
+      }
       version += 1;
       adjustments = [...adjustments, adjustment];
       undone = [];
@@ -680,5 +685,140 @@ describe('Panneau « Ajuster à la main » (US-072)', () => {
 
     expect(document.activeElement).toBe(row('Camille Laurent').querySelector('.shift'));
     expect(page.querySelector('tr-adjustment-panel')).not.toBeNull();
+  });
+
+  describe('BDD Glisser une affectation', () => {
+    beforeEach(() => {
+      vi.stubGlobal('matchMedia', (condition: string) => ({
+        matches: condition.includes('pointer: fine'),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      }));
+    });
+    afterEach(() => vi.unstubAllGlobals());
+
+    /** Les colonnes suivent le salarié : lundi est la première. */
+    function cell(name: string, dayIndex: number): HTMLElement {
+      const found = row(name).querySelectorAll<HTMLElement>('td')[dayIndex];
+      assert.isDefined(found, 'Case absente');
+      return found;
+    }
+
+    function shiftOf(name: string): HTMLElement {
+      const found = row(name).querySelector<HTMLElement>('.shift');
+      assert.isNotNull(found, `${name} n’a pas d’affectation`);
+      return found;
+    }
+
+    async function send(type: string, element: HTMLElement): Promise<Event> {
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      Object.assign(event, { dataTransfer: { setData: vi.fn(), effectAllowed: '' } });
+      element.dispatchEvent(event);
+      await settle();
+      return event;
+    }
+
+    async function dropOn(element: HTMLElement): Promise<void> {
+      await send('dragenter', element);
+      expect((await send('dragover', element)).defaultPrevented).toBe(true);
+      await send('drop', element);
+    }
+
+    it('signale sur ce jour les personnes possibles et refusées', async () => {
+      await startAdjusting();
+
+      await send('dragstart', shiftOf('Camille Laurent'));
+
+      expect(text(cell('Inès Fabre', 0))).toContain('✓ Possible');
+      expect(text(cell('Lucas Girard', 0))).toContain('✕ Habilitation');
+      expect(text(cell('Lucas Girard', 1))).not.toContain('✕');
+      expect(text(panel())).toContain('Survolez une personne');
+    });
+
+    it('dit au survol pourquoi une personne est refusée, ou ses heures si elle est possible', async () => {
+      await startAdjusting();
+      await send('dragstart', shiftOf('Camille Laurent'));
+
+      await send('dragenter', cell('Lucas Girard', 0));
+      expect(text(panel())).toContain('Lucas Girard : refusé Sans CACES 3.');
+
+      await send('dragenter', cell('Inès Fabre', 0));
+      expect(text(panel())).toContain('Inès Fabre : possible 0 h → 7 h');
+    });
+
+    it('enregistre un dépôt possible et laisse inchangé un dépôt refusé', async () => {
+      await startAdjusting();
+      await send('dragstart', shiftOf('Camille Laurent'));
+      await dropOn(cell('Lucas Girard', 0));
+
+      expect(text(panel().querySelector('[role="alert"]'))).toContain('Ajustement refusé');
+      expect(row('Lucas Girard').querySelector('.shift')).toBeNull();
+      expect(text(page)).not.toContain('✓ Possible');
+
+      await send('dragstart', shiftOf('Camille Laurent'));
+      await dropOn(cell('Inès Fabre', 0));
+
+      expect(text(panel().querySelector('[role="status"]'))).toContain('Ajustement enregistré');
+      expect(text(row('Inès Fabre'))).toContain('Ajouté');
+      expect(text(row('Camille Laurent'))).toContain('Retiré');
+    });
+
+    it('affecte une place à pourvoir déposée sur une personne', async () => {
+      await startAdjusting();
+      const place = page.querySelector<HTMLElement>('.open-places .shift');
+      assert.isNotNull(place);
+
+      await send('dragstart', place);
+      await dropOn(cell('Inès Fabre', 1));
+
+      expect(text(row('Inès Fabre'))).toContain('Ajouté');
+      expect(text(page.querySelector('.open-places'))).toContain('Places à pourvoir 0');
+    });
+
+    it('déplace vers une place à pourvoir, ou retire vers le reste de cette ligne', async () => {
+      await startAdjusting();
+      const place = () => page.querySelector<HTMLElement>('.open-places .shift');
+      const openPlace = place();
+      assert.isNotNull(openPlace);
+
+      await send('dragstart', shiftOf('Camille Laurent'));
+      await dropOn(openPlace);
+      expect(drafts.adjust.mock.lastCall?.[1].adjustment).toEqual({
+        removed: [{ shiftId: 'lundi', employeeId: CAMILLE }],
+        added: [{ shiftId: 'mardi', employeeId: CAMILLE }],
+      });
+
+      const freeCell = page.querySelectorAll<HTMLElement>('.open-places td')[3];
+      assert.isDefined(freeCell);
+      await send('dragstart', shiftOf('Camille Laurent'));
+      await dropOn(freeCell);
+      expect(drafts.adjust.mock.lastCall?.[1].adjustment).toEqual({
+        removed: [{ shiftId: 'mardi', employeeId: CAMILLE }],
+        added: [],
+      });
+    });
+
+    it('ignore un autre jour, un geste abandonné et un scénario modifié', async () => {
+      await startAdjusting();
+      await send('dragstart', shiftOf('Camille Laurent'));
+      await dropOn(cell('Inès Fabre', 2));
+      expect(drafts.adjust).not.toHaveBeenCalled();
+      expect(text(page)).not.toContain('✓ Possible');
+
+      await send('dragstart', shiftOf('Camille Laurent'));
+      await send('dragend', shiftOf('Camille Laurent'));
+      expect(text(page)).not.toContain('✓ Possible');
+
+      api.coverage.mockResolvedValue({
+        siteId: SITE,
+        weekStartsOn: MONDAY,
+        needs: [],
+        revision: 2,
+        updatedAt: null,
+      });
+      await TestBed.inject(ScenarioState).open(SITE, MONDAY);
+      await settle();
+      expect(shiftOf('Camille Laurent').getAttribute('draggable')).toBeNull();
+    });
   });
 });

@@ -21,6 +21,7 @@ import {
   type AdjustmentChoice,
   type AdjustmentKind,
 } from './adjustment-choices';
+import { AdjustmentDrag } from './adjustment-drag';
 import { failureNotice, type AdjustmentRemedy } from './adjustment-notice';
 import { AdjustmentSession } from './adjustment-session';
 import { adjustmentCount } from './adjustment-summary';
@@ -60,6 +61,7 @@ export class AdjustmentPanel {
   readonly remedyRequested = output<AdjustmentRemedy>();
 
   protected readonly session = inject(AdjustmentSession);
+  protected readonly drag = inject(AdjustmentDrag);
   protected readonly adjustments = inject(AdjustmentState);
   private readonly injector = inject(Injector);
   private readonly title = viewChild.required<ElementRef<HTMLElement>>('title');

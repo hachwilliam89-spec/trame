@@ -899,6 +899,58 @@ describe('Front Guidé construit et chaîne réelle', () => {
         await browser.close();
       }
     }, 180_000);
+
+    it(`${name} : un visiteur fait glisser une affectation, refusée puis enregistrée (US-072)`, async () => {
+      const browser: Browser = await launchTestBrowser(browserType);
+      const context = await browser.newContext({
+        viewport: { width: 1440, height: 1200 },
+        ignoreHTTPSErrors: true,
+      });
+      const page = await context.newPage();
+      const errors: string[] = [];
+      page.on('pageerror', (error) => errors.push(error.message));
+      try {
+        await page.goto(demoWeb.origin);
+        await page.getByRole('button', { name: 'Essayer la démo' }).click();
+        await page.locator('.week-grid').waitFor({ timeout: 60_000 });
+        await page.getByRole('button', { name: 'Ajuster à la main', exact: true }).click();
+        const panel = page.getByRole('region', { name: 'Ajuster à la main' });
+        await panel.waitFor();
+        await pickReplaceableShift(page);
+        // Le même créneau, mais à la souris : son bouton est resté choisi dans la grille.
+        const shift = page.locator('.employee-row .shift[aria-pressed="true"]');
+        const shiftLabel = (await shift.getAttribute('aria-label')) ?? '';
+        const dragged = page.getByRole('button', { name: shiftLabel, exact: true });
+
+        await dragged.hover();
+        await page.mouse.down();
+        await page.locator('.open-places th').hover();
+        const refused = page.locator('td.cannot-drop').first();
+        await refused.waitFor();
+        await refused.hover();
+        await refused.hover();
+        await panel.getByText(/ : refusé$/).waitFor();
+        await noViolations(page);
+        await page.mouse.up();
+        await panel.getByText('Ajustement refusé').waitFor();
+        expect(await page.getByText(/Ajusté à la main · /).count()).toBe(0);
+
+        await dragged.hover();
+        await page.mouse.down();
+        await page.locator('.open-places th').hover();
+        const accepted = page.locator('td.can-drop').first();
+        await accepted.waitFor();
+        await accepted.hover();
+        await accepted.hover();
+        await page.mouse.up();
+        await panel.getByText('Ajustement enregistré').waitFor();
+        await page.getByText('Ajusté à la main · 1 ajustement').waitFor();
+        expect(await page.locator('.drop-verdict').count()).toBe(0);
+        expect(errors).toEqual([]);
+      } finally {
+        await browser.close();
+      }
+    }, 180_000);
   }
 
   it('ouvre directement les mentions légales, sans montrer l’accueil (US-093)', async () => {

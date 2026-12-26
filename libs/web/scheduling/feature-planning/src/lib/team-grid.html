@@ -114,11 +114,13 @@
         Places à pourvoir <span class="count">{{ view().summary.missingPlaces }}</span>
       </th>
       @for (day of openPlaces(); track day.date) {
-      <td>
+      <td [trDropTarget]="{ date: day.date }">
         @for (place of day.places; track place.shiftId) {
         <button
           type="button"
           class="shift"
+          [trDragSource]="{ shiftId: place.shiftId, employeeId: undefined }"
+          [trDropTarget]="{ date: day.date, shiftId: place.shiftId }"
           [attr.aria-pressed]="!target()?.employeeId && target()?.shiftId === place.shiftId"
           [attr.aria-label]="place.ariaLabel"
           (click)="pick({ shiftId: place.shiftId, employeeId: undefined }, $event.currentTarget)"
@@ -167,8 +169,13 @@
         }
       </th>
       @for (entry of visibleDays(); track entry.day.date) { @let marks =
-      changes()?.cells.get(row.employeeId + '/' + entry.day.date);
+      changes()?.cells.get(row.employeeId + '/' + entry.day.date); @let verdict = dropVerdict(row,
+      entry.day.date);
       <td
+        [trDropTarget]="{ date: entry.day.date, employeeId: row.employeeId }"
+        [class.can-drop]="verdict?.isPossible"
+        [class.cannot-drop]="verdict && !verdict.isPossible"
+        [class.is-hovered]="verdict && dropZone()?.hoveredId === row.employeeId"
         [class.closed]="!entry.day.hasNeeds"
         [class.changed-cell]="marks"
         [class.before-cell]="marks && before()"
@@ -179,6 +186,7 @@
         <button
           type="button"
           [class]="'shift tone-' + cell.tone"
+          [trDragSource]="{ shiftId: cell.shiftId, employeeId: row.employeeId }"
           [attr.aria-pressed]="isInspected(row, cell)"
           [attr.aria-label]="cellLabel(row, entry.day, cell)"
           (click)="inspect(row, entry.day.date, cell, $event.currentTarget)"
@@ -189,7 +197,13 @@
         </button>
         } @for (mark of marks; track $index) {
         <span class="change-count">{{ mark }}@if (before()) { à {{ changes()?.time }} }</span>
-        } @if (!marks && isUnplanned(row, entry.index)) {
+        } @if (verdict) {
+        <span class="drop-verdict"
+          >{{ verdict.isPossible ? '✓' : '✕' }}<span class="drop-label"
+            >&#32;{{ verdict.label }}</span
+          ></span
+        >
+        } @if (!verdict && !marks && isUnplanned(row, entry.index)) {
         <span class="rest meta" aria-hidden="true">—</span>
         <span class="visually-hidden"
           >{{ entry.day.hasNeeds ? 'Non planifié' : 'Sans besoin' }}</span
