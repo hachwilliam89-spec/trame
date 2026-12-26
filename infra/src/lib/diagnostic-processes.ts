@@ -1,6 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { resolve } from 'node:path';
 import { isolatedEnvironment } from './compose';
+import { waitUntilResponding } from './dev-stack';
 export async function startDiagnosticProcesses(options: { databaseUrl: string; amqpUrl: string }) {
   const root = resolve(__dirname, '../../..');
   const env = await isolatedEnvironment({
@@ -31,6 +32,17 @@ export async function startDiagnosticProcesses(options: { databaseUrl: string; a
     logs: () => logs,
     stop: () => Promise.all([stopProcess(transport), stopProcess(worker)]),
   };
+}
+
+/** L'API HTTP du moteur, à laquelle l'API confie chaque ajustement à la main (US-070). */
+export async function startEngineApi(port: number) {
+  const child = spawn('uv', ['run', '--frozen', 'python', '-m', 'trame_engine'], {
+    cwd: resolve(__dirname, '../../../apps/engine'),
+    env: await isolatedEnvironment({ ENGINE_HOST: '127.0.0.1', ENGINE_PORT: String(port) }),
+    stdio: 'ignore',
+  });
+  await waitUntilResponding(`http://127.0.0.1:${port}/health`);
+  return { stop: () => stopProcess(child) };
 }
 
 async function stopProcess(child: ChildProcess): Promise<void> {

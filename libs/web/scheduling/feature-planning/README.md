@@ -18,3 +18,14 @@ Le panneau `scenario/` enregistre des absences, des besoins, des horaires de cr�
 - **Onglets** : `absence-tab` et `slot-tab` portent les formulaires ; leurs champs ne sont réécrits qu'après un enregistrement, jamais pendant la saisie d'une heure. Les contrôles de saisie (fin après début, pause dans le créneau) reprennent ceux de l'API, qui reste seule juge.
 - **Modèle d'affichage** : `scenario-view.ts` (besoins, règles, refus), `absence-view.ts`, `slot-view.ts`, `modification-lines.ts` (liste) et `scenario-run.ts` (bouton de calcul) sont des fonctions pures.
 - **Écran étroit** : sous 1 100 px, le panneau remplace la page. La même largeur est écrite dans `scenario-panel.css` et `scenario-panel.ts`.
+
+## Ajuster à la main (US-072)
+
+Le panneau `adjustment/` donne, échange, déplace, retire ou affecte un créneau. Il propose des combinaisons ; le moteur seul les accepte ou les refuse, et chaque ajustement accepté est enregistré aussitôt dans le brouillon.
+
+- **Session** : `AdjustmentSession`, fournie par la page, sait quelle case est choisie, ce que le manager veut en faire et le dernier résultat. Changer de planning la remet à zéro.
+- **Affichage** : `planningFacts` applique le brouillon au planning calculé ; la grille, les totaux et les marques « Ajouté » / « Retiré » en découlent. Un planning ajusté se compare à son calcul : la bascule Avant / Après disparaît.
+- **Scénario modifié depuis le calcul** : le panneau demande de recalculer d'abord. Recalculer abandonne les ajustements, après confirmation.
+- **Clavier** : choisir une case mène au panneau, Échap ou « Retour » y revient, « Terminer » rend le focus au bouton d'ouverture.
+- **Écran étroit** : sous 1 100 px, le panneau est une barre en bas, puis une feuille quand une case est choisie. La page dessous est alors `inert`. La même largeur est écrite dans `adjustment-panel.css` et `planning-page.ts`.
+- **Guide** : il s'efface pendant un ajustement (`demo-guide.css`), car les boutons qu'il montre sont masqués.

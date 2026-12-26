@@ -10,6 +10,7 @@
   </ul>
 </div>
 <div class="grid-toolbar">
+  @if (canShowWeek() || !adjusting()) {
   <div class="view-switch" role="group" aria-label="Vue de la grille">
     @if (canShowWeek()) {
     <button type="button" [attr.aria-pressed]="shownMode() === 'week'" (click)="chooseMode('week')">
@@ -29,7 +30,7 @@
     </button>
     }
   </div>
-  @if (shownMode() !== 'position') {
+  } @if (shownMode() !== 'position') {
   <label class="search">
     <span class="visually-hidden">Rechercher un salarié</span>
     <input

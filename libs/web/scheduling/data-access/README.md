@@ -22,3 +22,12 @@ Les données métier sont conservées par l'API ; les signaux et le marque-page 
 - `scenarioModifications`, `absenceModifications` et `slotModifications` comparent les données enregistrées à l'instantané du planning affiché, sans endpoint dédié. Une absence qui ne touche aucun créneau du calcul ne compte que si sa valorisation figée change le minimum contractuel du salarié : `GET /absence-valuations` est relu après chaque écriture.
 - `restore()` enregistre de nouveau la valeur du planning. L'instantané ne garde pas le motif d'une absence : une absence supprimée avant le rechargement de la page revient avec le motif « Autre », et la liste le dit avant. Une utilisation professionnelle devra garder le motif d'origine.
 - `site-time.ts` convertit les heures du site en instants UTC, nuits de changement d'heure comprises, avec la même règle que l'API.
+
+# Ajustement à la main (US-072)
+
+`AdjustmentApi` parle aux routes `…/draft` et `…/adjustment-checks`, `AdjustmentState` porte le brouillon du planning affiché.
+
+- `open()` lit le brouillon du planning donné ; une réponse arrivée après un changement de planning est ignorée.
+- `check()` fait juger des ajustements sans rien enregistrer. `adjust()` et `revise()` envoient la version du brouillon affiché : une version dépassée est refusée, et l'écran propose de le relire.
+- `AdjustmentFailure` distingue une règle qui refuse d'un moteur qui ne répond pas : dans ce second cas, aucune règle n'est citée.
+- `PlanningState.generate()` n'abandonne des ajustements que si le manager l'a confirmé (`unconfirmed`).
