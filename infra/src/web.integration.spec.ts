@@ -116,7 +116,9 @@ describe('Front Guidé construit et chaîne réelle', () => {
     await page.locator('#username').fill('dev-' + role);
     await page.locator('#password').fill('trame-local-only');
     await page.locator('#kc-login').click();
-    await page.waitForURL((url) => url.origin === web.origin && url.pathname === '/');
+    await page.waitForURL((url) => url.origin === web.origin && url.pathname !== '/oidc-callback');
+    // Un manager arrive sur le planning ; ces parcours portent sur le diagnostic.
+    await page.getByRole('link', { name: 'Diagnostic', exact: true }).click();
     await page
       .getByRole('heading', { name: 'Tester le moteur', exact: true })
       .waitFor({ timeout: 8000 })
@@ -360,7 +362,7 @@ describe('Front Guidé construit et chaîne réelle', () => {
     const bar = page.getByRole('region', { name: 'Votre démonstration' });
     const loginButton = bar.getByRole('button', { name: 'Se connecter', exact: true });
     const accountMenu = spaceMenu(page, 'Mon espace');
-    const accountHome = page.getByRole('heading', { name: 'Tester le moteur', exact: true });
+    const accountHome = page.getByRole('combobox', { name: 'Site', exact: true });
     try {
       await page.goto(demoWeb.origin);
       await page.getByRole('button', { name: 'Essayer la démo' }).click();
@@ -383,11 +385,12 @@ describe('Front Guidé construit et chaîne réelle', () => {
       await page.locator('#password').fill('trame-local-only');
       await page.locator('#kc-login').click();
       await accountHome.waitFor();
-      expect(new URL(page.url()).pathname).toBe('/');
+      expect(new URL(page.url()).pathname).toBe('/planning');
       expect(await bar.count()).toBe(0);
       expect(await page.getByText('Espace de démonstration', { exact: true }).count()).toBe(0);
       await noViolations(page);
 
+      await page.getByRole('link', { name: 'Diagnostic', exact: true }).click();
       // Le cookie de la démonstration est encore là : seul le compte doit compter.
       const accountRequest = page.waitForRequest((request) => request.url().includes('/sites?'));
       await page.getByRole('link', { name: 'Planning', exact: true }).click();
@@ -434,6 +437,7 @@ describe('Front Guidé construit et chaîne réelle', () => {
         `UPDATE demo.sessions
          SET created_at = now() - interval '25 hours', expires_at = now() - interval '1 hour'`,
       );
+      await page.getByRole('link', { name: 'Diagnostic', exact: true }).click();
       await page.getByRole('link', { name: 'Planning', exact: true }).click();
       // La liste des sites du compte est chargée : sa session n'a pas pris fin avec la démonstration.
       await page
@@ -1241,6 +1245,18 @@ describe('Front Guidé construit et chaîne réelle', () => {
       expect(await page.locator('.week-grid thead th').count()).toBe(3);
       await noViolations(page);
       await page.getByRole('link', { name: 'Trame, accueil', exact: true }).click();
+      await page.waitForURL((url) => url.pathname === '/planning' && url.search === '');
+      await site.waitFor();
+
+      // Une organisation sans site : le compte de test en a un, sa liste est donc vidée ici.
+      await page.route('**/api/v1/sites?*', (route) =>
+        route.fulfill({ json: { items: [], nextCursor: null } }),
+      );
+      await page.reload();
+      await page.getByRole('heading', { name: 'Votre espace est encore vide' }).waitFor();
+      expect(await overflowsHorizontally(page)).toBe(false);
+      await noViolations(page);
+      await page.getByRole('link', { name: 'Tester le moteur', exact: true }).click();
       await page.getByRole('heading', { name: 'Tester le moteur', exact: true }).waitFor();
     } finally {
       await browser.close();

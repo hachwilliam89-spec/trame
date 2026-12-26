@@ -72,6 +72,14 @@ describe('retour au planning après la connexion', () => {
     expect(planningReturnAddress(storage)).toBe('/mentions-legales');
   });
 
+  it('rouvre le diagnostic après une reconnexion (US-021)', () => {
+    const storage = memoryStorage();
+
+    rememberPlanningReturn(storage, '/diagnostic', '');
+
+    expect(planningReturnAddress(storage)).toBe('/diagnostic');
+  });
+
   it('revient à l’accueil depuis une autre page ou une adresse invalide', () => {
     const storage = memoryStorage();
     storage.setItem(

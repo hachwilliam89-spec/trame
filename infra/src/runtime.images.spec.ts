@@ -60,6 +60,8 @@ async function login(page: Page, role: string) {
   await page.locator('#username').fill('dev-' + role);
   await page.locator('#password').fill('trame-local-only');
   await page.locator('#kc-login').click();
+  // Un manager arrive sur le planning ; ces parcours portent sur le diagnostic.
+  await page.getByRole('link', { name: 'Diagnostic', exact: true }).click();
   await page.getByRole('heading', { name: 'Tester le moteur', exact: true }).waitFor();
 }
 

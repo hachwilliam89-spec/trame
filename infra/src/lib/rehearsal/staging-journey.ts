@@ -16,7 +16,7 @@ export interface AccountCredentials {
 /** Une action que Keycloak impose à la première connexion. */
 export type RequiredAction = 'totp-enrolment' | 'password-update';
 
-const DIAGNOSTIC_HEADING = 'Tester le moteur';
+const DIAGNOSTIC_ACTION = 'Tester le moteur';
 const DIAGNOSTIC_SUCCESS = 'Les trois tâches ont été affectées.';
 /** Deux actions sont attendues (TOTP, mot de passe) ; au-delà, une page se répète sur une erreur. */
 const MAXIMUM_REQUIRED_ACTIONS = 4;
@@ -92,7 +92,7 @@ export async function signInForTheFirstTime(
   await page.locator('#password').fill(credentials.temporaryPassword);
   await submitAndWaitForNextPage(page, () => page.locator('#kc-login').click());
 
-  const application = page.getByRole('heading', { name: DIAGNOSTIC_HEADING, exact: true });
+  const application = diagnosticLink(page);
   const totpEnrolment = page.locator('#totp');
   const passwordUpdate = page.locator('#password-new');
   const actionsDone: RequiredAction[] = [];
@@ -114,10 +114,16 @@ export async function signInForTheFirstTime(
 
 /** Lance le diagnostic du moteur depuis le front, et attend son résultat. */
 export async function runDiagnostic(page: Page): Promise<void> {
-  await page.getByRole('button', { name: DIAGNOSTIC_HEADING, exact: true }).click();
+  await diagnosticLink(page).click();
+  await page.getByRole('button', { name: DIAGNOSTIC_ACTION, exact: true }).click();
   await page
     .getByRole('heading', { name: DIAGNOSTIC_SUCCESS, exact: true })
     .waitFor({ timeout: DIAGNOSTIC_TIMEOUT_MILLISECONDS });
+}
+
+/** Présent dans la navigation de tout compte connecté, quelle que soit sa page d'arrivée. */
+function diagnosticLink(page: Page): Locator {
+  return page.getByRole('link', { name: 'Diagnostic', exact: true });
 }
 
 /** L'adresse et le début du texte d'une page, pour dire où un parcours s'est arrêté. */

@@ -5,7 +5,9 @@
   <a class="planning-change-week" routerLink="/planning">Choisir un site et une semaine</a>
 </section>
 } @else {
-<tr-planning-week-picker />
+<tr-planning-week-picker>
+  <ng-content select="[data-empty-space]" ngProjectAs="[data-empty-space]" />
+</tr-planning-week-picker>
 } } @else {
 <a class="planning-change-week" routerLink="/planning">Changer de site ou de semaine</a>
 @switch (planning.phase()) { @case ('ready') {
