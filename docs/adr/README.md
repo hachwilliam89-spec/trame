@@ -47,3 +47,4 @@ Les ADR 0018, 0020, 0021 et 0022 ont été amendées le 2026-11-01 après la rev
 | [0039](0039-session-de-demonstration-par-cookie-opaque.md)     | Session de démonstration : un cookie opaque et des routes fermées par défaut   | Proposé                                   |
 | [0040](0040-quotas-et-purge-de-la-demonstration.md)            | Démonstration : quotas par session et purge par organisation                   | Proposé                                   |
 | [0041](0041-production-sur-le-vps-partage.md)                  | Production sur le VPS partagé : promue du staging, fermée par sa configuration | Proposé                                   |
+| [0042](0042-fichier-excel-lu-dans-le-navigateur.md)            | Import Excel : fichier lu dans le navigateur, l'API ne reçoit que les données  | Proposé                                   |

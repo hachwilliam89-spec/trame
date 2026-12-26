@@ -11,7 +11,7 @@ import {
  */
 const TECHNICAL_AREAS: Record<string, string[]> = {
   api: ['shared'],
-  web: ['auth', 'brand', 'ui'],
+  web: ['auth', 'brand', 'demo', 'ui'],
 };
 const API_LAYERS = ['domain', 'application', 'infrastructure'];
 
