@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
-import { DemoVisit, WebSession } from '@trame/web/auth/data-access';
+import { DemoVisit, LastSpace, WebSession } from '@trame/web/auth/data-access';
 import { provideRouter, Router } from '@angular/router';
 import {
   ComparisonState,
@@ -89,8 +89,10 @@ describe('Premier parcours Guidé', () => {
             hasEnded: signal(false),
             busy: signal(undefined),
             failure: signal(undefined),
+            waiting: signal(undefined),
           },
         },
+        { provide: LastSpace, useValue: { read: vi.fn(), remember: vi.fn() } },
         { provide: DiagnosticState, useValue: diagnostic },
         { provide: ComparisonState, useValue: comparison },
         {

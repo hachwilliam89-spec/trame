@@ -6,6 +6,7 @@ import {
   type DemoGateway,
   DemoHttpError,
   DemoVisit,
+  LastSpace,
   type IdentityDriver,
   WebSession,
 } from '@trame/web/auth/data-access';
@@ -35,6 +36,7 @@ const anonymousDriver: IdentityDriver = {
   identity: () => undefined,
   accessToken: async () => '',
   login: openSignInPage,
+  reconnect: async () => undefined,
   logout: async () => undefined,
   onExpired: () => undefined,
 };
@@ -116,10 +118,12 @@ describe('Parcours du visiteur (US-021)', () => {
   let web: WebSession;
   let fixture: ComponentFixture<App>;
   let page: HTMLElement;
+  const lastSpace = new LastSpace(() => localStorage);
 
   beforeEach(async () => {
     openSignInPage.mockReset().mockResolvedValue(undefined);
     sessionStorage.clear();
+    localStorage.clear();
     // jsdom n'ouvre pas les fenêtres natives ; leur comportement réel est vérifié en navigateur.
     HTMLDialogElement.prototype.showModal = function () {
       this.open = true;
@@ -138,16 +142,17 @@ describe('Parcours du visiteur (US-021)', () => {
 
   afterEach(() => page.remove());
 
-  async function openApp(isDemoOpen = true, address = '/'): Promise<void> {
+  async function openApp(isDemoOpen = true, address = '/', opensDemo = true): Promise<void> {
     let count = 0;
     const visit = new DemoVisit(api, web, () => `cle-${(count += 1)}`, isDemoOpen);
-    await visit.restore();
+    await (opensDemo ? visit.restore() : visit.lookUp());
     await TestBed.configureTestingModule({
       imports: [App],
       providers: [
         provideRouter(appRoutes),
         { provide: WebSession, useValue: web },
         { provide: DemoVisit, useValue: visit },
+        { provide: LastSpace, useValue: lastSpace },
         { provide: ScenarioImport, useValue: scenarioImportFor(visit) },
         { provide: DiagnosticState, useValue: idleState() },
         { provide: PlanningState, useValue: openedPlanning() },
@@ -326,6 +331,65 @@ describe('Parcours du visiteur (US-021)', () => {
       'Votre scénario actuel est intact',
     );
   });
+  it('Personne avec un compte : l’accueil propose de reprendre sa démo, puis l’ouvre', async () => {
+    api.current.mockResolvedValue(FIRST);
+    await openApp(true, '/', false);
+
+    const hero = page.querySelector('.landing-hero');
+    expect(text(hero)).toContain('Votre démo vous attend jusqu’au vendredi 25 décembre');
+    expect(text(hero)).not.toContain('Essayer la démo');
+    await press('Reprendre ma démo');
+
+    expect(TestBed.inject(Router).url).toBe(FIRST_ADDRESS);
+    expect(lastSpace.read()).toBe('demo');
+  });
+
+  it('Session expirée : l’accueil le dit et propose d’abord de se reconnecter', async () => {
+    api.current.mockResolvedValue(FIRST);
+    web.expire();
+    await openApp(true, FIRST_ADDRESS, false);
+
+    const hero = page.querySelector('.landing-hero') as HTMLElement;
+    expect(text(hero)).toContain('Votre session a expiré');
+    expect(Array.from(hero.querySelectorAll('button')).map(text)).toEqual([
+      'Se connecter',
+      'Reprendre ma démo',
+    ]);
+    history.replaceState(null, '', FIRST_ADDRESS);
+    await press('Se connecter', hero);
+    history.replaceState(null, '', '/');
+
+    expect(sessionStorage.getItem(PLANNING_RETURN_KEY)).toContain(FIRST.siteId);
+  });
+
+  it('Service d’identification arrêté : l’accueil le dit et propose la démo', async () => {
+    web = new WebSession({
+      ...anonymousDriver,
+      reconnect: () => Promise.reject(new TypeError('réseau')),
+    });
+    await web.reconnect();
+    await openApp(true, '/', false);
+
+    const hero = page.querySelector('.landing-hero');
+    expect(text(hero)).toContain('Connexion indisponible');
+    expect(text(hero)).toContain('Essayer la démo');
+  });
+
+  it('Déconnexion : le prochain chargement s’arrête à l’accueil, sauf si elle a échoué', async () => {
+    const leave = vi.fn<IdentityDriver['logout']>().mockRejectedValueOnce(new Error('réseau'));
+    web = new WebSession({ ...account, logout: leave });
+    await web.initialize();
+    await openApp(true, FIRST_ADDRESS);
+    sessionStorage.setItem(PLANNING_RETURN_KEY, '/planning');
+
+    await press('Se déconnecter');
+    expect(lastSpace.read()).toBe('compte');
+    await press('Se déconnecter');
+
+    expect(lastSpace.read()).toBe('accueil');
+    expect(sessionStorage.getItem(PLANNING_RETURN_KEY)).toBeNull();
+  });
+
   it('Se connecter : la page d’identification s’ouvre sans confirmation ni adresse de la démo', async () => {
     // Une adresse retenue plus tôt ne doit pas resservir non plus.
     sessionStorage.setItem(PLANNING_RETURN_KEY, '/planning');

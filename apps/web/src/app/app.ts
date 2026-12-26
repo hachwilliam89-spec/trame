@@ -10,7 +10,7 @@ import {
   viewChild,
   DestroyRef,
 } from '@angular/core';
-import { DemoVisit, isDemoVisitor, WebSession } from '@trame/web/auth/data-access';
+import { DemoVisit, isDemoVisitor, LastSpace, WebSession } from '@trame/web/auth/data-access';
 import {
   isActive,
   type IsActiveMatchOptions,
@@ -30,6 +30,7 @@ import {
 } from '@trame/web/scheduling/data-access';
 import { browserStorage } from './browser-storage';
 import { demoPlanningQuery } from './demo/demo-address';
+import { demoEndLabel } from './demo/demo-end';
 import { DemoBar } from './demo/demo-bar';
 import { DEMO_ENDED, entryNotice } from './demo/demo-notice';
 import { DemoGuide, GuideButton } from '@trame/web/demo/feature-guide';
@@ -65,6 +66,7 @@ const PLANNING_SECTION: IsActiveMatchOptions = {
 export class App {
   protected readonly session = inject(WebSession);
   protected readonly demo = inject(DemoVisit);
+  private readonly lastSpace = inject(LastSpace);
   private readonly router = inject(Router);
   protected readonly theme = inject(ThemePreference).theme;
   private readonly diagnostic = inject(DiagnosticState);
@@ -104,6 +106,10 @@ export class App {
     if (failure !== undefined) return entryNotice(failure);
     return this.demo.hasEnded() ? DEMO_ENDED : undefined;
   });
+  protected readonly waitingDemoEnd = computed(() => {
+    const session = this.demo.waiting();
+    return session === undefined ? undefined : demoEndLabel(session);
+  });
   protected readonly roleLabel = computed(() => {
     const roles = this.session.identity()?.roles ?? [];
     if (this.isVisitor()) return 'Visiteur';
@@ -142,6 +148,7 @@ export class App {
     this.isOpeningDemo.set(true);
     const session = await this.demo.enter();
     if (session !== undefined) {
+      this.lastSpace.remember('demo');
       await this.router.navigate(['/planning'], { queryParams: demoPlanningQuery(session) });
     }
     this.isOpeningDemo.set(false);
@@ -172,9 +179,13 @@ export class App {
     this.comparison.disconnect();
     this.scenario.disconnect();
     this.actionError.set('');
+    forgetPlanningReturn(browserStorage());
+    // Avant la redirection : au retour, ni le compte ni la démonstration ne s'ouvrent seuls.
+    this.lastSpace.remember('accueil');
     try {
       await this.session.logout();
     } catch {
+      this.lastSpace.remember('compte');
       this.actionError.set('La déconnexion n’a pas pu aboutir. Réessayez.');
     }
   }
