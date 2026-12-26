@@ -1,6 +1,6 @@
 # ADR-0039 — Session de démonstration : un cookie opaque et des routes fermées par défaut
 
-- **Statut** : Proposé (2026-12-24). Précise ADR-0025 (une organisation par visiteur) pour l'accès sans compte (US-021, PR A).
+- **Statut** : Accepté (2026-12-26), proposé le 2026-12-24. Précise ADR-0025 (une organisation par visiteur) pour l'accès sans compte (US-021, PR A).
 - **Contexte** : un visiteur doit manipuler son propre entrepôt fictif sans compte ni TOTP, sans affaiblir la connexion Keycloak ni ouvrir de route métier. Kim a validé le 24 décembre 2026 une session côté serveur de 24 heures, sans prolongation.
 - **Décision** :
   - `POST /api/v1/demo/session` prépare une organisation neuve, son planning initial et la session dans une seule transaction (ADR-0038). `GET` rend la session après un rechargement.

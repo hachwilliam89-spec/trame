@@ -1,6 +1,6 @@
 # ADR-0034 — Realm `master` de Keycloak à l'adresse du tunnel d'administration
 
-- **Statut** : Proposé (2026-11-14). Précise ADR-0016.
+- **Statut** : Accepté (2026-12-26), proposé le 2026-11-14. Précise ADR-0016.
 - **Contexte** :
   - Traefik ne route de Keycloak que `/realms/trame-staging/` et `/resources/` : ni `/admin/` ni `/realms/master/` ne sont publics (US-005 B2a, #47). La console d'administration s'ouvre par un tunnel SSH, à l'adresse `KC_HOSTNAME_ADMIN` (`http://127.0.0.1:18080`).
   - La répétition du staging a ouvert cette console dans un navigateur (étape 4a-2). La console se charge bien par le tunnel, mais elle authentifie l'administrateur à l'adresse du realm `master`, qui est par défaut l'adresse publique (`KC_HOSTNAME`). Le navigateur y est renvoyé, le realm `master` y répond 404, et la console reste sur une erreur. Keycloak se comporte ainsi par conception quand `hostname` et `hostname-admin` diffèrent.

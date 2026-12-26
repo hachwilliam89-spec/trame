@@ -1,10 +1,10 @@
 # ADR-0032 — Transport du diagnostic et séparation des reprises
 
-- **Statut** : Proposé (2026-11-04)
+- **Statut** : Accepté (2026-12-26), proposé le 2026-11-04
 - **Contexte** : US-009 doit prouver la chaîne Node → RabbitMQ → Python → Node, avec
   confirmations, redélivrances et pannes. Une limite de reprises appliquée aussi à une panne
   de base pourrait parquer le seul résultat avant d'avoir enregistré un état terminal.
-- **Décision proposée** :
+- **Décision** :
   - Un processus Node séparé du HTTP transmet l'outbox et reçoit les rapports ; le worker
     Python reste sans base. L'arrêt d'un processus n'efface pas les demandes conservées.
   - Topologie commune versionnée, files quorum durables sous RabbitMQ 4.3.7, publications

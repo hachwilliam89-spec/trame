@@ -1,8 +1,8 @@
 # ADR-0033 — Premier front : authentification et suivi du diagnostic
 
-- **Statut** : Proposé (2026-11-05).
+- **Statut** : Accepté (2026-12-26), proposé le 2026-11-05.
 - **Contexte** : le back sait traiter un diagnostic fixe. Kim a validé le parcours et la maquette Guidé : connexion, lancement, progression et résultat, avant le staging de la chaîne complète. La connexion doit rester sur Keycloak ; une interruption du suivi ne doit pas créer un second calcul.
-- **Décision proposée** :
+- **Décision** :
   - SDK officiel `keycloak-js` 26.2.5, derrière le port `IdentityDriver` et la façade `WebSession`. Code + PKCE S256, redirection pleine page vers un URI exact ; pas de password grant, popup ou iframe de session.
   - Le SDK est initialisé avant Angular et son routeur. Les jetons restent en mémoire. La déconnexion utilise POST vers Keycloak ; l'indication ID token est dans le corps du formulaire, pas dans son URL. Après rechargement, une connexion par redirection retrouve la session SSO ; les identifiants du diagnostic sont conservés pour retrouver le résultat.
   - Configuration publique `config.json` validée au démarrage. API au chemin relatif `/api/v1`, Bearer transmis par le seul adaptateur du diagnostic, sans redirection HTTP et sans jeton dans l'URL.
