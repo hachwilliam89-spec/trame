@@ -18,9 +18,11 @@ Si le realm existait avant cette version, recréer uniquement le conteneur Keycl
 
 Le planning et l'import Excel sont deux contextes : `planning-route.ts` les assemble. Le bouton « Importer un fichier Excel » est projeté dans l'en-tête de la semaine (`data-heading-action`), pour un visiteur seulement.
 
-Depuis la démonstration, « Se connecter » est dans le bandeau du visiteur. La démonstration reste ouverte jusqu'à sa fin : se déconnecter, ou recharger la page, y ramène. Son adresse n'est jamais rouverte pour le compte, qui n'y a pas accès.
+Depuis la démonstration, « Se connecter » est dans le bandeau du visiteur. L'adresse de la démonstration n'est jamais rouverte pour le compte, qui n'y a pas accès.
 
-La connexion utilise Code + PKCE et garde les jetons en mémoire. La déconnexion envoie le formulaire OIDC en POST vers Keycloak, sans indication de jeton dans l’URL. Après rechargement, « Se connecter » retrouve le SSO et le diagnostic conservé. Le navigateur stocke seulement le marque-page de ce diagnostic par utilisateur/organisation, pas les résultats ni les jetons.
+Au chargement, `openLastSpace` rouvre le dernier espace choisi dans ce navigateur (ADR-0043). Avec un compte, la page part vérifier la session auprès de Keycloak (`prompt=none`), une seule fois et sans formulaire, puis revient à l'adresse demandée. Si la session est finie, l'accueil le dit et propose la démonstration sans l'ouvrir. `localStorage` garde un seul mot : `compte`, `demo` ou `accueil`, après une déconnexion.
+
+La connexion utilise Code + PKCE et garde les jetons en mémoire. La déconnexion envoie le formulaire OIDC en POST vers Keycloak, sans indication de jeton dans l’URL. Le navigateur garde aussi le marque-page du diagnostic par utilisateur/organisation, jamais les résultats ni les jetons.
 
 Le suivi est authentifié, ordonné et reprenable. Une panne de suivi ne relance pas le calcul ; un résultat sans solution n'affiche pas d'affectations. Ce test fictif ne génère pas de planning réel.
 

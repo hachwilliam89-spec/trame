@@ -5,6 +5,7 @@ import type { DemoSessionV1 } from '@trame/shared/contracts/demo';
 import {
   DEMO_VISITOR_ROLE,
   DemoVisit,
+  LastSpace,
   type WebIdentity,
   WebSession,
 } from '@trame/web/auth/data-access';
@@ -80,8 +81,10 @@ describe('Mentions légales (US-093)', () => {
             hasEnded: signal(false),
             busy: signal(undefined),
             failure: signal(undefined),
+            waiting: signal(undefined),
           },
         },
+        { provide: LastSpace, useValue: { read: vi.fn(), remember: vi.fn() } },
         { provide: ScenarioImport, useValue: { step: signal({ kind: 'choosing' }) } },
         { provide: DiagnosticState, useValue: idleState() },
         { provide: PlanningState, useValue: idleState() },

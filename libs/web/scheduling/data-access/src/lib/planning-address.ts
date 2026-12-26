@@ -14,6 +14,8 @@ export interface ComparisonAddress {
 export const PLANNING_RETURN_KEY = 'trame.retour-planning';
 
 const PLANNING_PATH = '/planning';
+/** Une page sans compte, qu'une reconnexion au chargement ne doit pas faire perdre. */
+const LEGAL_PATH = '/mentions-legales';
 const COMPARISON_PATH = '/planning/comparaison';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -67,7 +69,7 @@ export function forgetPlanningReturn(storage: ReturnStorage): void {
 export function planningReturnAddress(storage: ReturnStorage): string {
   const stored = storage.getItem(PLANNING_RETURN_KEY);
   storage.removeItem(PLANNING_RETURN_KEY);
-  if (stored === PLANNING_PATH) return PLANNING_PATH;
+  if (stored === PLANNING_PATH || stored === LEGAL_PATH) return stored;
   const value = parseStoredValue(stored);
   const comparison = comparisonAddressOf(value);
   if (comparison !== undefined) {
@@ -86,6 +88,7 @@ function returnValueOf(pathname: string, query: URLSearchParams): string | undef
     const comparison = readComparisonAddress(query.get('avant'), query.get('apres'));
     return comparison === undefined ? undefined : JSON.stringify(comparison);
   }
+  if (pathname === LEGAL_PATH) return LEGAL_PATH;
   if (pathname !== PLANNING_PATH) return undefined;
   if (!query.has('site') && !query.has('semaine')) return PLANNING_PATH;
   const planning = readPlanningAddress(query.get('site'), query.get('semaine'));

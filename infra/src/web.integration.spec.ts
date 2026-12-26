@@ -202,7 +202,6 @@ describe('Front Guidé construit et chaîne réelle', () => {
         expect(JSON.stringify(stored)).not.toMatch(/eyJ[a-zA-Z0-9_-]+\.eyJ/);
         expect(page.url()).not.toContain('access_token');
         await page.reload();
-        await page.getByRole('button', { name: 'Se connecter', exact: true }).click();
         await page
           .getByRole('heading', { name: 'Les trois tâches ont été affectées.', exact: true })
           .waitFor({ timeout: 15_000 });
@@ -287,7 +286,7 @@ describe('Front Guidé construit et chaîne réelle', () => {
   }
 
   // Chromium seul : la page est en HTTPS et le Keycloak de test en HTTP, ce que WebKit refuse.
-  it('se connecte depuis la démonstration, puis la retrouve en se déconnectant (US-021)', async () => {
+  it('se connecte depuis la démonstration, puis la reprend après la déconnexion (US-021)', async () => {
     const browser: Browser = await launchTestBrowser(chromium);
     const context = await browser.newContext({ ignoreHTTPSErrors: true });
     const page = await context.newPage();
@@ -331,11 +330,26 @@ describe('Front Guidé construit et chaîne réelle', () => {
       });
       expect(demoSite.status()).toBe(404);
 
+      const accountPlanning = `${demoWeb.origin}/planning?site=${demo.siteId}&semaine=${demo.weekStartsOn}`;
+      await page.goto(accountPlanning);
+      await logoutButton.waitFor();
       await page.reload();
-      await loginButton.click();
-      await accountHome.waitFor();
+      await logoutButton.waitFor();
+      expect(page.url()).toBe(accountPlanning);
+      expect(await bar.count()).toBe(0);
+      const stored = await page.evaluate(() => ({ ...sessionStorage, ...localStorage }));
+      expect(stored['trame.espace']).toBe('compte');
+      expect(JSON.stringify(stored)).not.toMatch(/eyJ[a-zA-Z0-9_-]+\.eyJ/);
 
       await logoutButton.click();
+      const resumeButton = page.getByRole('button', { name: 'Reprendre ma démo' });
+      await resumeButton.waitFor();
+      await noViolations(page);
+      await page.reload();
+      await resumeButton.waitFor();
+      expect(await logoutButton.count()).toBe(0);
+
+      await resumeButton.click();
       await page.locator('.week-grid').waitFor();
       expect(page.url()).toBe(demoAddress);
       expect(await bar.getByText('disponibles jusqu’au').innerText()).toBe(demoEnd);
@@ -364,6 +378,58 @@ describe('Front Guidé construit et chaîne réelle', () => {
       await browser.close();
     }
   }, 180_000);
+
+  it('rouvre l’espace du compte, ou dit pourquoi elle ne le peut pas (US-021)', async () => {
+    const browser: Browser = await launchTestBrowser(chromium);
+    const context = await browser.newContext({ ignoreHTTPSErrors: true });
+    const firstPage = await context.newPage();
+    const path = `/planning?site=${demo.siteId}&semaine=${demo.weekStartsOn}`;
+    try {
+      await firstPage.goto(demoWeb.origin);
+      await firstPage.getByRole('button', { name: 'Essayer la démo' }).click();
+      await firstPage.locator('.week-grid').waitFor({ timeout: 60_000 });
+      await firstPage.getByRole('button', { name: 'Se connecter', exact: true }).click();
+      await signInAsManager(firstPage);
+      await firstPage.getByRole('button', { name: 'Se déconnecter', exact: true }).waitFor();
+      await firstPage.close();
+
+      // Nouvelle visite : la session Keycloak est encore ouverte.
+      const page = await context.newPage();
+      const hero = page.locator('.landing-hero');
+      await page.goto(demoWeb.origin + path);
+      await page.getByRole('button', { name: 'Se déconnecter', exact: true }).waitFor();
+      expect(page.url()).toBe(demoWeb.origin + path);
+
+      const configuration = '**/.well-known/openid-configuration';
+      await page.route(configuration, (route) => route.abort());
+      await page.reload();
+      await hero.getByText('Connexion indisponible').waitFor();
+      await hero.getByRole('button', { name: 'Reprendre ma démo' }).waitFor();
+      await noViolations(page);
+      await page.unroute(configuration);
+
+      // Sans ses cookies, Keycloak ne connaît plus la session : comme à son expiration.
+      await context.clearCookies({ name: /^(AUTH_SESSION|KEYCLOAK|KC_)/ });
+      await page.reload();
+      await hero.getByText('Votre session a expiré').waitFor();
+      expect(await page.getByRole('region', { name: 'Votre démonstration' }).count()).toBe(0);
+      await page.setViewportSize({ width: 360, height: 740 });
+      expect(await overflowsHorizontally(page)).toBe(false);
+      await noViolations(page);
+      await hero.getByRole('button', { name: 'Se connecter', exact: true }).click();
+      await signInAsManager(page);
+      await page.getByRole('button', { name: 'Se déconnecter', exact: true }).waitFor();
+      expect(page.url()).toBe(demoWeb.origin + path);
+    } finally {
+      await browser.close();
+    }
+  }, 180_000);
+
+  async function signInAsManager(page: Page): Promise<void> {
+    await page.locator('#username').fill('dev-manager');
+    await page.locator('#password').fill('trame-local-only');
+    await page.locator('#kc-login').click();
+  }
 
   /** Le modèle, tel que le visiteur le télécharge, prêt à être choisi dans la fenêtre d'import. */
   async function downloadTemplate(page: Page) {
@@ -661,13 +727,15 @@ describe('Front Guidé construit et chaîne réelle', () => {
 
   /**
    * Ouvre une adresse de l'application en manager. Keycloak garde sa session dans le contexte du
-   * navigateur : après une première connexion, il renvoie à l'adresse sans montrer le formulaire.
+   * navigateur : après une première connexion, l'adresse s'ouvre sans passer par l'accueil.
    */
   async function openAsManager(page: Page, path: string): Promise<void> {
     await page.goto(web.origin + path);
-    await page.getByRole('button', { name: 'Se connecter', exact: true }).click();
     const form = page.locator('#username');
+    const signIn = page.getByRole('button', { name: 'Se connecter', exact: true });
     const signedIn = page.getByRole('button', { name: 'Se déconnecter', exact: true });
+    await signIn.or(signedIn).waitFor();
+    if (await signIn.isVisible()) await signIn.click();
     await form.or(signedIn).waitFor();
     if (await form.isVisible()) {
       await form.fill('dev-manager');
@@ -854,7 +922,6 @@ describe('Front Guidé construit et chaîne réelle', () => {
         // Les modifications ont survécu au rechargement ; les rétablir rend la semaine aux autres tests.
         await page.setViewportSize({ width: 1280, height: 900 });
         await page.reload();
-        await page.getByRole('button', { name: 'Se connecter', exact: true }).click();
         await page.getByText('avant vos 2 modifications.', { exact: false }).waitFor();
         await page.getByRole('button', { name: 'Modifier le scénario', exact: true }).click();
         await page.getByRole('button', { name: /^Rétablir : Yanis Morel/ }).click();
@@ -1128,7 +1195,6 @@ describe('Front Guidé construit et chaîne réelle', () => {
         sessionStorage.setItem(key, JSON.stringify(bookmark));
       }, foreignId);
       await page.reload();
-      await page.getByRole('button', { name: 'Se connecter', exact: true }).click();
       await page.getByText('Diagnostic introuvable', { exact: true }).waitFor({ timeout: 15_000 });
       expect(await page.getByRole('table').count()).toBe(0);
     } finally {

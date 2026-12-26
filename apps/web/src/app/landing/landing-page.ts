@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { DemoNotice } from '../demo/demo-notice';
 import { ThemePreference } from '../theme/theme-preference';
@@ -22,11 +22,16 @@ export class LandingPage {
   readonly connectionUnavailable = input(false);
   /** La démonstration publique est ouverte sur cet environnement (US-021). */
   readonly isDemoOpen = input(false);
+  /** Fin de la démonstration à reprendre ; vide s'il faut en ouvrir une nouvelle. */
+  readonly waitingDemoEnd = input<string>();
   readonly isEnteringDemo = input(false);
   /** Entrée refusée, ou démonstration terminée. */
   readonly demoNotice = input<DemoNotice>();
   readonly demoRequested = output();
   readonly loginRequested = output();
+  protected readonly demoLabel = computed(() =>
+    this.waitingDemoEnd() === undefined ? 'Essayer la démo' : 'Reprendre ma démo',
+  );
   /** Le symbole du hero suit le thème choisi, pas seulement celui du système. */
   protected readonly theme = inject(ThemePreference).theme;
 
