@@ -35,7 +35,23 @@
     </p>
     }
   </div>
-  @if (!isBlocked()) { @if (choosing(); as chosen) {
+  @if (!isBlocked()) { @if (drag.summary(); as dragged) {
+  <div class="adjustment-target">
+    <p class="meta">{{ dragged.context }}</p>
+    <h3>&#32;{{ dragged.heading }}</h3>
+  </div>
+  @if (dragged.verdict; as verdict) {
+  <div
+    class="adjustment-note"
+    [class.is-error]="!verdict.isPossible"
+    [class.is-done]="verdict.isPossible"
+  >
+    <strong>{{ verdict.title }}</strong>
+    <p>&#32;{{ verdict.detail }}</p>
+  </div>
+  } @else {
+  <p class="meta">Survolez une personne pour lire le résultat de la vérification.</p>
+  } } @else if (choosing(); as chosen) {
   <div class="adjustment-target">
     <p class="meta">{{ chosen.context }}</p>
 
@@ -119,7 +135,10 @@
     </ul>
   </section>
   } } } @else {
-  <p>Choisissez une affectation ou une place à pourvoir dans la grille.</p>
+  <p>
+    Choisissez une affectation ou une place à pourvoir dans la grille.@if (drag.isEnabled()) { Vous
+    pouvez aussi faire glisser une affectation. }
+  </p>
   <p class="meta adjustment-help">
     Le moteur vérifie chaque ajustement. Il ne recalcule pas le planning.
   </p>

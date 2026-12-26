@@ -24,7 +24,7 @@ La démonstration publique est ouverte depuis le 25 décembre 2026 sur `https://
 
 Fusionné, mais pas encore en production : le guide à bulles (US-097), le bouton « Importer un fichier Excel » dans l'en-tête du planning (US-096), « Se connecter » depuis la démonstration et la reconnexion du compte au chargement (US-021). Côté assistant, le banc de mesure est prêt ; aucun modèle n'a encore été mesuré (#24). Le serveur MCP de la démonstration ([#168](https://github.com/hachwilliam89-spec/trame/issues/168)) se fait en trois étapes : la page d'autorisation et un premier outil, les autres outils, puis l'écran.
 
-L'ajustement à la main est aussi en place, sans être en production : vérification par le moteur (US-070), brouillon enregistré (US-073) et panneau « Ajuster à la main » (US-072). Le glisser-déposer (#125) et la publication du brouillon (US-080) restent à faire.
+L'ajustement à la main est aussi en place, sans être en production : vérification par le moteur (US-070), brouillon enregistré (US-073) et panneau « Ajuster à la main », avec le glisser-déposer (US-072). La publication du brouillon (US-080) reste à faire.
 
 US-008 (sauvegardes hors du serveur), US-074 et US-080 restent à faire.
 
@@ -931,7 +931,7 @@ Scénario: Retour instantané
 
 - Navigation au clavier possible (accessibilité). Annuler et rétablir, avec les Commandes d'US-071.
 - Issue : [#125](https://github.com/hachwilliam89-spec/trame/issues/125). Distincte du scénario manipulable (US-094) : ici le planning est modifié à la main et la PE vérifie, le moteur ne recalcule rien. Elle s'enregistre dans le brouillon d'US-073.
-- Maquette et scénarios validés par Kim le 26 décembre 2026 (commentaire de l'issue #125). Le panneau « Ajuster à la main » donne, échange, déplace, retire ou affecte un créneau, au clavier comme au toucher. Le glisser-déposer viendra dans une PR à part, par-dessus les mêmes ajustements.
+- Maquette et scénarios validés par Kim le 26 décembre 2026 (commentaire de l'issue #125). Le panneau « Ajuster à la main » donne, échange, déplace, retire ou affecte un créneau, au clavier comme au toucher. Le glisser-déposer propose les mêmes ajustements à la souris.
 - Des heures à compléter sous le minimum du contrat sont acceptées et signalées. Une confirmation pour un résultat `UNCERTAIN` attend une règle qui le produise.
 
 ### US-073 — Brouillon et version de référence

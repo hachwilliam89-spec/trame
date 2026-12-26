@@ -215,6 +215,69 @@ tr-planning-page .weekly-hours .hours-to-complete {
   line-height: 15px;
 }
 
+/* Glisser-déposer : les cases du jour montrent le verdict, sans changer la hauteur des lignes. */
+tr-planning-page .week-grid .shift[draggable='true'] {
+  cursor: grab;
+}
+tr-planning-page .week-grid .shift.is-dragged {
+  /* Une opacité rendrait l'horaire illisible : seul le contour dit que le créneau est parti. */
+  background: transparent;
+  color: var(--ink);
+  outline: 1px dashed var(--line-strong);
+}
+tr-planning-page .week-grid :is(.can-drop, .cannot-drop) {
+  position: relative;
+}
+tr-planning-page .week-grid td.can-drop {
+  background: var(--surface);
+  outline: 2px solid var(--ink);
+  outline-offset: -3px;
+}
+tr-planning-page .week-grid td.can-drop.is-hovered {
+  outline-width: 4px;
+}
+tr-planning-page .week-grid td.cannot-drop {
+  background: var(--soft);
+}
+tr-planning-page .week-grid td.cannot-drop.is-hovered {
+  background: var(--error-soft);
+  outline: 3px solid var(--error);
+  outline-offset: -3px;
+}
+tr-planning-page .drop-verdict {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-auto-flow: column;
+  place-content: center;
+  gap: 3px;
+  padding: 3px 2px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 14px;
+  text-align: center;
+  pointer-events: none;
+}
+tr-planning-page .cannot-drop .drop-verdict {
+  color: var(--muted);
+}
+tr-planning-page .cannot-drop.is-hovered .drop-verdict {
+  color: var(--error);
+}
+/* Une case déjà occupée garde son créneau lisible : la croix se range dans un coin. */
+tr-planning-page td:has(.shift, .absence, .change-count) .drop-verdict {
+  inset: 2px 2px auto auto;
+  padding: 0 4px;
+  background: var(--surface);
+  color: var(--error);
+}
+tr-planning-page td.can-drop:has(.shift, .absence, .change-count) .drop-verdict {
+  color: var(--ink);
+}
+tr-planning-page td:has(.shift, .absence, .change-count) .drop-label {
+  display: none;
+}
+
 /*
  * Écran étroit : le panneau devient une barre en bas, puis une feuille qui recouvre la page quand
  * un créneau est choisi. Même largeur que `ADJUSTMENT_SHEET` (`planning-page.ts`).

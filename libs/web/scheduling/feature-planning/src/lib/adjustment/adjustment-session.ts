@@ -86,7 +86,9 @@ export class AdjustmentSession {
   readonly verdicts = computed(() => {
     const facts = this.facts();
     const checks = this.adjustments.checks();
-    if (facts === undefined || checks === undefined) return undefined;
+    if (this.target() === undefined || facts === undefined || checks === undefined) {
+      return undefined;
+    }
     const [removal] = this.removals().length > 0 ? checks : [];
     const verdicts = checks.slice(this.removals().length);
     return {
@@ -117,6 +119,11 @@ export class AdjustmentSession {
 
   close(): void {
     this.openState.set(false);
+    this.startOver();
+  }
+
+  /** Oublie le choix en cours et le dernier résultat. */
+  startOver(): void {
     this.forgetTarget();
     this.noticeState.set(undefined);
     this.adjustments.forgetFailure();
