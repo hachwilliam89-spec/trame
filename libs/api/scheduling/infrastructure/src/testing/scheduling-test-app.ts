@@ -3,6 +3,7 @@ import { DIAGNOSTIC_PROGRESS } from '../lib/diagnostic-progress.token';
 import { Test } from '@nestjs/testing';
 import {
   InMemoryAdjustmentChecker,
+  InMemoryAdjustmentProposals,
   InMemoryDiagnosticRuns,
   InMemoryScheduleDrafts,
   InMemoryScheduleGenerations,
@@ -17,6 +18,7 @@ import { ProblemDetailsModule } from '@trame/platform/problem-details';
 import { DIAGNOSTIC_RUNS } from '../lib/diagnostic-runs.token';
 import {
   ADJUSTMENT_CHECKER,
+  ADJUSTMENT_PROPOSALS,
   SCHEDULE_DRAFTS,
   SCHEDULE_GENERATION_PROGRESS,
   SCHEDULE_GENERATIONS,
@@ -184,6 +186,8 @@ export async function createScheduleGenerationTestApp() {
     .useValue(generations)
     .overrideProvider(SCHEDULE_DRAFTS)
     .useValue(new InMemoryScheduleDrafts())
+    .overrideProvider(ADJUSTMENT_PROPOSALS)
+    .useValue(new InMemoryAdjustmentProposals())
     .overrideProvider(SCHEDULE_GENERATION_PROGRESS)
     .useValue(generations)
     .compile();

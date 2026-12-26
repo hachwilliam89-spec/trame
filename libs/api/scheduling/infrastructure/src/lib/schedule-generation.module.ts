@@ -7,8 +7,10 @@ import {
   GetScheduleDraft,
   GetScheduleGeneration,
   GetWeekScheduleGenerations,
+  ProposeAdjustment,
   ReadScheduleGenerationProgress,
   RecalculateSchedule,
+  ReviewProposals,
   ReviseScheduleDraft,
   type ScheduleDrafts,
   type ScheduleGenerationProgress,
@@ -26,12 +28,14 @@ import {
   WEEK_PLANNING_SOURCE,
 } from './generation.tokens';
 import { AdjustmentChecksController } from './http/adjustment-checks.controller';
+import { AdjustmentProposalsController } from './http/adjustment-proposals.controller';
 import { ScheduleDraftsController } from './http/schedule-drafts.controller';
 import { ScheduleGenerationProgressController } from './http/schedule-generation-progress.controller';
 import { ScheduleGenerationsController } from './http/schedule-generations.controller';
 import { PrismaScheduleDrafts } from './persistence/prisma-schedule-drafts';
 import { PrismaScheduleGenerationProgress } from './persistence/prisma-schedule-generation-progress';
 import { PrismaScheduleGenerations } from './persistence/prisma-schedule-generations';
+import { proposalProviders } from './proposal-providers';
 
 type ImportedModule = NonNullable<ModuleMetadata['imports']>[number];
 
@@ -110,6 +114,7 @@ export class ScheduleGenerationModule {
         ScheduleGenerationProgressController,
         AdjustmentChecksController,
         ScheduleDraftsController,
+        AdjustmentProposalsController,
       ],
       providers: [
         { provide: SCHEDULE_GENERATIONS, useClass: PrismaScheduleGenerations },
@@ -146,6 +151,7 @@ export class ScheduleGenerationModule {
           ) => new CheckAdjustments(generations, drafts, checker),
         },
         ...draftProviders,
+        ...proposalProviders,
         {
           provide: GetWeekScheduleGenerations,
           inject: [SCHEDULE_GENERATIONS, WEEK_PLANNING_SOURCE],
@@ -153,7 +159,7 @@ export class ScheduleGenerationModule {
             new GetWeekScheduleGenerations(generations, planning),
         },
       ],
-      exports: [CheckAdjustments, GetCurrentPlanning],
+      exports: [CheckAdjustments, GetCurrentPlanning, ProposeAdjustment, ReviewProposals],
     };
   }
 }

@@ -89,3 +89,18 @@ export {
   type ReviseScheduleDraftCommand,
 } from './lib/draft/revise-schedule-draft';
 export type { ScheduleDrafts } from './lib/draft/schedule-drafts';
+export type { AdjustmentProposals, ProposalWeek } from './lib/proposal/adjustment-proposals';
+export { ApplyProposal, type ApplyProposalCommand } from './lib/proposal/apply-proposal';
+export { DismissProposal, type DismissProposalCommand } from './lib/proposal/dismiss-proposal';
+export {
+  ProposalNotFoundError,
+  ProposalOutdatedError,
+  TooManyPendingProposalsError,
+} from './lib/proposal/proposal.errors';
+export {
+  type ProposedAdjustment,
+  ProposeAdjustment,
+  type ProposeAdjustmentCommand,
+  type ProposeAdjustmentPorts,
+} from './lib/proposal/propose-adjustment';
+export { type ReviewedProposal, ReviewProposals } from './lib/proposal/review-proposals';

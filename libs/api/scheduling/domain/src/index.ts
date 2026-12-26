@@ -27,3 +27,4 @@ export * from './lib/generation/advance-generation';
 export * from './lib/generation/stable-objective';
 export * from './lib/draft/schedule-draft';
 export * from './lib/draft/same-scenario';
+export * from './lib/proposal/adjustment-proposal';

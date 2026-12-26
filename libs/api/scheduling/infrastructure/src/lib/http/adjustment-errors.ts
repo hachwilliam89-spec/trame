@@ -3,6 +3,8 @@ import {
   AdjustmentRefusedError,
   InapplicableAdjustmentError,
   NoScheduleToAdjustError,
+  ProposalNotFoundError,
+  ProposalOutdatedError,
   ScenarioChangedError,
   ScheduleDraftChangedError,
   ScheduleGenerationNotFoundError,
@@ -19,6 +21,8 @@ import { problemTypes } from '@trame/shared/contracts';
 /** Erreurs métier de la vérification et du brouillon des ajustements, en RFC 9457. */
 export const adjustmentErrors = new ErrorMappingInterceptor([
   { error: ScheduleGenerationNotFoundError, status: 404 },
+  { error: ProposalNotFoundError, status: 404 },
+  { error: ProposalOutdatedError, status: 409, type: problemTypes.proposalOutdated },
   { error: InapplicableAdjustmentError, status: 409 },
   { error: NoAdjustmentToUndoError, status: 409 },
   { error: NoAdjustmentToRedoError, status: 409 },
