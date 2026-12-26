@@ -2,7 +2,7 @@
 
 Installation de la production sur le VPS, à côté du staging (ADR-0041). Les règles du [runbook du staging](../staging/RUNBOOK.md) s'appliquent : Kim lance chaque commande, un bloc à la fois, et une sortie différente de l'attendu arrête le déroulé. Sauf mention « sur le poste », les commandes se lancent sur le VPS, en root (`sudo -i`), dans une même session `tmux`.
 
-**Fait** par Kim le 25 décembre 2026, étapes 1 à 7, sur la version `e75c8be` : 8792 Mio disponibles après le lancement, aucun conteneur tué ni relancé, autres sites inchangés. Les scripts de provisionnement et `deploy.sh` sont ceux du staging, testés pour les deux environnements.
+**Fait** par Kim le 25 décembre 2026, étapes 1 à 7, sur la version `e75c8be` : 8792 Mio disponibles après le lancement, aucun conteneur tué ni relancé, autres sites inchangés. Le même jour : livraison par GitHub (étape 8), démonstration ouverte et contrôles 1 à 4 de l'étape 9, puis alertes activées. Reste le contrôle 5 de l'étape 9, l'effacement, possible à partir du 26 décembre au soir. Les scripts de provisionnement et `deploy.sh` sont ceux du staging, testés pour les deux environnements.
 
 ## 1. Préalables
 
