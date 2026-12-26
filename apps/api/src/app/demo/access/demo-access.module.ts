@@ -18,7 +18,7 @@ import { PrismaDemoEntryUnitOfWork } from './prisma-demo-entry-unit-of-work';
 import { PrismaDemoPurge } from './prisma-demo-purge';
 import { PrismaDemoSessions } from './prisma-demo-sessions';
 import { PurgeDemos } from './purge-demos';
-import { ResetDemo } from './reset-demo';
+import { ReplaceDemoScenario } from './replace-demo-scenario';
 
 const DEMO_LIMITS = Symbol('DEMO_LIMITS');
 
@@ -53,14 +53,14 @@ const DEMO_LIMITS = Symbol('DEMO_LIMITS');
       ) => new EnterDemo(sessions, unitOfWork, clock, ids, limits),
     },
     {
-      provide: ResetDemo,
+      provide: ReplaceDemoScenario,
       inject: [PrismaDemoEntryUnitOfWork, CLOCK, ID_GENERATOR, DEMO_LIMITS],
       useFactory: (
         unitOfWork: PrismaDemoEntryUnitOfWork,
         clock: Clock,
         ids: IdGenerator,
         limits: DemoLimits,
-      ) => new ResetDemo(unitOfWork, clock, ids, limits),
+      ) => new ReplaceDemoScenario(unitOfWork, clock, ids, limits),
     },
     {
       provide: AdmitDemoRequest,

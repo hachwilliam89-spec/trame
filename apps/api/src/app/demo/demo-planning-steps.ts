@@ -11,13 +11,10 @@ import {
   type SiteRuleParametersRepository,
 } from '@trame/api/rules/application';
 import {
-  GetLatestWeekSchedule,
   type ScheduleGenerations,
   StartScheduleGeneration,
 } from '@trame/api/scheduling/application';
 import {
-  AbsenceWeekReferenceFreezer,
-  type AbsenceWeekReferenceRepository,
   ListContracts,
   ListEmployees,
   PendingWeekReferences,
@@ -32,7 +29,7 @@ import { OrganizationPlanningReader } from '../scheduling/organization-planning.
 import { StaffPlanningReader } from '../scheduling/staff-planning.reader';
 import { WeekPlanningAdapter } from '../scheduling/week-planning.adapter';
 import { OrganizationCatalogAdapter } from '../staff/organization-catalog.adapter';
-import { PlanningReferenceAdapter } from '../staff/planning-reference.adapter';
+import { assembleAbsenceFreezer } from './demo-absence-freezer';
 import {
   assembleDemoLoadingSteps,
   type DemoLoadingSteps,
@@ -42,9 +39,7 @@ import {
 /** Dépôts d'une préparation : ceux du chargement, et ceux que lit ou écrit une génération. */
 export interface DemoPreparationRepositories extends DemoRepositories {
   ruleParameters: SiteRuleParametersRepository;
-  absenceReferences: AbsenceWeekReferenceRepository;
   weekAbsences: WeekAbsencesSnapshotReader;
-  generations: ScheduleGenerations;
 }
 
 /** Ce qu'une préparation appelle : le chargement, puis la demande du planning initial. */
@@ -69,7 +64,7 @@ export function assembleDemoPreparationSteps(
   );
   const weekPlanning = new WeekPlanningAdapter(
     new OrganizationPlanningReader(getSite, getPosition, getDurations),
-    staffPlanningReader(repositories, getDurations, getWeeklyCoverage, clock),
+    staffPlanningReader(repositories, clock),
     getWeeklyCoverage,
     new GetSiteRuleParameters(new RulesSiteCatalogAdapter(getSite), repositories.ruleParameters),
   );
@@ -82,8 +77,6 @@ export function assembleDemoPreparationSteps(
 
 function staffPlanningReader(
   repositories: DemoPreparationRepositories,
-  getDurations: GetShiftTemplateDurations,
-  getWeeklyCoverage: GetWeeklyCoverage,
   clock: Clock,
 ): StaffPlanningReader {
   const { employees, contracts, absenceReferences } = repositories;
@@ -91,16 +84,7 @@ function staffPlanningReader(
     new GetSite(repositories.sites),
     new GetSkill(repositories.skills),
   );
-  const freezer = new AbsenceWeekReferenceFreezer(
-    catalog,
-    contracts,
-    absenceReferences,
-    new PlanningReferenceAdapter(
-      new GetLatestWeekSchedule(repositories.generations),
-      getDurations,
-      getWeeklyCoverage,
-    ),
-  );
+  const freezer = assembleAbsenceFreezer(repositories);
   const pending = new PendingWeekReferences(employees, freezer, absenceReferences, clock);
   return new StaffPlanningReader(
     new ListEmployees(catalog, employees),

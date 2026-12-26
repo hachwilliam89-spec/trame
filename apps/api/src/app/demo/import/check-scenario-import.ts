@@ -1,5 +1,6 @@
 import type { InvalidParam } from '@trame/platform/problem-details';
 import type { DemoScenarioImportV1 } from '@trame/shared/contracts';
+import { closestName } from './closest-name';
 import { comparableName, comparableNames, comparablePair } from './comparable-name';
 import { findShiftHoursErrors } from './check-shift-hours';
 
@@ -99,7 +100,6 @@ function duplicatesIn(rows: readonly ImportedRow[]): InvalidParam[] {
 function findUnknownReferences(scenario: DemoScenarioImportV1): InvalidParam[] {
   const employeeCodes = comparableNames(scenario.employees.map(({ code }) => code));
   const shiftTemplateLabels = comparableNames(scenario.shiftTemplates.map(({ label }) => label));
-  const positionNames = comparableNames(scenario.positions.map(({ name }) => name));
 
   return [
     ...unknownIn(employeeCodes, employeeReferencesOf(scenario), 'n’existe pas dans l’équipe'),
@@ -111,15 +111,33 @@ function findUnknownReferences(scenario: DemoScenarioImportV1): InvalidParam[] {
       })),
       'n’existe pas dans les créneaux',
     ),
-    ...unknownIn(
-      positionNames,
-      scenario.needs.map(({ position }, index) => ({
-        name: position,
-        pointer: `#/needs/${String(index)}/position`,
-      })),
-      'n’existe pas dans les postes',
-    ),
+    ...findUnknownPositions(scenario),
   ];
+}
+
+/** Les noms de postes sont libres : un inconnu est une faute de frappe, ou un poste à ajouter. */
+function findUnknownPositions({ needs, positions }: DemoScenarioImportV1): InvalidParam[] {
+  const positionNames = positions.map(({ name }) => name);
+  const knownNames = comparableNames(positionNames);
+  const errors: InvalidParam[] = [];
+  for (const [index, { position }] of needs.entries()) {
+    if (!knownNames.has(comparableName(position))) {
+      errors.push({
+        pointer: `#/needs/${String(index)}/position`,
+        detail: `« ${position.trim()} » n’est pas dans votre liste de postes. ${unknownPositionAdvice(position, positionNames)}`,
+        code: 'unknown_reference',
+      });
+    }
+  }
+  return errors;
+}
+
+function unknownPositionAdvice(position: string, positionNames: readonly string[]): string {
+  const suggestion = closestName(position, positionNames);
+  if (suggestion === undefined) {
+    return 'Ajoutez ce poste à la feuille Postes.';
+  }
+  return `Vouliez-vous dire « ${suggestion} » ? Sinon, ajoutez ce poste à la feuille Postes.`;
 }
 
 function employeeReferencesOf(scenario: DemoScenarioImportV1): ImportedReference[] {

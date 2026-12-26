@@ -8,6 +8,7 @@
   - Un calcul est d'abord réservé, puis confirmé quand la génération est enregistrée, ou annulé si elle est refusée. Une réservation jamais confirmée ne bloque plus après une minute.
   - Un quota ou un calcul en cours répond 429, une capacité atteinte 503, avec `Retry-After` et un type de problème propre.
   - Revenir au scénario initial prépare une organisation neuve et y rattache la session, tout ou rien. L'ancienne est inscrite dans `demo.retired_organizations`, comme celle d'une session expirée. Seule une organisation de cette table peut être purgée.
+  - Importer une équipe (US-096) suit le même chemin et partage la limite de cinq réinitialisations par heure : les deux remplacent l'organisation du visiteur.
   - L'accès est coupé tout de suite ; les données sont effacées cinq minutes plus tard au plus tôt, au passage suivant de la purge. Ce délai laisse finir une requête déjà commencée, qui écrirait sinon après la purge.
   - L'API lance la purge au démarrage, puis toutes les dix minutes, même si la démonstration est fermée. Chaque contexte efface ses propres données par un use case ; une organisation est effacée dans une seule transaction.
   - Un calcul déjà confié au moteur se termine. Sans sa demande, effacée de l'outbox, son résultat ne correspond à rien : il part en rebut, où il est écarté sans rien écrire.

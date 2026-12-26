@@ -14,21 +14,19 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { type Actor, CurrentActor, Public, RequireRoles } from '@trame/platform/auth';
 import { CLOCK, type Clock } from '@trame/platform/clock';
-import {
-  ErrorMappingInterceptor,
-  invalidRequest,
-  ProblemDetailsException,
-} from '@trame/platform/problem-details';
+import { ErrorMappingInterceptor, ProblemDetailsException } from '@trame/platform/problem-details';
 import { type DemoSessionV1 } from '@trame/shared/contracts';
 import type { Request, Response } from 'express';
-import { z } from 'zod';
 import type { Env } from '../../../config/env.schema';
+import { demoWarehouse } from '../demo-warehouse';
 import { comesFrom } from './demo-access-policy';
 import { DEMO_VISITOR_ROLE } from './demo-actor-resolver';
 import { readSessionCookie, writeSessionCookie } from './demo-session-cookie';
-import type { DemoSession, DemoSessions } from './demo-sessions';
+import { demoKeyOf } from './demo-key';
+import { toDemoSessionV1 } from './demo-session.presenter';
+import type { DemoSessions } from './demo-sessions';
 import { EnterDemo, EntryRetryExpiredError } from './enter-demo';
-import { DemoSessionEndedError, ResetDemo } from './reset-demo';
+import { DemoSessionEndedError, ReplaceDemoScenario } from './replace-demo-scenario';
 
 export const DEMO_SESSIONS = Symbol('DEMO_SESSIONS');
 
@@ -45,7 +43,7 @@ export class DemoSessionController {
 
   constructor(
     private readonly enterDemo: EnterDemo,
-    private readonly resetDemo: ResetDemo,
+    private readonly replaceScenario: ReplaceDemoScenario,
     @Inject(DEMO_SESSIONS) private readonly sessions: DemoSessions,
     @Inject(CLOCK) private readonly clock: Clock,
     private readonly config: ConfigService<Env, true>,
@@ -91,9 +89,10 @@ export class DemoSessionController {
     @CurrentActor() actor: Actor,
     @Headers('idempotency-key') key: unknown,
   ): Promise<DemoSessionV1> {
-    const session = await this.resetDemo.execute({
+    const session = await this.replaceScenario.execute({
       sessionId: actor.userId,
-      resetKey: demoKeyOf(key),
+      requestKey: demoKeyOf(key),
+      buildWarehouse: demoWarehouse,
     });
     this.logger.log({ event: 'demo_reset', demoSessionId: session.id });
     return toDemoSessionV1(session);
@@ -112,30 +111,4 @@ export class DemoSessionController {
       });
     }
   }
-}
-
-/**
- * Un UUID v4 obligatoire, plutôt qu'une clé libre : deux visiteurs qui enverraient la même clé
- * simple partageraient une session.
- */
-function demoKeyOf(key: unknown): string {
-  const parsed = z.uuidv4().safeParse(key);
-  if (!parsed.success) {
-    throw invalidRequest([
-      {
-        pointer: '#/Idempotency-Key',
-        detail: 'Idempotency-Key doit être un UUID version 4.',
-        code: 'invalid_idempotency_key',
-      },
-    ]);
-  }
-  return parsed.data.toLowerCase();
-}
-
-function toDemoSessionV1(session: DemoSession): DemoSessionV1 {
-  return {
-    siteId: session.siteId,
-    weekStartsOn: session.weekStartsOn.toString(),
-    expiresAt: session.expiresAt.toString(),
-  };
 }
