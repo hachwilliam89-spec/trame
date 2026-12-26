@@ -232,7 +232,6 @@ it('exécute le calcul Python via le front et reprend le suivi après une coupur
       new URL(response.url()).pathname.endsWith('/0190f0a0-0000-7000-8000-000000000099'),
     );
     await page.reload();
-    await page.getByRole('button', { name: 'Se connecter', exact: true }).click();
     await page.getByText('Diagnostic introuvable', { exact: true }).waitFor();
     expect((await denied).status()).toBe(404);
     expect(await page.getByRole('table').count()).toBe(0);
