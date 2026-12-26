@@ -243,7 +243,14 @@ export class StaffModule {
       ],
       // Use cases publics : d'autres parties de l'application créent et lisent des employés et
       // leurs contrats par eux ; la génération lit les absences préparées pour sa semaine.
-      exports: [CreateEmployee, CreateContract, ListEmployees, ListContracts, PrepareWeekAbsences],
+      exports: [
+        CreateEmployee,
+        CreateContract,
+        ListEmployees,
+        ListContracts,
+        ListWeekAbsences,
+        PrepareWeekAbsences,
+      ],
     };
   }
 }

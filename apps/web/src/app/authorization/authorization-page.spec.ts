@@ -139,6 +139,19 @@ describe('Page « Autoriser Claude à lire ma démo ? » (#168)', () => {
     expect(button('Refuser').disabled).toBe(true);
   });
 
+  it('annonce tout ce que les outils donnent, planning et absences compris', async () => {
+    await openApp();
+
+    const granted = Array.from(page.querySelectorAll('.granted li'), (item) =>
+      item.textContent?.trim().replace(/\s+/g, ' '),
+    );
+    expect(granted).toEqual([
+      'La semaine, les postes, les créneaux et les compétences, avec leurs noms',
+      'Le planning affiché, les places manquantes et les règles appliquées',
+      'Les salariés sous un repère (S01, S02…), avec leurs compétences, leurs heures et la période de leurs absences',
+    ]);
+  });
+
   it('Refuser : revient dans l’assistant sans rien autoriser', async () => {
     await openApp();
 

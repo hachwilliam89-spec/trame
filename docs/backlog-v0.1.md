@@ -22,7 +22,7 @@ La démonstration publique est ouverte depuis le 25 décembre 2026 sur `https://
 - **US-065, US-094 et US-095**, ajoutées le 30 novembre : relance au plus près, scénario modifiable et comparaison en service.
 - **US-096** : import des données de génération en production. L'import d'un planning déjà affecté attend US-070.
 
-Fusionné, mais pas encore en production : le guide à bulles (US-097), le bouton « Importer un fichier Excel » dans l'en-tête du planning (US-096), « Se connecter » depuis la démonstration et la reconnexion du compte au chargement (US-021). Côté assistant, le banc de mesure est prêt ; aucun modèle n'a encore été mesuré (#24). Le serveur MCP de la démonstration ([#168](https://github.com/hachwilliam89-spec/trame/issues/168)) se fait en trois étapes : la page d'autorisation et un premier outil, les autres outils, puis l'écran.
+Fusionné, mais pas encore en production : le guide à bulles (US-097), le bouton « Importer un fichier Excel » dans l'en-tête du planning (US-096), « Se connecter » depuis la démonstration et la reconnexion du compte au chargement (US-021). Côté assistant, le banc de mesure est prêt ; aucun modèle n'a encore été mesuré (#24). Le serveur MCP de la démonstration ([#168](https://github.com/hachwilliam89-spec/trame/issues/168)) se fait en trois étapes : la page d'autorisation et un premier outil (en place), les trois autres outils de lecture (planning, places manquantes, règles et absences), puis l'écran.
 
 L'ajustement à la main est aussi en place, sans être en production : vérification par le moteur (US-070), brouillon enregistré (US-073) et panneau « Ajuster à la main », avec le glisser-déposer (US-072). La publication du brouillon (US-080) reste à faire.
 

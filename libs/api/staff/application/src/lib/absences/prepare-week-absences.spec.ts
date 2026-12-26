@@ -109,6 +109,29 @@ function prepareWeek(services: Services, weekStartsOn: Temporal.PlainDate) {
 }
 
 describe('Préparer les absences d’une semaine pour une génération (US-033)', () => {
+  it('sans figer : la référence reste à définir, et rien n’est enregistré', async () => {
+    const services = await setUp();
+    await declareCamilleAbsent(services, '2026-11-30T00:00', '2026-12-01T00:00');
+    services.source.setActivityDays(
+      DEMO_SITE,
+      WEEK_OF_30_NOVEMBER,
+      sixDaysFrom(WEEK_OF_30_NOVEMBER),
+    );
+    const readOnly = () =>
+      services.prepare.execute({
+        organizationId: ORGANIZATION_A,
+        siteId: DEMO_SITE,
+        weekStartsOn: WEEK_OF_30_NOVEMBER,
+        pendingReferences: 'KEEP',
+      });
+
+    await readOnly();
+    const [camille] = (await readOnly()).valuations;
+
+    expect(camille?.valuation.status).toBe('TO_DEFINE');
+    expect(camille?.reference).toBeUndefined();
+  });
+
   it('BDD : besoins ajoutés après la déclaration, la référence se fige au lancement à 4 h 40', async () => {
     const services = await setUp();
     const monday = await declareCamilleAbsent(services, '2026-11-30T00:00', '2026-12-01T00:00');

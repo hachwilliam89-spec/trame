@@ -22,6 +22,7 @@ export { advanceDiagnostic } from './lib/advance-diagnostic';
 export * from './lib/generation/schedule-generation';
 export * from './lib/generation/week-planning';
 export * from './lib/generation/compose-scheduling-problem';
+export { schedulingRulesFor } from './lib/generation/scheduling-rules';
 export * from './lib/generation/advance-generation';
 export * from './lib/generation/stable-objective';
 export * from './lib/draft/schedule-draft';

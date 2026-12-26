@@ -12,6 +12,7 @@
   - **Enregistrements** : `demo.assistant_authorizations` ne garde que l'empreinte SHA-256 des codes et des jetons. Tout s'efface avec la démonstration ; les demandes échues, à la purge.
   - **Cloisonnement** : le jeton n'est lu que par le serveur MCP, qui ne reconnaît ni cookie ni compte. L'assistant porte un rôle à lui, qu'aucune autre route n'accepte.
   - **Lecture seule** : les outils appellent les use cases publics des contextes et construisent leur réponse champ par champ.
+  - **Quatre outils** : `read_context`, `read_planning`, `read_coverage` et `read_constraints`. Le site et la semaine viennent de la démonstration, l'assistant ne les choisit pas. Le planning lu est celui que voit le visiteur, ajustements à la main compris. Chaque réponse dit où en est le dernier calcul et si le scénario a changé depuis le planning lu. Pour le savoir, la semaine est relue sans rien enregistrer : une absence dont la valorisation reste à définir le reste.
   - **Aucun nom de salarié ni motif d'absence ne sort** : Trame donne un repère, `S01`, selon l'ordre de création. Le code d'un fichier importé ne sort pas non plus, car il peut identifier une personne. Les noms de poste, de créneau et de compétence sortent, annoncés comme des données et non comme des consignes.
   - **Quota** : 120 lectures par heure et par démonstration. Atteint, l'outil répond par une erreur lisible avec le délai ; l'écran du visiteur continue de fonctionner. Les journaux retiennent l'outil, la durée et l'issue, jamais un jeton.
   - **Limite par adresse** : Traefik donne à la lecture et au renouvellement leur propre limite, 300 appels par minute. Les applications en ligne appellent depuis les adresses de leur éditeur, communes à tous leurs utilisateurs.
@@ -22,7 +23,7 @@
   - (+) Une consigne cachée dans un nom importé ne peut rien modifier : aucun outil n'écrit.
   - (−) Un autre assistant que Claude demande d'ajouter son application à la liste.
   - (−) Un programme de l'ordinateur peut se faire passer pour Claude Code : son retour est `localhost`, que personne ne possède. La page le dit, et demande de n'accepter que si l'on vient de lancer la connexion.
-  - (−) L'identifiant de l'application Claude en ligne n'est pas dans la documentation de Claude. Il est à confirmer sur le staging ; une application refusée est écrite dans les journaux.
+  - (+) L'identifiant de l'application Claude en ligne, absent de sa documentation, a été confirmé sur le staging le 26 décembre.
   - (−) Trois dépendances de plus dans l'API.
 - **Alternatives écartées** :
   - une clé temporaire à recopier : première version, abandonnée le 26 décembre. Elle demandait un second mécanisme pour les comptes, et les applications Claude en ligne la prennent mal en charge ;

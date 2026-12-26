@@ -25,6 +25,14 @@ export class InMemoryWeekPlanningSource implements WeekPlanningSource {
     return { ...planning, weekStartsOn };
   }
 
+  preview(
+    organizationId: string,
+    siteId: string,
+    weekStartsOn: Temporal.PlainDate,
+  ): Promise<WeekPlanning | undefined> {
+    return this.read(organizationId, siteId, weekStartsOn);
+  }
+
   async hasSite(organizationId: string, siteId: string): Promise<boolean> {
     return this.weeks.has(keyOf(organizationId, siteId));
   }

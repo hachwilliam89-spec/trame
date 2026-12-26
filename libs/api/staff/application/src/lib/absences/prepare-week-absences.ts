@@ -27,6 +27,8 @@ export interface PrepareWeekAbsencesCommand {
    * déborder de la semaine (un créneau du dimanche qui finit le lundi matin).
    */
   absencesWithin?: InstantInterval;
+  /** `KEEP` : simple lecture, une référence « à définir » le reste. Par défaut, le gel est retenté. */
+  pendingReferences?: 'FREEZE' | 'KEEP';
 }
 
 export interface WeekAbsences {
@@ -56,11 +58,13 @@ export class PrepareWeekAbsences {
     const week = weekBounds(command.weekStartsOn, timeZone);
     const window = widestOf({ start: week.from, end: week.to }, command.absencesWithin);
     const first = await this.readSnapshot(command, window);
-    const isFrozen = await this.pending.freeze(
-      command.organizationId,
-      command.weekStartsOn,
-      groupByEmployee(withoutReference(absencesWithin(first.absences, week), first)),
-    );
+    const isFrozen =
+      command.pendingReferences !== 'KEEP' &&
+      (await this.pending.freeze(
+        command.organizationId,
+        command.weekStartsOn,
+        groupByEmployee(withoutReference(absencesWithin(first.absences, week), first)),
+      ));
     const snapshot = isFrozen ? await this.readSnapshot(command, window) : first;
     return {
       absences: snapshot.absences,

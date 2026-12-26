@@ -72,6 +72,12 @@ export {
   ScheduleDraftChangedError,
   ScheduleSupersededError,
 } from './lib/draft/draft.errors';
+export {
+  type CurrentPlanning,
+  type CurrentPlanningVersion,
+  GetCurrentPlanning,
+  type GetCurrentPlanningQuery,
+} from './lib/draft/get-current-planning';
 export { GetScheduleDraft, type GetScheduleDraftQuery } from './lib/draft/get-schedule-draft';
 export {
   RecalculateSchedule,

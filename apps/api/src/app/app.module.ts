@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Database, DatabaseModule, DatabaseReadiness } from '@trame/api/database';
-import { ScheduleGenerationModule, SchedulingModule } from '@trame/api/scheduling/infrastructure';
+import { SchedulingModule } from '@trame/api/scheduling/infrastructure';
 import { OrganizationModule } from '@trame/api/organization/infrastructure';
 import { AuthModule } from '@trame/platform/auth';
 import { CLOCK, ClockModule } from '@trame/platform/clock';
@@ -16,8 +16,7 @@ import { AssistantModule } from './demo/assistant/assistant.module';
 import { AssistantAuthorizationModule } from './demo/assistant/authorization/assistant-authorization.module';
 import { AssistantAuthorizations } from './demo/assistant/authorization/assistant-authorizations';
 import { demandModule, rulesModule, staffModule } from './context-modules';
-import { SchedulingEngineModule } from './scheduling/scheduling-engine.module';
-import { SchedulingWeekPlanningModule } from './scheduling/scheduling-week-planning.module';
+import { scheduleGenerationModule } from './scheduling/schedule-generation-context';
 import { trameAuthOptions } from './trame-auth-options';
 
 @Module({
@@ -49,10 +48,7 @@ import { trameAuthOptions } from './trame-auth-options';
     // Contextes métier.
     OrganizationModule,
     SchedulingModule,
-    ScheduleGenerationModule.forRoot({
-      weekPlanning: SchedulingWeekPlanningModule,
-      engine: SchedulingEngineModule,
-    }),
+    scheduleGenerationModule,
     staffModule,
     demandModule,
     rulesModule,
