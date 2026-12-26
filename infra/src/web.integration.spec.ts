@@ -214,7 +214,7 @@ describe('Front Guidé construit et chaîne réelle', () => {
             hintInUrl = url.searchParams.has('id_token_hint');
           }
         });
-        await page.getByRole('button', { name: 'Se déconnecter', exact: true }).click();
+        await logoutFrom(page, 'Mon espace');
         await page
           .getByRole('button', { name: 'Se connecter', exact: true })
           .waitFor({ timeout: 15000 });
@@ -359,7 +359,7 @@ describe('Front Guidé construit et chaîne réelle', () => {
     const page = await context.newPage();
     const bar = page.getByRole('region', { name: 'Votre démonstration' });
     const loginButton = bar.getByRole('button', { name: 'Se connecter', exact: true });
-    const logoutButton = page.getByRole('button', { name: 'Se déconnecter', exact: true });
+    const accountMenu = spaceMenu(page, 'Mon espace');
     const accountHome = page.getByRole('heading', { name: 'Tester le moteur', exact: true });
     try {
       await page.goto(demoWeb.origin);
@@ -400,22 +400,22 @@ describe('Front Guidé construit et chaîne réelle', () => {
 
       const accountPlanning = `${demoWeb.origin}/planning?site=${demo.siteId}&semaine=${demo.weekStartsOn}`;
       await page.goto(accountPlanning);
-      await logoutButton.waitFor();
+      await accountMenu.waitFor();
       await page.reload();
-      await logoutButton.waitFor();
+      await accountMenu.waitFor();
       expect(page.url()).toBe(accountPlanning);
       expect(await bar.count()).toBe(0);
       const stored = await page.evaluate(() => ({ ...sessionStorage, ...localStorage }));
       expect(stored['trame.espace']).toBe('compte');
       expect(JSON.stringify(stored)).not.toMatch(/eyJ[a-zA-Z0-9_-]+\.eyJ/);
 
-      await logoutButton.click();
+      await logoutFrom(page, 'Mon espace');
       const resumeButton = page.getByRole('button', { name: 'Reprendre ma démo' });
       await resumeButton.waitFor();
       await noViolations(page);
       await page.reload();
       await resumeButton.waitFor();
-      expect(await logoutButton.count()).toBe(0);
+      expect(await accountMenu.count()).toBe(0);
 
       await resumeButton.click();
       await page.locator('.week-grid').waitFor();
@@ -439,7 +439,7 @@ describe('Front Guidé construit et chaîne réelle', () => {
       await page
         .getByRole('option', { name: 'Entrepôt de démonstration' })
         .waitFor({ state: 'attached' });
-      await logoutButton.click();
+      await logoutFrom(page, 'Mon espace');
       await page.getByRole('button', { name: 'Essayer la démo' }).waitFor();
       expect(await page.getByRole('button', { name: 'Se connecter', exact: true }).count()).toBe(2);
     } finally {
@@ -458,14 +458,14 @@ describe('Front Guidé construit et chaîne réelle', () => {
       await firstPage.locator('.week-grid').waitFor({ timeout: 60_000 });
       await firstPage.getByRole('button', { name: 'Se connecter', exact: true }).click();
       await signInAsManager(firstPage);
-      await firstPage.getByRole('button', { name: 'Se déconnecter', exact: true }).waitFor();
+      await spaceMenu(firstPage, 'Mon espace').waitFor();
       await firstPage.close();
 
       // Nouvelle visite : la session Keycloak est encore ouverte.
       const page = await context.newPage();
       const hero = page.locator('.landing-hero');
       await page.goto(demoWeb.origin + path);
-      await page.getByRole('button', { name: 'Se déconnecter', exact: true }).waitFor();
+      await spaceMenu(page, 'Mon espace').waitFor();
       expect(page.url()).toBe(demoWeb.origin + path);
 
       const configuration = '**/.well-known/openid-configuration';
@@ -486,12 +486,101 @@ describe('Front Guidé construit et chaîne réelle', () => {
       await noViolations(page);
       await hero.getByRole('button', { name: 'Se connecter', exact: true }).click();
       await signInAsManager(page);
-      await page.getByRole('button', { name: 'Se déconnecter', exact: true }).waitFor();
+      await spaceMenu(page, 'Mon espace').waitFor();
       expect(page.url()).toBe(demoWeb.origin + path);
     } finally {
       await browser.close();
     }
   }, 180_000);
+
+  it('passe de son espace à la démo, puis revient, sans mélanger les deux (US-021)', async () => {
+    const browser: Browser = await launchTestBrowser(chromium);
+    const context = await browser.newContext({ ignoreHTTPSErrors: true });
+    const page = await context.newPage();
+    const bar = page.getByRole('region', { name: 'Votre démonstration' });
+    const accountMenu = spaceMenu(page, 'Mon espace');
+    const demoMenu = spaceMenu(page, 'La démo');
+    try {
+      await page.goto(demoWeb.origin);
+      await page
+        .locator('.landing-hero')
+        .getByRole('button', { name: 'Se connecter', exact: true })
+        .click();
+      await signInAsManager(page);
+      await accountMenu.waitFor();
+
+      await page.setViewportSize({ width: 360, height: 740 });
+      await accountMenu.press('Enter');
+      const logoutButton = page.getByRole('button', { name: 'Se déconnecter', exact: true });
+      await logoutButton.waitFor();
+      expect(await overflowsHorizontally(page)).toBe(false);
+      expect(await isWhollyOnScreen(logoutButton)).toBe(true);
+      await noViolations(page);
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Escape');
+      // La page se redessine juste après la touche : on attend la fermeture.
+      await logoutButton.waitFor({ state: 'hidden' });
+      expect(await accountMenu.evaluate((element) => element === document.activeElement)).toBe(
+        true,
+      );
+
+      await accountMenu.click();
+      const entry = page.waitForResponse(
+        (response) =>
+          response.url().endsWith('/demo/session') && response.request().method() === 'POST',
+      );
+      await page.getByRole('button', { name: /^La démo/ }).click();
+      expect(await (await entry).request().headerValue('authorization')).toBeNull();
+      await bar.waitFor();
+      await page.locator('.week-grid').waitFor({ timeout: 60_000 });
+      await declineGuide(page);
+      const demoAddress = page.url();
+      expect(demoAddress).not.toContain(demo.siteId);
+
+      const demoAuthorizations: (string | undefined)[] = [];
+      page.on('request', (request) => {
+        const { pathname } = new URL(request.url());
+        if (pathname.startsWith('/api/')) demoAuthorizations.push(request.headers().authorization);
+      });
+      await page.reload();
+      await page.locator('.week-grid').waitFor();
+      expect(page.url()).toBe(demoAddress);
+      expect(demoAuthorizations.length).toBeGreaterThan(0);
+      expect(demoAuthorizations.filter((value) => value !== undefined)).toEqual([]);
+      page.removeAllListeners('request');
+      await demoMenu.click();
+      expect(await overflowsHorizontally(page)).toBe(false);
+      await noViolations(page);
+      await page.keyboard.press('Escape');
+
+      await bar.getByRole('button', { name: 'Revenir à mon espace', exact: true }).click();
+      await accountMenu.waitFor();
+      expect(await bar.count()).toBe(0);
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await accountMenu.click();
+      await page.getByRole('button', { name: /^La démo .*jusqu’au/ }).click();
+      await bar.waitFor();
+      expect(page.url()).toBe(demoAddress);
+
+      await logoutFrom(page, 'La démo');
+      const resumeButton = page.getByRole('button', { name: 'Reprendre ma démo' });
+      await resumeButton.waitFor();
+      await page.locator('.landing-hero').getByRole('button', { name: 'Se connecter' }).click();
+      // Le formulaire revient : la session du compte est bien fermée.
+      await page.locator('#username').waitFor();
+    } finally {
+      await browser.close();
+    }
+  }, 180_000);
+
+  function spaceMenu(page: Page, space: 'Mon espace' | 'La démo'): Locator {
+    return page.getByRole('button', { name: space, exact: true });
+  }
+
+  async function logoutFrom(page: Page, space: 'Mon espace' | 'La démo'): Promise<void> {
+    await spaceMenu(page, space).click();
+    await page.getByRole('button', { name: 'Se déconnecter', exact: true }).click();
+  }
 
   async function signInAsManager(page: Page): Promise<void> {
     await page.locator('#username').fill('dev-manager');
@@ -805,7 +894,7 @@ describe('Front Guidé construit et chaîne réelle', () => {
     await page.goto(web.origin + path);
     const form = page.locator('#username');
     const signIn = page.getByRole('button', { name: 'Se connecter', exact: true });
-    const signedIn = page.getByRole('button', { name: 'Se déconnecter', exact: true });
+    const signedIn = spaceMenu(page, 'Mon espace');
     await signIn.or(signedIn).waitFor();
     if (await signIn.isVisible()) await signIn.click();
     await form.or(signedIn).waitFor();

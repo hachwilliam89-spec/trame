@@ -307,7 +307,7 @@ describe('Premier parcours Guidé', () => {
     await fixture.whenStable();
     expect(session.expire).toHaveBeenCalled();
 
-    element.querySelector<HTMLButtonElement>('footer button')?.click();
+    element.querySelector<HTMLButtonElement>('.space-logout')?.click();
     expect(comparison.disconnect).toHaveBeenCalled();
   });
 

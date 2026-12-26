@@ -1,6 +1,6 @@
 # ADR-0030 — Jetons OIDC : vérification par `jose`, identité lue dans les revendications
 
-- **Statut** : Proposé (2026-11-03). Précise ADR-0010.
+- **Statut** : Accepté (2026-12-26), proposé le 2026-11-03. Précise ADR-0010.
 - **Contexte** :
   - L'API reçoit des jetons d'accès émis par le fournisseur d'identité (ADR-0010). Elle doit en tirer l'utilisateur, son organisation (ADR-0022) et ses rôles, sans jamais accepter un jeton qu'elle n'a pas pu vérifier.
   - Le point d'extension existe : un `ActorResolver` dans `libs/platform/auth` (ADR-0026).

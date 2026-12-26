@@ -35,18 +35,18 @@ Les ADR 0018, 0020, 0021 et 0022 ont été amendées le 2026-11-01 après la rev
 | [0027](0027-dates-avec-temporal.md)                            | Dates : Temporal                                                                     | Accepté                                   |
 | [0028](0028-types-de-probleme-uri-tag.md)                      | Types de problème : URI `tag:`                                                       | Accepté                                   |
 | [0029](0029-graphe-de-dependances-par-soumission.md)           | Graphe de dépendances : instantanés soumis par l'API                                 | Accepté                                   |
-| [0030](0030-jetons-oidc-avec-jose.md)                          | Jetons OIDC : vérification par `jose`, identité lue dans les revendications          | Proposé                                   |
+| [0030](0030-jetons-oidc-avec-jose.md)                          | Jetons OIDC : vérification par `jose`, identité lue dans les revendications          | Accepté                                   |
 | [0031](0031-experimenter-jev-pour-les-decisions-de-l-agent.md) | Expérimenter Jev comme pilote de décisions de l'agent                                | Proposé                                   |
-| [0032](0032-transport-diagnostic-et-reprises.md)               | Transport du diagnostic et séparation des reprises                                   | Proposé                                   |
-| [0033](0033-front-guide-authentification-et-suivi.md)          | Premier front : authentification et suivi du diagnostic                              | Proposé                                   |
-| [0034](0034-realm-master-a-l-adresse-du-tunnel.md)             | Realm `master` de Keycloak à l'adresse du tunnel d'administration                    | Proposé                                   |
-| [0035](0035-livraison-continue-du-staging.md)                  | Livraison continue du staging : à la demande, répétée, approuvée                     | Proposé                                   |
-| [0036](0036-worker-un-calcul-a-la-fois.md)                     | Worker : un calcul à la fois, et un arrêt qui ne compte pas d'échec                  | Proposé                                   |
-| [0037](0037-generation-de-demonstration-a-un-worker.md)        | Génération de démonstration : un worker CP-SAT et une graine fixe                    | Proposé                                   |
-| [0038](0038-unite-de-travail-entre-contextes.md)               | Unité de travail entre contextes : une transaction, assemblée explicitement          | Proposé                                   |
-| [0039](0039-session-de-demonstration-par-cookie-opaque.md)     | Session de démonstration : un cookie opaque et des routes fermées par défaut         | Proposé                                   |
-| [0040](0040-quotas-et-purge-de-la-demonstration.md)            | Démonstration : quotas par session et purge par organisation                         | Proposé                                   |
-| [0041](0041-production-sur-le-vps-partage.md)                  | Production sur le VPS partagé : promue du staging, fermée par sa configuration       | Proposé                                   |
-| [0042](0042-fichier-excel-lu-dans-le-navigateur.md)            | Import Excel : fichier lu dans le navigateur, l'API ne reçoit que les données        | Proposé                                   |
+| [0032](0032-transport-diagnostic-et-reprises.md)               | Transport du diagnostic et séparation des reprises                                   | Accepté                                   |
+| [0033](0033-front-guide-authentification-et-suivi.md)          | Premier front : authentification et suivi du diagnostic                              | Accepté                                   |
+| [0034](0034-realm-master-a-l-adresse-du-tunnel.md)             | Realm `master` de Keycloak à l'adresse du tunnel d'administration                    | Accepté                                   |
+| [0035](0035-livraison-continue-du-staging.md)                  | Livraison continue du staging : à la demande, répétée, approuvée                     | Accepté                                   |
+| [0036](0036-worker-un-calcul-a-la-fois.md)                     | Worker : un calcul à la fois, et un arrêt qui ne compte pas d'échec                  | Accepté                                   |
+| [0037](0037-generation-de-demonstration-a-un-worker.md)        | Génération de démonstration : un worker CP-SAT et une graine fixe                    | Accepté                                   |
+| [0038](0038-unite-de-travail-entre-contextes.md)               | Unité de travail entre contextes : une transaction, assemblée explicitement          | Accepté                                   |
+| [0039](0039-session-de-demonstration-par-cookie-opaque.md)     | Session de démonstration : un cookie opaque et des routes fermées par défaut         | Accepté                                   |
+| [0040](0040-quotas-et-purge-de-la-demonstration.md)            | Démonstration : quotas par session et purge par organisation                         | Accepté                                   |
+| [0041](0041-production-sur-le-vps-partage.md)                  | Production sur le VPS partagé : promue du staging, fermée par sa configuration       | Accepté                                   |
+| [0042](0042-fichier-excel-lu-dans-le-navigateur.md)            | Import Excel : fichier lu dans le navigateur, l'API ne reçoit que les données        | Accepté                                   |
 | [0043](0043-reconnexion-du-compte-au-chargement.md)            | Reconnexion du compte au chargement : redirection sans formulaire, un seul mot gardé | Proposé                                   |
 | [0044](0044-ajustement-juge-en-lot-par-le-moteur.md)           | Ajustement à la main : jugé en lot par le moteur, sur l'instantané du calcul         | Proposé                                   |

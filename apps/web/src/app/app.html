@@ -34,8 +34,21 @@
     }
     <div class="context">
       <tr-theme-switch />
-      @if (!isAccount()) {<span class="environment">Espace de démonstration</span>} @if
-      (session.identity()) {<span class="account">{{ roleLabel() }}</span>}
+      @if (isAccount() || isAccountInDemo()) {
+      <tr-space-menu
+        [current]="isAccount() ? 'compte' : 'demo'"
+        [roleLabel]="isAccount() ? roleLabel() : undefined"
+        [isDemoOpen]="demo.isOpen"
+        [demoEndDay]="demoEndDay()"
+        [isOpeningDemo]="demo.busy() === 'entering'"
+        (opened)="lookForDemo()"
+        (accountRequested)="login()"
+        (demoRequested)="spaces.openDemo()"
+        (logoutRequested)="logout()"
+      />
+      } @else {
+      <span class="environment">Espace de démonstration</span>
+      @if (session.identity()) {<span class="account">{{ roleLabel() }}</span>} }
     </div>
   </header>
   @if (!isOpeningDemo() && isVisitor() && demo.session(); as demoSession) {
@@ -45,19 +58,22 @@
     aria-label="Votre démonstration"
     [session]="demoSession"
     [loginError]="actionError()"
+    [hasAccount]="isAccountInDemo()"
     (loginRequested)="login()"
     (resetAnswered)="demoGuide.answerReset($event)"
   />
   <tr-demo-guide #demoGuide (resetRequested)="demoBar.ask()" (closed)="resumeReading()" />
   }
   <main #main id="main" class="main-content" tabindex="-1">
-    @if (isPageShown()) { @if (isVisitor()) {<tr-guide-button />} <router-outlet /> @if
+    @if (isAccount() && demoNotice(); as notice) {
+    <div [class]="'notice ' + notice.tone" role="alert">
+      <strong>{{ notice.title }}</strong>
+      <p>{{ notice.text }}</p>
+    </div>
+    } @if (isPageShown()) { @if (isVisitor()) {<tr-guide-button />} <router-outlet /> @if
     (session.status() === 'authenticated') {
     <footer class="app-footer">
       <a routerLink="/mentions-legales">Mentions légales</a>
-      @if (!isVisitor()) {
-      <button type="button" class="text-action" (click)="logout()">Se déconnecter</button>
-      }
     </footer>
     } } @else if (session.status() === 'loading') {
     <h1>Préparation de votre espace…</h1>

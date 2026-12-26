@@ -28,6 +28,8 @@ export class DemoBar {
   readonly session = input.required<DemoSessionV1>();
   /** Vide tant que la page d'identification peut s'ouvrir. */
   readonly loginError = input('');
+  /** Vrai si la démonstration a été ouverte depuis un compte. */
+  readonly hasAccount = input(false);
   readonly loginRequested = output<void>();
   /** La fenêtre « Revenir au scénario initial ? » est fermée ; vrai si l'entrepôt est nouveau. */
   readonly resetAnswered = output<boolean>();

@@ -55,13 +55,19 @@ export class DemoVisit {
   }
 
   async enter(): Promise<DemoSessionV1 | undefined> {
+    const session = await this.prepare();
+    if (session !== undefined) this.welcome(session);
+    return session;
+  }
+
+  /** Trouve ou crée la démonstration de ce navigateur, sans quitter l'espace ouvert. */
+  async prepare(): Promise<DemoSessionV1 | undefined> {
     if (this.busy() !== undefined) return undefined;
     this.begin('entering');
     this.entryKey ??= this.keys();
     try {
       const session = await this.api.enter(this.entryKey);
       this.entryKey = undefined;
-      this.welcome(session);
       return session;
     } catch (error) {
       // 409 : cette tentative est trop ancienne pour être reprise.

@@ -1,0 +1,79 @@
+/* Menu « Mon espace » / « La démo » d'une personne qui a un compte (US-021). */
+tr-space-menu {
+  position: relative;
+  display: block;
+}
+.space-trigger {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+}
+.space-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 20;
+  width: min(300px, calc(100vw - 36px));
+  padding: var(--space-3) var(--space-2);
+  border: 1px solid var(--line-strong);
+  border-top: 6px solid var(--brand-warp);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.space-identity {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  color: var(--muted);
+  font-size: 13px;
+}
+.space-choice {
+  display: grid;
+  width: 100%;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-left: 4px solid transparent;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+}
+.space-choice strong {
+  align-self: center;
+  font-weight: 600;
+}
+.space-choice span {
+  color: var(--muted);
+  font-size: 14px;
+}
+.space-choice[aria-current],
+.space-choice:hover {
+  background: var(--soft);
+}
+.space-choice[aria-current] {
+  border-left-color: var(--brand-warp);
+}
+.space-logout {
+  margin-top: var(--space-2);
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+}
+@media (max-width: 650px) {
+  /* Le thème et le menu tiennent sur une ligne dès 360 px, le menu à droite. */
+  .context:has(tr-space-menu) {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .context:has(tr-space-menu) .theme-option span {
+    padding-inline: 7px;
+  }
+  tr-space-menu {
+    margin-left: auto;
+  }
+}

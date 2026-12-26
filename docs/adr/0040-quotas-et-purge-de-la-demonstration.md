@@ -1,6 +1,6 @@
 # ADR-0040 — Démonstration : quotas par session et purge par organisation
 
-- **Statut** : Proposé (2026-12-24). Complète ADR-0039 (session de démonstration) et ADR-0025 (purge après 24 heures).
+- **Statut** : Accepté (2026-12-26), proposé le 2026-12-24. Complète ADR-0039 (session de démonstration) et ADR-0025 (purge après 24 heures).
 - **Contexte** : le worker calcule une génération à la fois, sur un seul CPU. Des visiteurs anonymes ne doivent ni l'épuiser, ni laisser de données après 24 heures. Kim a validé les limites et la purge le 24 décembre 2026.
 - **Décision** :
   - Les usages sont comptés dans `demo.usages`, par session et sur une heure glissante. Ils survivent donc au retour au scénario initial. Valeurs par défaut : 20 calculs, 200 écritures et 5 réinitialisations par heure, un calcul à la fois.
