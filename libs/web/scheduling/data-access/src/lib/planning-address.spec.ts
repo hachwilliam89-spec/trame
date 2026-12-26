@@ -1,4 +1,5 @@
 import {
+  forgetPlanningReturn,
   PLANNING_RETURN_KEY,
   planningReturnAddress,
   readComparisonAddress,
@@ -78,6 +79,15 @@ describe('retour au planning après la connexion', () => {
       '/planning',
       '?site=https://ailleurs.example&semaine=2026-11-23',
     );
+    expect(planningReturnAddress(storage)).toBe('/');
+  });
+
+  it('oublie l’adresse retenue quand elle ne vaut rien pour le compte (US-021)', () => {
+    const storage = memoryStorage();
+    storage.setItem(PLANNING_RETURN_KEY, '/planning');
+
+    forgetPlanningReturn(storage);
+
     expect(planningReturnAddress(storage)).toBe('/');
   });
 

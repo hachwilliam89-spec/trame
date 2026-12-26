@@ -24,6 +24,7 @@ import {
 import { createTestCertificate } from './lib/test-certificate';
 import { startWebServer } from './lib/web-test-server';
 import { startDiagnosticProcesses } from './lib/diagnostic-processes';
+import { allowDevClientOrigin } from './lib/keycloak-container';
 import { launchTestBrowser } from './lib/test-browser';
 
 /** Organisation des comptes de développement (`infra/keycloak/trame-realm.json`). */
@@ -74,6 +75,7 @@ describe('Front Guidé construit et chaîne réelle', () => {
       issuerOrigin,
       demoCertificate: await createTestCertificate(),
     });
+    await allowDevClientOrigin(issuerOrigin, demoWeb.origin);
     web = await startWebServer({
       port: webPort,
       apiOrigin: new URL(api.baseUrl).origin,
@@ -251,6 +253,17 @@ describe('Front Guidé construit et chaîne réelle', () => {
         await page.locator('.week-grid').waitFor();
         expect(page.url()).toBe(firstAddress);
 
+        await page.setViewportSize({ width: 360, height: 740 });
+        const loginButton = bar.getByRole('button', { name: 'Se connecter', exact: true });
+        await bar.getByRole('button', { name: 'Revenir au scénario initial' }).first().focus();
+        await page.keyboard.press('Tab');
+        expect(await loginButton.evaluate((element) => element === document.activeElement)).toBe(
+          true,
+        );
+        expect(await loginButton.evaluate(isWithinWindow)).toBe(true);
+        expect(await overflowsHorizontally(page)).toBe(false);
+        await noViolations(page);
+
         await page.setViewportSize({ width: 390, height: 844 });
         await page.emulateMedia({ colorScheme: 'dark' });
         const opener = bar.getByRole('button', { name: 'Revenir au scénario initial' }).first();
@@ -272,6 +285,85 @@ describe('Front Guidé construit et chaîne réelle', () => {
       }
     }, 180_000);
   }
+
+  // Chromium seul : la page est en HTTPS et le Keycloak de test en HTTP, ce que WebKit refuse.
+  it('se connecte depuis la démonstration, puis la retrouve en se déconnectant (US-021)', async () => {
+    const browser: Browser = await launchTestBrowser(chromium);
+    const context = await browser.newContext({ ignoreHTTPSErrors: true });
+    const page = await context.newPage();
+    const bar = page.getByRole('region', { name: 'Votre démonstration' });
+    const loginButton = bar.getByRole('button', { name: 'Se connecter', exact: true });
+    const logoutButton = page.getByRole('button', { name: 'Se déconnecter', exact: true });
+    const accountHome = page.getByRole('heading', { name: 'Tester le moteur', exact: true });
+    try {
+      await page.goto(demoWeb.origin);
+      await page.getByRole('button', { name: 'Essayer la démo' }).click();
+      await page.locator('.week-grid').waitFor({ timeout: 60_000 });
+      const demoAddress = page.url();
+      const demoSiteId = new URL(demoAddress).searchParams.get('site') ?? '';
+      const demoEnd = await bar.getByText('disponibles jusqu’au').innerText();
+      await addOneForklift(page);
+      await page.getByText('1 modification').first().waitFor();
+
+      await loginButton.press('Enter');
+      await page.locator('#username').waitFor();
+      await page.goBack();
+      await page.locator('.week-grid').waitFor();
+      expect(page.url()).toBe(demoAddress);
+
+      await loginButton.click();
+      await page.locator('#username').fill('dev-manager');
+      await page.locator('#password').fill('trame-local-only');
+      await page.locator('#kc-login').click();
+      await accountHome.waitFor();
+      expect(new URL(page.url()).pathname).toBe('/');
+      expect(await bar.count()).toBe(0);
+      expect(await page.getByText('Espace de démonstration', { exact: true }).count()).toBe(0);
+      await noViolations(page);
+
+      // Le cookie de la démonstration est encore là : seul le compte doit compter.
+      const accountRequest = page.waitForRequest((request) => request.url().includes('/sites?'));
+      await page.getByRole('link', { name: 'Planning', exact: true }).click();
+      const authorization = (await (await accountRequest).headerValue('authorization')) ?? '';
+      expect(authorization).toMatch(/^Bearer /);
+      const demoSite = await context.request.get(`${demoWeb.origin}/api/v1/sites/${demoSiteId}`, {
+        headers: { authorization },
+      });
+      expect(demoSite.status()).toBe(404);
+
+      await page.reload();
+      await loginButton.click();
+      await accountHome.waitFor();
+
+      await logoutButton.click();
+      await page.locator('.week-grid').waitFor();
+      expect(page.url()).toBe(demoAddress);
+      expect(await bar.getByText('disponibles jusqu’au').innerText()).toBe(demoEnd);
+      await page.getByRole('button', { name: 'Modifier le scénario', exact: true }).click();
+      await page.getByText('1 modification').first().waitFor();
+
+      await loginButton.click();
+      await page.locator('#username').fill('dev-manager');
+      await page.locator('#password').fill('trame-local-only');
+      await page.locator('#kc-login').click();
+      await accountHome.waitFor();
+      await queryDatabase(
+        databaseUrl,
+        `UPDATE demo.sessions
+         SET created_at = now() - interval '25 hours', expires_at = now() - interval '1 hour'`,
+      );
+      await page.getByRole('link', { name: 'Planning', exact: true }).click();
+      // La liste des sites du compte est chargée : sa session n'a pas pris fin avec la démonstration.
+      await page
+        .getByRole('option', { name: 'Entrepôt de démonstration' })
+        .waitFor({ state: 'attached' });
+      await logoutButton.click();
+      await page.getByRole('button', { name: 'Essayer la démo' }).waitFor();
+      expect(await page.getByRole('button', { name: 'Se connecter', exact: true }).count()).toBe(2);
+    } finally {
+      await browser.close();
+    }
+  }, 180_000);
 
   /** Le modèle, tel que le visiteur le télécharge, prêt à être choisi dans la fenêtre d'import. */
   async function downloadTemplate(page: Page) {
@@ -646,6 +738,11 @@ describe('Front Guidé construit et chaîne réelle', () => {
     await page.getByRole('heading', { name: 'Ce qui a changé', exact: true }).waitFor();
     const query = new URL(page.url()).searchParams;
     return { beforeId: query.get('avant') ?? '', afterId: query.get('apres') ?? '' };
+  }
+
+  function isWithinWindow(element: Element): boolean {
+    const { left, right } = element.getBoundingClientRect();
+    return left >= 0 && right <= innerWidth;
   }
 
   async function overflowsHorizontally(page: Page): Promise<boolean> {

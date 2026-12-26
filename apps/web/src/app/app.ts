@@ -23,6 +23,7 @@ import {
   canManagePlanning,
   ComparisonState,
   DiagnosticState,
+  forgetPlanningReturn,
   PlanningState,
   rememberPlanningReturn,
   ScenarioState,
@@ -78,6 +79,9 @@ export class App {
   );
   private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');
   protected readonly isVisitor = computed(() => isDemoVisitor(this.session.identity()));
+  protected readonly isAccount = computed(
+    () => this.session.status() === 'authenticated' && !this.isVisitor(),
+  );
   /** Un visiteur a une seule semaine préparée : le menu la rouvre directement. */
   protected readonly planningQuery = computed(() => {
     const session = this.demo.session();
@@ -135,7 +139,12 @@ export class App {
   }
   protected async login(): Promise<void> {
     this.actionError.set('');
-    rememberPlanningReturn(browserStorage(), location.pathname, location.search);
+    const isLeavingDemo = this.isVisitor() || this.demo.hasEnded();
+    if (isLeavingDemo) {
+      forgetPlanningReturn(browserStorage());
+    } else {
+      rememberPlanningReturn(browserStorage(), location.pathname, location.search);
+    }
     try {
       await this.session.login();
     } catch {

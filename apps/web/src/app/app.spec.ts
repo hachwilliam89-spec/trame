@@ -142,6 +142,25 @@ describe('Premier parcours Guidé', () => {
 
     expect(session.expire).toHaveBeenCalledOnce();
   });
+  it('n’annonce un espace de démonstration que hors d’un compte (US-021)', async () => {
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('header')?.textContent).toContain('Espace de démonstration');
+
+    session.identity.set(identity);
+    session.status.set('authenticated');
+    await fixture.whenStable();
+
+    expect(element.querySelector('header')?.textContent).not.toContain('Espace de démonstration');
+    expect(element.querySelector('tr-demo-bar')).toBeNull();
+    const buttons = Array.from(element.querySelectorAll('button'), (button) =>
+      button.textContent?.trim(),
+    );
+    expect(buttons).toContain('Se déconnecter');
+    expect(buttons).not.toContain('Se connecter');
+  });
+
   it('dit le but de Trame et mène vers l’aperçu du planning et la connexion', async () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();

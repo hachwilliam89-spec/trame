@@ -1,5 +1,7 @@
 import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
+import { readFile } from 'node:fs/promises';
+import { parseEnv, promisify } from 'node:util';
+import { ENV_EXAMPLE_PATH } from './compose';
 import { reserveFreePort } from './dev-stack';
 import { devStackImage } from './pinned-images';
 
@@ -10,6 +12,12 @@ export interface KeycloakContainer {
   /** Administration du serveur : compte initial du conteneur jetable, propre au test. */
   adminToken(): Promise<string>;
   stop(): Promise<void>;
+}
+
+interface DevClient {
+  id: string;
+  redirectUris: string[];
+  webOrigins: string[];
 }
 
 /**
@@ -48,7 +56,7 @@ export async function startKeycloakWithRealm(realmFile: string): Promise<Keycloa
   }
   return {
     baseUrl,
-    adminToken: () => masterAdminToken(baseUrl, adminPassword),
+    adminToken: () => masterAdminToken(baseUrl, 'test-admin', adminPassword),
     stop: async () => {
       await run('docker', ['rm', '--force', name]);
     },
@@ -86,13 +94,45 @@ async function waitUntilReady(baseUrl: string): Promise<void> {
   throw new Error('Keycloak n’a pas démarré en 120 s.');
 }
 
-async function masterAdminToken(baseUrl: string, password: string): Promise<string> {
+/**
+ * Ajoute une origine à celles du client de développement. Le realm n'en déclare qu'une, alors que
+ * le test sert deux sites : l'un sans démonstration, l'autre avec.
+ */
+export async function allowDevClientOrigin(baseUrl: string, origin: string): Promise<void> {
+  const environment = parseEnv(await readFile(ENV_EXAMPLE_PATH, 'utf8'));
+  const token = await masterAdminToken(
+    baseUrl,
+    environment['KEYCLOAK_ADMIN_USER'] ?? '',
+    environment['KEYCLOAK_ADMIN_PASSWORD'] ?? '',
+  );
+  const headers = { authorization: 'Bearer ' + token, 'content-type': 'application/json' };
+  const clientsUrl = `${baseUrl}/admin/realms/trame/clients`;
+  const found = await fetch(`${clientsUrl}?clientId=trame-dev`, { headers });
+  const [client] = (await found.json()) as DevClient[];
+  if (client === undefined) throw new Error('Client trame-dev introuvable');
+  const updated = await fetch(`${clientsUrl}/${client.id}`, {
+    method: 'PUT',
+    headers,
+    body: JSON.stringify({
+      ...client,
+      redirectUris: [...client.redirectUris, `${origin}/oidc-callback`],
+      webOrigins: [...client.webOrigins, origin],
+    }),
+  });
+  if (!updated.ok) throw new Error('Origine refusée par Keycloak : HTTP ' + updated.status);
+}
+
+async function masterAdminToken(
+  baseUrl: string,
+  username: string,
+  password: string,
+): Promise<string> {
   const response = await fetch(`${baseUrl}/realms/master/protocol/openid-connect/token`, {
     method: 'POST',
     body: new URLSearchParams({
       grant_type: 'password',
       client_id: 'admin-cli',
-      username: 'test-admin',
+      username,
       password,
     }),
     signal: AbortSignal.timeout(10_000),

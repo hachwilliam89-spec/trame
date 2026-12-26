@@ -5,6 +5,7 @@ import {
   ElementRef,
   inject,
   input,
+  output,
   viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
@@ -22,7 +23,10 @@ const END_FORMAT = new Intl.DateTimeFormat('fr-FR', {
   minute: '2-digit',
 });
 
-/** Bandeau du visiteur : données fictives, fin de la démonstration, import et retour au scénario initial. */
+/**
+ * Bandeau du visiteur : données fictives, fin de la démonstration, import, retour au scénario
+ * initial et connexion à un compte.
+ */
 @Component({
   selector: 'tr-demo-bar',
   imports: [ScenarioImportDialog],
@@ -31,6 +35,9 @@ const END_FORMAT = new Intl.DateTimeFormat('fr-FR', {
 })
 export class DemoBar {
   readonly session = input.required<DemoSessionV1>();
+  /** Vide tant que la page d'identification peut s'ouvrir. */
+  readonly loginError = input('');
+  readonly loginRequested = output<void>();
 
   private readonly visit = inject(DemoVisit);
   private readonly router = inject(Router);
