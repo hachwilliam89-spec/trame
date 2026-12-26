@@ -23,7 +23,7 @@ import {
 } from './lib/dev-stack';
 import { createTestCertificate } from './lib/test-certificate';
 import { startWebServer } from './lib/web-test-server';
-import { startDiagnosticProcesses } from './lib/diagnostic-processes';
+import { startDiagnosticProcesses, startEngineApi } from './lib/diagnostic-processes';
 import { allowDevClientOrigin } from './lib/keycloak-container';
 import { launchTestBrowser } from './lib/test-browser';
 
@@ -43,6 +43,7 @@ describe('Front Guidé construit et chaîne réelle', () => {
   let web: Awaited<ReturnType<typeof startWebServer>>;
   let demoWeb: Awaited<ReturnType<typeof startWebServer>>;
   let workers: Awaited<ReturnType<typeof startDiagnosticProcesses>>;
+  let engine: Awaited<ReturnType<typeof startEngineApi>>;
   beforeAll(async () => {
     const webPort = await reserveFreePort();
     const databasePort = await reserveFreePort();
@@ -64,10 +65,13 @@ describe('Front Guidé construit et chaîne réelle', () => {
     await startStack(stack);
     await runPrisma(['migrate', 'deploy'], databaseUrl);
     const demoPort = await reserveFreePort();
+    const enginePort = await reserveFreePort();
+    engine = await startEngineApi(enginePort);
     api = await startApi(await reserveFreePort(), databaseUrl, issuerOrigin + '/realms/trame', {
       DEMO_ORIGIN: `https://127.0.0.1:${demoPort}`,
       // Le planning initial, puis une seule optimisation : la suivante dépasse le quota.
       DEMO_GENERATIONS_PER_HOUR: '1',
+      ENGINE_URL: `http://127.0.0.1:${enginePort}`,
     });
     demoWeb = await startWebServer({
       port: demoPort,
@@ -92,6 +96,7 @@ describe('Front Guidé construit et chaîne réelle', () => {
     await demoWeb?.stop();
     await web?.stop();
     await api?.stop();
+    await engine?.stop();
     if (stack) await compose(['down', '--volumes'], stack);
   });
   async function login(page: Page, role: string) {
@@ -809,6 +814,87 @@ describe('Front Guidé construit et chaîne réelle', () => {
         await optimise(page);
         expect.soft(await smallTouchTargets(page), 'Comparaison').toEqual([]);
         await noViolations(page);
+      } finally {
+        await browser.close();
+      }
+    }, 180_000);
+  }
+
+  /** Une case modifiée apparaît en fondu : ses contrastes ne se mesurent qu'une fois posée. */
+  async function changedCellsSettled(page: Page): Promise<void> {
+    await page.locator('.changed-cell').first().waitFor();
+    await page
+      .locator('.changed-cell')
+      .evaluateAll((cells) =>
+        Promise.all(cells.flatMap((cell) => cell.getAnimations()).map(({ finished }) => finished)),
+      );
+  }
+
+  /** Le premier créneau de l'équipe que le moteur accepte de confier à quelqu'un d'autre. */
+  async function pickReplaceableShift(page: Page): Promise<Locator> {
+    const panel = page.getByRole('region', { name: 'Ajuster à la main' });
+    const shifts = page.locator('.employee-row .shift');
+    const choices = panel.locator('.adjustment-choice');
+    for (let index = 0; index < (await shifts.count()); index += 1) {
+      await shifts.nth(index).click();
+      await choices.or(panel.locator('.adjustment-refused')).first().waitFor();
+      if ((await choices.count()) > 0) return choices.first();
+      await panel.getByRole('button', { name: 'Retour', exact: true }).click();
+    }
+    throw new Error('Aucun créneau ne peut changer de main');
+  }
+
+  for (const [name, browserType, viewport] of [
+    ['Chromium', chromium, { width: 360, height: 740 }],
+    ['Firefox', firefox, { width: 1440, height: 900 }],
+    ['WebKit', webkit, { width: 390, height: 844 }],
+  ] as const) {
+    it(`${name} : un visiteur ajuste son planning à la main, puis revient au calcul (US-072)`, async () => {
+      const browser: Browser = await launchTestBrowser(browserType);
+      const context = await browser.newContext({ viewport, ignoreHTTPSErrors: true });
+      const page = await context.newPage();
+      const errors: string[] = [];
+      page.on('pageerror', (error) => errors.push(error.message));
+      try {
+        await page.goto(demoWeb.origin);
+        await page.getByRole('button', { name: 'Essayer la démo' }).click();
+        await page.locator('.week-grid').waitFor({ timeout: 60_000 });
+        const guide = page.locator('tr-guide-bubble');
+        await guide.waitFor();
+
+        await page.getByRole('button', { name: 'Ajuster à la main', exact: true }).click();
+        const panel = page.getByRole('region', { name: 'Ajuster à la main' });
+        await panel.waitFor();
+        expect(await guide.isVisible()).toBe(false);
+        await noViolations(page);
+        // En vue Jour, seul le lundi est affiché : le mardi a toujours un remplaçant possible.
+        const tuesday = page.getByRole('button', { name: /^Mar\. \d+/ });
+        if (await tuesday.isVisible()) await tuesday.click();
+        const choice = await pickReplaceableShift(page);
+        await noViolations(page);
+        await page.emulateMedia({ colorScheme: 'dark' });
+        await noViolations(page);
+        await page.emulateMedia({ colorScheme: 'light' });
+
+        await choice.click();
+        await panel.getByText('Ajustement enregistré').waitFor();
+        await changedCellsSettled(page);
+        expect(await overflowsHorizontally(page)).toBe(false);
+        await noViolations(page);
+        await page.getByText('Ajusté à la main · 1 ajustement').waitFor();
+
+        await panel.getByRole('button', { name: 'Terminer', exact: true }).click();
+        const opener = page.getByRole('button', { name: 'Ajuster à la main', exact: true });
+        await opener.waitFor();
+        expect(await opener.evaluate((element) => element === document.activeElement)).toBe(true);
+        await page.reload();
+        await page.getByText('Ajusté à la main · 1 ajustement').waitFor();
+
+        await opener.click();
+        await panel.getByRole('button', { name: 'Revenir au planning calculé' }).click();
+        await panel.getByText('Planning calculé rétabli').waitFor();
+        expect(await page.getByText(/Ajusté à la main · /).count()).toBe(0);
+        expect(errors).toEqual([]);
       } finally {
         await browser.close();
       }

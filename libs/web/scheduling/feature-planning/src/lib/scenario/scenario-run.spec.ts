@@ -1,5 +1,11 @@
 import type { AttemptMessage } from '../planning-status';
-import { modificationCountLabel, scenarioRun, staleMessage, type RunFacts } from './scenario-run';
+import {
+  modificationCountLabel,
+  pageMessage,
+  scenarioRun,
+  staleMessage,
+  type RunFacts,
+} from './scenario-run';
 
 const proposed: AttemptMessage = {
   tone: 'neutral',
@@ -13,6 +19,7 @@ const facts: RunFacts = {
   isCalculating: false,
   isSaving: false,
   isOverQuota: false,
+  needsConfirmation: false,
   hasNeeds: true,
   modificationCount: 2,
 };
@@ -130,5 +137,35 @@ describe('Bouton Optimiser et planning à recalculer (US-094)', () => {
       'À recalculer. Ce planning date de 14 h 02, avant votre modification.',
     );
     expect(staleMessage({ ...facts, hasNeeds: false }, '14 h 02').action).toBeUndefined();
+  });
+
+  it('US-072 : dit d’abord un planning qui date, puis ses ajustements', () => {
+    const adjustment = { label: '', isIncomplete: true, message: 'Planning ajusté à la main.' };
+    const upToDate = { ...facts, modificationCount: 0 };
+
+    expect(pageMessage(facts, '14 h 02', adjustment).text).toContain('À recalculer.');
+    expect(pageMessage(upToDate, '14 h 02', adjustment)).toMatchObject({
+      tone: 'warning',
+      text: 'Planning ajusté à la main.',
+    });
+    expect(pageMessage(upToDate, '14 h 02', undefined)).toBe(proposed);
+    expect(pageMessage({ ...facts, isCalculating: true }, '14 h 02', adjustment)).toBe(proposed);
+  });
+
+  it('US-072 : confirme l’abandon des ajustements, avec un refus toujours possible', () => {
+    const message: AttemptMessage = {
+      tone: 'warning',
+      text: 'Relancer abandonne vos ajustements.',
+      action: 'generate',
+      actionLabel: 'Abandonner et relancer',
+    };
+
+    expect(scenarioRun({ ...facts, message, needsConfirmation: true })).toEqual({
+      label: 'Abandonner et relancer',
+      canRun: true,
+      note: 'Relancer abandonne vos ajustements.',
+      outcome: '',
+      cancelLabel: 'Garder mes ajustements',
+    });
   });
 });

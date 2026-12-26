@@ -14,6 +14,11 @@ import type {
   SiteRuleParametersV1,
 } from '@trame/shared/contracts/rules';
 import type {
+  AdjustmentCheckV1,
+  AdjustScheduleRequestV1,
+  ReviseScheduleDraftRequestV1,
+  ScheduleAdjustmentV1,
+  ScheduleDraftV1,
   ScheduleGenerationProgressV1,
   ScheduleGenerationV1,
   StartScheduleGenerationRequestV1,
@@ -89,4 +94,29 @@ export interface ScenarioGateway {
     request: RedefineShiftTemplateRequestV1,
     signal: AbortSignal,
   ): Promise<ShiftTemplateV1>;
+}
+
+/** Annuler, rétablir, ou revenir au planning calculé. */
+export type DraftRevision = 'undo' | 'redo' | 'abandon';
+
+/** Vérifie des ajustements à la main et enregistre ceux que le moteur accepte (US-072). */
+export interface AdjustmentGateway {
+  draft(generationId: string, signal: AbortSignal): Promise<ScheduleDraftV1>;
+  /** Un verdict par ajustement, dans l'ordre de la demande. */
+  checkAdjustments(
+    generationId: string,
+    adjustments: readonly ScheduleAdjustmentV1[],
+    signal: AbortSignal,
+  ): Promise<AdjustmentCheckV1[]>;
+  adjust(
+    generationId: string,
+    request: AdjustScheduleRequestV1,
+    signal: AbortSignal,
+  ): Promise<ScheduleDraftV1>;
+  reviseDraft(
+    generationId: string,
+    revision: DraftRevision,
+    request: ReviseScheduleDraftRequestV1,
+    signal: AbortSignal,
+  ): Promise<ScheduleDraftV1>;
 }

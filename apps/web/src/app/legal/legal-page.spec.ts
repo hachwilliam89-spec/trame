@@ -18,6 +18,7 @@ import {
 } from '@trame/web/scheduling/data-access';
 import { App } from '../app';
 import { appRoutes } from '../app.routes';
+import { unreadAdjustments } from '../unread-adjustments.fixture';
 
 const DEMO: DemoSessionV1 = {
   siteId: '0190f0a0-0000-7000-8000-0000000000d1',
@@ -87,6 +88,7 @@ describe('Mentions légales (US-093)', () => {
         { provide: LastSpace, useValue: { read: vi.fn(), remember: vi.fn() } },
         { provide: ScenarioImport, useValue: { step: signal({ kind: 'choosing' }) } },
         { provide: DiagnosticState, useValue: idleState() },
+        unreadAdjustments(),
         { provide: PlanningState, useValue: idleState() },
         { provide: ComparisonState, useValue: idleState() },
         { provide: ScenarioState, useValue: idleState() },

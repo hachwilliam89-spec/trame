@@ -11,9 +11,9 @@ import {
   type WeekAbsences,
 } from './absence-modifications';
 import type { ScenarioGateway } from './gateways';
-import { PlanningHttpError } from './planning-api';
+import { PlanningHttpError } from './api-client';
 import type { PlanningAddress } from './planning-address';
-import { canManagePlanning, planningAccountScope } from './planning-state';
+import { canManagePlanning, planningAccountScope } from './planning-access';
 import { SavedList } from './saved-list';
 import { SavedValues } from './saved-values';
 import type { ScenarioModification } from './scenario-modifications';

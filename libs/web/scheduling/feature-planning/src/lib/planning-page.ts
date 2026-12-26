@@ -18,6 +18,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { isDemoVisitor, WebSession } from '@trame/web/auth/data-access';
 import {
+  AdjustmentState,
   comparisonGap,
   currentModifications,
   PlanningState,
@@ -25,8 +26,13 @@ import {
   ScenarioEditing,
   ScenarioState,
 } from '@trame/web/scheduling/data-access';
+import { adjustmentChanges } from './adjustment/adjustment-changes';
+import type { AdjustmentRemedy } from './adjustment/adjustment-notice';
+import { AdjustmentPanel } from './adjustment/adjustment-panel';
+import { AdjustmentSession } from './adjustment/adjustment-session';
 import { isoWeekNumber, shiftedWeek, weekRangeLabel } from './calendar';
 import { FirstCalculation } from './first-calculation';
+import { followedMedia } from './followed-media';
 import { attemptMessage } from './planning-status';
 import { planningView } from './planning-view';
 import { gridChanges, versionLabel, weekDeltas } from './planning-versions';
@@ -36,10 +42,13 @@ import { ScenarioPanel } from './scenario/scenario-panel';
 import {
   modificationCountLabel,
   scenarioRun,
-  staleMessage,
+  pageMessage,
   type RunFacts,
 } from './scenario/scenario-run';
 import { TeamGrid } from './team-grid';
+
+/** Sous cette largeur, le choix d'un ajustement recouvre la page (`adjustment-panel.css`). */
+const ADJUSTMENT_SHEET = '(max-width: 1100px)';
 
 /**
  * Page Planning : `/planning?site=<uuid>&semaine=<lundi>`. Le dernier essai porte le message ;
@@ -47,19 +56,30 @@ import { TeamGrid } from './team-grid';
  */
 @Component({
   selector: 'tr-planning-page',
-  imports: [FirstCalculation, PlanningWeekPicker, RouterLink, ScenarioPanel, TeamGrid],
+  imports: [
+    AdjustmentPanel,
+    FirstCalculation,
+    PlanningWeekPicker,
+    RouterLink,
+    ScenarioPanel,
+    TeamGrid,
+  ],
   templateUrl: './planning-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [AdjustmentSession],
 })
 export class PlanningPage {
   protected readonly planning = inject(PlanningState);
   private readonly scenario = inject(ScenarioState);
   private readonly editing = inject(ScenarioEditing);
+  protected readonly adjustments = inject(AdjustmentState);
+  protected readonly adjusting = inject(AdjustmentSession);
   private readonly session = inject(WebSession);
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
   private readonly panelOpener = viewChild<ElementRef<HTMLButtonElement>>('panelOpener');
+  private readonly grid = viewChild(TeamGrid);
   private readonly query = toSignal(inject(ActivatedRoute).queryParamMap);
 
   protected readonly address = computed(() => {
@@ -99,13 +119,19 @@ export class PlanningPage {
       return before;
     },
   });
+  /** Un planning ajusté se compare à son calcul, plus au calcul d'avant (US-072). */
+  protected readonly comparesCalculations = computed(
+    () => !this.adjusting.isOpen() && !this.adjusting.isAdjusted(),
+  );
   private readonly before = computed(() =>
-    this.reference.hasValue() ? this.reference.value() : undefined,
+    this.comparesCalculations() && this.reference.hasValue() ? this.reference.value() : undefined,
   );
   protected readonly changes = computed(() => {
     const before = this.before();
     const after = this.planning.latestSchedule();
     const catalog = this.planning.catalog();
+    const draft = this.adjusting.draft();
+    if (after && draft && this.adjusting.isAdjusted()) return adjustmentChanges(after, draft);
     return before && after && catalog ? gridChanges(before, after, catalog) : undefined;
   });
   protected readonly showBefore = linkedSignal({
@@ -120,14 +146,14 @@ export class PlanningPage {
     return selected && this.before() ? versionLabel(selected) : undefined;
   });
   private readonly earlierView = computed(() => {
-    const before = this.before();
+    const before = this.adjusting.isAdjusted() ? this.planning.latestSchedule() : this.before();
     const catalog = this.planning.catalog();
     return before && catalog ? planningView(before, catalog) : undefined;
   });
   private readonly latestView = computed(() => {
     const after = this.planning.latestSchedule();
     const catalog = this.planning.catalog();
-    return after && catalog ? planningView(after, catalog) : undefined;
+    return after && catalog ? planningView(after, catalog, this.adjusting.draft()) : undefined;
   });
   protected readonly view = computed(() =>
     this.showBefore() ? this.earlierView() : this.latestView(),
@@ -165,6 +191,7 @@ export class PlanningPage {
       isCalculating: this.planning.isCalculating(),
       isSaving: this.scenario.saving(),
       isOverQuota: this.planning.limit()?.kind === 'quota',
+      needsConfirmation: this.planning.request() === 'unconfirmed',
       // Des besoins illisibles ne sont pas des besoins absents : l'API tranchera.
       hasNeeds: needs === undefined || needs.saved().size > 0,
       modificationCount: this.modifications().length,
@@ -174,16 +201,9 @@ export class PlanningPage {
   protected readonly modificationCount = computed(() =>
     modificationCountLabel(this.modifications().length, this.calculatedAt()),
   );
-  /** Un calcul en cours ou sans planning a sa propre phrase ; sinon, le planning peut dater. */
-  protected readonly message = computed(() => {
-    const facts = this.runFacts();
-    const calculatedAt = this.calculatedAt();
-    const isSettled = !facts.isCalculating && facts.message.tone === 'neutral';
-    if (isSettled && calculatedAt !== undefined && facts.modificationCount > 0) {
-      return staleMessage(facts, calculatedAt);
-    }
-    return facts.message;
-  });
+  protected readonly message = computed(() =>
+    pageMessage(this.runFacts(), this.calculatedAt(), this.latestView()?.adjustment),
+  );
   protected readonly isCalculating = this.planning.isCalculating;
   /** Un visiteur arrive pendant le calcul de son premier planning : l'écran l'explique (US-021). */
   protected readonly firstCalculation = computed(() => {
@@ -201,6 +221,19 @@ export class PlanningPage {
   /** Le bouton de la page suit les mêmes conditions que celui du panneau ; il reste en place pendant un enregistrement. */
   protected readonly showsPageAction = computed(() => this.run().canRun || this.isSaving());
   protected readonly panelOpen = this.editing.isPanelOpen;
+  /** Sans brouillon lu ou pendant un calcul, un ajustement ne pourrait pas être enregistré. */
+  protected readonly canAdjust = computed(
+    () =>
+      this.adjusting.draft() !== undefined &&
+      !this.adjusting.isOpen() &&
+      !this.panelOpen() &&
+      !this.isCalculating(),
+  );
+  private readonly hasAdjustmentSheet = followedMedia(ADJUSTMENT_SHEET);
+  /** Le choix recouvre la page : ce qui est dessous sort du parcours au clavier. */
+  protected readonly isCovered = computed(
+    () => this.hasAdjustmentSheet() && this.adjusting.target() !== undefined,
+  );
   protected readonly rulesOpen = signal(false);
 
   constructor() {
@@ -219,10 +252,23 @@ export class PlanningPage {
   /** Lance le calcul ou reprend son suivi, puis montre ce qu'il a changé. */
   protected async act(): Promise<void> {
     if (!this.run().canRun) return;
+    const request = this.planning.request();
+    const isConfirmed = request === 'unconfirmed';
+    // Un calcul déjà demandé se retente ou se reprend tel quel : le manager a déjà répondu.
+    const isAnswered = isConfirmed || request === 'lost' || request === 'interrupted';
+    if (this.adjusting.isAdjusted() && !isAnswered) {
+      this.planning.askToAbandonAdjustments();
+      return;
+    }
+    this.adjusting.close();
+    await this.calculate(isConfirmed);
+  }
+
+  private async calculate(abandonAdjustments: boolean): Promise<void> {
     const address = this.address();
     const previousId = this.planning.latestSchedule()?.id;
     if (this.runFacts().message.action === 'resume') await this.planning.resume();
-    else await this.planning.generate();
+    else await this.planning.generate({ abandonAdjustments });
     const comparison = this.comparisonQuery();
     const hasLeft = this.destroyRef.destroyed || this.address() !== address;
     if (hasLeft || comparison === undefined || comparison.apres === previousId) return;
@@ -239,6 +285,27 @@ export class PlanningPage {
   protected closePanel(): void {
     this.editing.closePanel();
     afterNextRender(() => this.panelOpener()?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  protected startAdjusting(): void {
+    this.showBefore.set(false);
+    this.adjusting.open();
+  }
+
+  /** Le bouton d'ouverture reprend le focus, une fois revenu au-dessus de la grille. */
+  protected stopAdjusting(): void {
+    this.adjusting.close();
+    afterNextRender(() => this.grid()?.focusAdjustButton(), { injector: this.injector });
+  }
+
+  protected solveAdjustment(remedy: AdjustmentRemedy): void {
+    this.adjusting.close();
+    if (remedy === 'open-scenario') {
+      this.reloadScenario();
+      this.openPanel();
+    } else {
+      this.reload();
+    }
   }
 
   protected reloadScenario(): void {

@@ -1,5 +1,5 @@
 import { AuthenticationRequired } from '@trame/web/auth/data-access';
-import { PlanningHttpError } from './planning-api';
+import { PlanningHttpError } from './api-client';
 import { SavedList, type ListStore } from './saved-list';
 
 /** Liste distante simulée : un changement y ajoute un nom. */

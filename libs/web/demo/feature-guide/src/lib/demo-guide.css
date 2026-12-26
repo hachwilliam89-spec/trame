@@ -261,3 +261,8 @@ tr-guide-bubble[data-arrow='right'] .guide-arrow {
     border-radius: 0;
   }
 }
+
+/* Pendant un ajustement à la main, les éléments de la mission sont masqués : le guide attend. */
+body:has(tr-adjustment-panel) :is(tr-guide-bubble, tr-guide-button) {
+  display: none;
+}

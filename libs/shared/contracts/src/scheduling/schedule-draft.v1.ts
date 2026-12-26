@@ -14,6 +14,8 @@ export const scheduleDraftV1 = z.object({
   version: z.int().min(0),
   /** Le planning calculé, une fois les ajustements appliqués. */
   schedule: scheduleV1,
+  /** Ajustements appliqués, du plus ancien au plus récent ; ceux qui sont annulés n'y sont plus. */
+  adjustments: z.array(scheduleAdjustmentV1),
   /** Écarts tolérés dans un brouillon : les heures à compléter. Vide : toutes les règles passent. */
   violations: z.array(adjustmentViolationV1),
   /** Au moins un ajustement est appliqué : le planning est « ajusté à la main ». */

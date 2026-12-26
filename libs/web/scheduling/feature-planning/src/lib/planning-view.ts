@@ -1,5 +1,11 @@
-import type { ScheduleGenerationV1 } from '@trame/shared/contracts/scheduling';
+import type { ScheduleDraftV1, ScheduleGenerationV1 } from '@trame/shared/contracts/scheduling';
 import type { PlanningCatalog } from '@trame/web/scheduling/data-access';
+import { openPlaces, type OpenPlace } from './adjustment/open-places';
+import {
+  adjustmentSummary,
+  hoursToCompleteByEmployee,
+  type AdjustmentSummary,
+} from './adjustment/adjustment-summary';
 import { isoWeekNumber, weekRangeLabel } from './calendar';
 import {
   coverageByDay,
@@ -37,6 +43,10 @@ export interface PlanningView {
   rules: CheckedRuleView[];
   /** Salariés du site écartés du calcul, avec la raison. */
   excluded: ExcludedEmployee[];
+  /** Les places que personne ne tient, dans l'ordre de la semaine. */
+  openPlaces: OpenPlace[];
+  /** Ce que les ajustements à la main ont changé ; `undefined` : le planning du calcul (US-072). */
+  adjustment: AdjustmentSummary | undefined;
 }
 
 export interface ExcludedEmployee {
@@ -57,12 +67,20 @@ const EXCLUSION_REASONS: Record<ExclusionReason, string> = {
 export function planningView(
   generation: ScheduleGenerationV1,
   catalog: PlanningCatalog,
+  draft?: ScheduleDraftV1,
 ): PlanningView {
-  const facts = planningFacts(generation, catalog);
+  const facts = planningFacts(generation, catalog, draft);
+  const toComplete = draft?.violations ?? [];
+  const rulesToReview = new Set(toComplete.map((violation) => violation.ruleId)).size;
   const rows = coverageRows(facts);
   const coverage = coverageSummary(rows);
   const days = displayedDays(facts, rows);
-  const team = teamRows(generation.problem.employees, facts, days);
+  const team = teamRows(
+    generation.problem.employees,
+    facts,
+    days,
+    hoursToCompleteByEmployee(toComplete),
+  );
   return {
     siteName: catalog.site.name,
     weekNumber: isoWeekNumber(generation.weekStartsOn),
@@ -73,12 +91,14 @@ export function planningView(
     team,
     groups: teamGroups(team, facts),
     coverage,
-    summary: weekSummary(generation, rows, coverage),
+    summary: weekSummary(generation, rows, coverage, rulesToReview),
     coverageByDay: coverageByDay(rows, facts),
     rules: checkedRules(generation.outcome?.checkedRules ?? [], generation.problem),
     excluded: generation.excludedEmployees.map((excluded) => ({
       name: facts.nameOf(excluded.employeeId),
       reason: EXCLUSION_REASONS[excluded.reason],
     })),
+    openPlaces: openPlaces(facts),
+    adjustment: draft && adjustmentSummary(draft, generation, facts),
   };
 }

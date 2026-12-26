@@ -1,7 +1,6 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  DestroyRef,
   ElementRef,
   Injector,
   afterNextRender,
@@ -9,11 +8,14 @@ import {
   inject,
   input,
   linkedSignal,
+  output,
   signal,
   viewChild,
 } from '@angular/core';
+import type { AdjustmentTarget } from './adjustment/adjustment-choices';
 import { foundLabel, matchesEmployee } from './employee-search';
 import type { DisplayedDay, PlanningView } from './planning-view';
+import { followedMedia } from './followed-media';
 import type { GridChanges } from './planning-versions';
 import type { TeamGroup } from './team-groups';
 import type { TeamCell, TeamRow } from './team-view';
@@ -29,6 +31,12 @@ interface SelectedCell {
   employeeId: string;
   date: string;
   shiftId: string;
+}
+
+/** La case choisie pour l'ajuster, et son bouton, qui reprendra le focus. */
+export interface PickedCell {
+  target: AdjustmentTarget;
+  trigger: HTMLElement;
 }
 
 /**
@@ -50,14 +58,22 @@ export class TeamGrid {
   readonly view = input.required<PlanningView>();
   readonly changes = input<GridChanges>();
   readonly before = input(false);
+  /** Vrai si le bouton « Ajuster à la main » est proposé. */
+  readonly canAdjust = input(false);
+  /** Pendant l'ajustement, une case se choisit et les places à pourvoir s'affichent (US-072). */
+  readonly adjusting = input(false);
+  readonly target = input<AdjustmentTarget>();
+  readonly adjustRequested = output<void>();
+  readonly picked = output<PickedCell>();
 
   private readonly injector = inject(Injector);
-  private readonly narrow = signal(false);
+  private readonly narrow = followedMedia(NARROW_SCREEN);
   private readonly selectedCell = linkedSignal<SelectedCell | undefined>(() => {
     this.view();
     return undefined;
   });
   private readonly chosenDay = signal<string | undefined>(undefined);
+  private readonly adjustButton = viewChild<ElementRef<HTMLButtonElement>>('adjustButton');
   private readonly closeButton = viewChild<ElementRef<HTMLButtonElement>>('closeButton');
   private readonly searchField = viewChild<ElementRef<HTMLInputElement>>('searchField');
   private employeeTrigger?: HTMLElement;
@@ -71,7 +87,8 @@ export class TeamGrid {
   protected readonly canShowWeek = computed(() => !this.narrow());
   /** Sur écran étroit, la semaine s'affiche jour par jour. */
   protected readonly shownMode = computed<GridMode>(() => {
-    const mode = this.mode();
+    const needsCells = this.adjusting() && this.mode() === 'position';
+    const mode = needsCells ? 'week' : this.mode();
     return mode === 'week' && this.narrow() ? 'day' : mode;
   });
   protected readonly dayChoices = computed(() =>
@@ -112,8 +129,17 @@ export class TeamGrid {
     return day?.cells.find((cell) => cell.shiftId === selected.shiftId)?.detail;
   });
 
-  constructor() {
-    this.followScreenWidth();
+  /** Les places à pourvoir de chaque jour affiché. */
+  protected readonly openPlaces = computed(() =>
+    this.visibleDays().map(({ day }) => ({
+      date: day.date,
+      hasNeeds: day.hasNeeds,
+      places: this.view().openPlaces.filter((place) => place.date === day.date),
+    })),
+  );
+
+  focusAdjustButton(): void {
+    this.adjustButton()?.nativeElement.focus();
   }
 
   protected chooseMode(mode: GridMode): void {
@@ -144,8 +170,16 @@ export class TeamGrid {
     this.searchField()?.nativeElement.focus();
   }
 
+  protected pick(target: AdjustmentTarget, trigger: EventTarget | null): void {
+    if (trigger instanceof HTMLElement) this.picked.emit({ target, trigger });
+  }
+
   /** Un second appui sur le même créneau referme son détail. */
-  protected inspect(row: TeamRow, date: string, cell: TeamCell): void {
+  protected inspect(row: TeamRow, date: string, cell: TeamCell, trigger: EventTarget | null): void {
+    if (this.adjusting()) {
+      this.pick({ shiftId: cell.shiftId, employeeId: row.employeeId }, trigger);
+      return;
+    }
     if (this.isInspected(row, cell)) {
       this.selectedCell.set(undefined);
       return;
@@ -161,7 +195,7 @@ export class TeamGrid {
   }
 
   protected isInspected(row: TeamRow, cell: TeamCell): boolean {
-    const selected = this.selectedCell();
+    const selected = this.adjusting() ? this.target() : this.selectedCell();
     return selected?.employeeId === row.employeeId && selected.shiftId === cell.shiftId;
   }
 
@@ -185,16 +219,6 @@ export class TeamGrid {
     this.openEmployeeId.set(undefined);
     this.employeeTrigger?.focus();
     this.employeeTrigger = undefined;
-  }
-
-  /** Pont vers `matchMedia`, une API impérative : écouteur retiré à la destruction. */
-  private followScreenWidth(): void {
-    if (typeof matchMedia !== 'function') return;
-    const query = matchMedia(NARROW_SCREEN);
-    this.narrow.set(query.matches);
-    const update = (event: MediaQueryListEvent) => this.narrow.set(event.matches);
-    query.addEventListener('change', update);
-    inject(DestroyRef).onDestroy(() => query.removeEventListener('change', update));
   }
 }
 

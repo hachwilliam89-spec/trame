@@ -2,7 +2,7 @@ import type { ScheduleGenerationV1 } from '@trame/shared/contracts/scheduling';
 import { AuthenticationRequired, type WebIdentity } from '@trame/web/auth/data-access';
 import { ComparisonState, comparisonGap } from './comparison-state';
 import type { PlanningGateway } from './gateways';
-import { PlanningHttpError } from './planning-api';
+import { PlanningHttpError } from './api-client';
 
 const SITE = '0190f0a0-0000-7000-8000-0000000000d1';
 const OTHER_SITE = '0190f0a0-0000-7000-8000-0000000000d2';

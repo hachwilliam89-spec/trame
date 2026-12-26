@@ -1,25 +1,21 @@
 import { computed, signal } from '@angular/core';
-import type {
-  PositionV1,
-  ShiftTemplateV1,
-  SiteV1,
-  SkillV1,
-} from '@trame/shared/contracts/organization';
+import { problemTypes } from '@trame/shared/contracts/problem-types';
+import type { SiteV1 } from '@trame/shared/contracts/organization';
 import type {
   ScheduleGenerationProgressV1,
   ScheduleGenerationV1,
   StartScheduleGenerationRequestV1,
 } from '@trame/shared/contracts/scheduling';
-import type { EmployeeV1 } from '@trame/shared/contracts/staff';
 import {
   AuthenticationRequired,
   type DemoRefusal,
-  isDemoVisitor,
   type WebIdentity,
 } from '@trame/web/auth/data-access';
+import { canManagePlanning, planningAccountScope } from './planning-access';
 import type { PlanningAddress } from './planning-address';
+import { readPlanningCatalog, type PlanningCatalog } from './planning-catalog';
 import type { PlanningGateway } from './gateways';
-import { PlanningHttpError } from './planning-api';
+import { PlanningHttpError } from './api-client';
 
 /** Chargement de la semaine demandée. */
 export type PlanningPhase =
@@ -28,6 +24,7 @@ export type PlanningPhase =
 /**
  * `reading-result` : relecture de la génération après le flux. `lost` : réponse au lancement
  * incertaine, à retenter avec la même clé. `interrupted` : suivi à reprendre sans relancer.
+ * `unconfirmed` : relancer le calcul abandonnerait des ajustements, rien n'est lancé (US-073).
  * `limited` : une limite de la démonstration a refusé le calcul, sans rien lancer (US-021).
  */
 export type PlanningRequest =
@@ -37,21 +34,17 @@ export type PlanningRequest =
   | 'reading-result'
   | 'lost'
   | 'interrupted'
+  | 'unconfirmed'
   | 'rejected'
   | 'limited';
 
 /** Aucun calcul n'est en cours de lancement ni de suivi. */
-const SETTLED_REQUESTS: ReadonlySet<PlanningRequest> = new Set(['idle', 'rejected', 'limited']);
-
-/** Libellés du site : la génération ne porte que des identifiants (aucun nom n'est copié). */
-export interface PlanningCatalog {
-  site: SiteV1;
-  positions: PositionV1[];
-  /** Les libellés des habilitations ; leurs échéances viennent de l'instantané du calcul. */
-  skills: SkillV1[];
-  shiftTemplates: ShiftTemplateV1[];
-  employees: EmployeeV1[];
-}
+const SETTLED_REQUESTS: ReadonlySet<PlanningRequest> = new Set([
+  'idle',
+  'unconfirmed',
+  'rejected',
+  'limited',
+]);
 
 /** Clé d'idempotence d'un lancement dont la réponse n'est pas encore arrivée. */
 interface PendingStart {
@@ -148,14 +141,12 @@ export class PlanningState {
 
   /**
    * Lance un calcul, au plus près du planning affiché s'il y en a un (US-065) ; sans effet tant que
-   * le calcul précédent n'a pas d'issue.
+   * le calcul précédent n'a pas d'issue. Les ajustements à la main ne sont abandonnés que sur demande.
    */
-  async generate(): Promise<void> {
+  async generate({ abandonAdjustments = false } = {}): Promise<void> {
     const week = this.week;
-    if (week === undefined || this.phase() !== 'ready' || this.isBusy()) return;
-    const attempt = this.latestAttempt();
-    if (attempt !== null && !isFinished(attempt)) return;
-    const pending = this.pendingFor(week);
+    if (week === undefined || !this.canStart()) return;
+    const pending = this.pendingFor(week, abandonAdjustments);
     const operation = this.begin();
     this.requestState.set('sending');
     let generation: ScheduleGenerationV1;
@@ -170,6 +161,16 @@ export class PlanningState {
     this.apply(generation);
     if (isFinished(generation)) this.requestState.set('idle');
     else await this.follow(generation.id, operation);
+  }
+
+  /** Demande au manager s'il accepte de perdre ses ajustements, avant tout lancement. */
+  askToAbandonAdjustments(): void {
+    if (!this.isCalculating()) this.requestState.set('unconfirmed');
+  }
+
+  /** Le manager renonce au calcul : ses ajustements restent. */
+  keepAdjustments(): void {
+    if (this.request() === 'unconfirmed') this.requestState.set('idle');
   }
 
   /** Reprend le suivi coupé du dernier calcul, puis relit son état. */
@@ -229,7 +230,7 @@ export class PlanningState {
   }
 
   /** La même demande et la même clé tant que la réponse au lancement n'est pas arrivée. */
-  private pendingFor(week: PlanningAddress): PendingStart {
+  private pendingFor(week: PlanningAddress, abandonAdjustments: boolean): PendingStart {
     const pending = this.pending;
     if (
       pending?.request.siteId === week.siteId &&
@@ -237,10 +238,19 @@ export class PlanningState {
     )
       return pending;
     const reference = this.latestSchedule()?.id;
-    const request =
-      reference === undefined ? { ...week } : { ...week, referenceGenerationId: reference };
+    const request = {
+      ...week,
+      ...(reference === undefined ? {} : { referenceGenerationId: reference }),
+      ...(abandonAdjustments ? { abandonAdjustments } : {}),
+    };
     this.pending = { request, key: this.keys() };
     return this.pending;
+  }
+
+  private canStart(): boolean {
+    const attempt = this.latestAttempt();
+    const hasOutcome = attempt === null || isFinished(attempt);
+    return this.phase() === 'ready' && hasOutcome && !this.isBusy();
   }
 
   private isBusy(): boolean {
@@ -263,6 +273,10 @@ export class PlanningState {
       return;
     }
     this.pending = undefined;
+    if (wouldLoseAdjustments(error)) {
+      this.requestState.set('unconfirmed');
+      return;
+    }
     if (error instanceof PlanningHttpError && error.status === 422) {
       this.requestState.set('rejected');
       return;
@@ -316,6 +330,12 @@ function hasSchedule(generation: ScheduleGenerationV1): boolean {
   return status === 'OPTIMAL' || status === 'FEASIBLE';
 }
 
+/** Un autre onglet peut avoir ajusté le planning sans que cet écran le sache. */
+function wouldLoseAdjustments(error: unknown): boolean {
+  if (!(error instanceof PlanningHttpError)) return false;
+  return error.problem?.['type'] === problemTypes.adjustmentsWouldBeLost;
+}
+
 function canRetry(error: unknown): boolean {
   if (error instanceof AuthenticationRequired) return false;
   if (!(error instanceof PlanningHttpError)) return true;
@@ -333,31 +353,4 @@ function phaseOf(error: unknown): PlanningPhase {
     404: 'missing',
   };
   return phases[error.status] ?? 'unavailable';
-}
-
-/** Les libellés du site, lus ensemble : l'écran Planning et la comparaison les partagent. */
-export async function readPlanningCatalog(
-  api: PlanningGateway,
-  siteId: string,
-  signal: AbortSignal,
-): Promise<PlanningCatalog> {
-  const [site, positions, skills, shiftTemplates, employees] = await Promise.all([
-    api.site(siteId, signal),
-    api.positions(siteId, signal),
-    api.skills(signal),
-    api.shiftTemplates(siteId, signal),
-    api.employees(siteId, signal),
-  ]);
-  return { site, positions, skills, shiftTemplates, employees };
-}
-
-export function planningAccountScope(identity: WebIdentity | undefined): string | undefined {
-  if (identity === undefined) return undefined;
-  return JSON.stringify([identity.organizationId, identity.subject]);
-}
-
-/** Un visiteur gère le planning de son propre entrepôt de démonstration (US-021). */
-export function canManagePlanning(identity: WebIdentity | undefined): boolean {
-  if (isDemoVisitor(identity)) return true;
-  return identity?.roles.some((role) => role === 'admin' || role === 'manager') ?? false;
 }

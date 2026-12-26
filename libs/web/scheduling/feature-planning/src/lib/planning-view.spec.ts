@@ -239,6 +239,7 @@ describe('modèle d’affichage du planning', () => {
       plannedMinutes: 2100,
       checkedRulesCount: 4,
       checkedRulesLabel: '4 règles',
+      hasRuleToReview: false,
       engineLabel: 'Proposé par le moteur · 0,2 s',
     });
   });

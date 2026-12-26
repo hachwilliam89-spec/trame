@@ -24,7 +24,9 @@ La démonstration publique est ouverte depuis le 25 décembre 2026 sur `https://
 
 Fusionné, mais pas encore en production : le guide à bulles (US-097), le bouton « Importer un fichier Excel » dans l'en-tête du planning (US-096), « Se connecter » depuis la démonstration et la reconnexion du compte au chargement (US-021). Côté assistant, le banc de mesure est prêt ; aucun modèle n'a encore été mesuré (#24). Le serveur MCP de la démonstration ([#168](https://github.com/hachwilliam89-spec/trame/issues/168)) se fait en trois étapes : la page d'autorisation et un premier outil, les autres outils, puis l'écran.
 
-US-008 (sauvegardes hors du serveur), US-070, US-072, US-073, US-074 et US-080 restent à faire.
+L'ajustement à la main est aussi en place, sans être en production : vérification par le moteur (US-070), brouillon enregistré (US-073) et panneau « Ajuster à la main » (US-072). Le glisser-déposer (#125) et la publication du brouillon (US-080) restent à faire.
+
+US-008 (sauvegardes hors du serveur), US-074 et US-080 restent à faire.
 
 ### Phase 1 — d'ici janvier 2027 (sessions longues : socle et infrastructure)
 
@@ -929,13 +931,15 @@ Scénario: Retour instantané
 
 - Navigation au clavier possible (accessibilité). Annuler et rétablir, avec les Commandes d'US-071.
 - Issue : [#125](https://github.com/hachwilliam89-spec/trame/issues/125). Distincte du scénario manipulable (US-094) : ici le planning est modifié à la main et la PE vérifie, le moteur ne recalcule rien. Elle s'enregistre dans le brouillon d'US-073.
+- Maquette et scénarios validés par Kim le 26 décembre 2026 (commentaire de l'issue #125). Le panneau « Ajuster à la main » donne, échange, déplace, retire ou affecte un créneau, au clavier comme au toucher. Le glisser-déposer viendra dans une PR à part, par-dessus les mêmes ajustements.
+- Des heures à compléter sous le minimum du contrat sont acceptées et signalées. Une confirmation pour un résultat `UNCERTAIN` attend une règle qui le produise.
 
 ### US-073 — Brouillon et version de référence
 
 - Une génération réussie ouvre le brouillon de la semaine, rattaché à sa version de référence : la génération dont il part, puis la dernière version publiée (US-080).
 - Les modifications sont enregistrées côté serveur, dans le brouillon, comme des Commandes (US-071) qui portent leur inverse : annuler et rétablir reposent sur le même objet.
 - Chaque écriture porte la version du brouillon qu'elle modifie (verrou optimiste). Une écriture sur une version dépassée est refusée avec la version courante : rien n'est écrasé en silence.
-- Livré côté API avec les routes `…/draft` (ADR-0045) ; l'écran arrive avec US-072.
+- Livré côté API avec les routes `…/draft` (ADR-0045), utilisé par l'écran d'US-072.
 - Prérequis des modifications (US-070, US-072), de la réparation (US-074) et de la publication (US-080).
 
 ```gherkin

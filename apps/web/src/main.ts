@@ -10,6 +10,8 @@ import {
   openLastSpace,
 } from '@trame/web/auth/data-access';
 import {
+  AdjustmentApi,
+  AdjustmentState,
   ComparisonState,
   DiagnosticApi,
   DiagnosticState,
@@ -69,6 +71,9 @@ async function startApplication(): Promise<void> {
   );
   const planningApi = new PlanningApi(() => session.token(), configuration.apiBasePath);
   const planning = new PlanningState(planningApi, () => crypto.randomUUID());
+  const adjustments = new AdjustmentState(
+    new AdjustmentApi(() => session.token(), configuration.apiBasePath),
+  );
   const comparison = new ComparisonState(planningApi);
   const scenario = new ScenarioState(planningApi);
   await bootstrapApplication(App, {
@@ -81,6 +86,7 @@ async function startApplication(): Promise<void> {
       ...demoProviders(demo, configuration.apiBasePath),
       { provide: DiagnosticState, useValue: diagnostic },
       { provide: PlanningState, useValue: planning },
+      { provide: AdjustmentState, useValue: adjustments },
       { provide: ComparisonState, useValue: comparison },
       { provide: ScenarioState, useValue: scenario },
     ],

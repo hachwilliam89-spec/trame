@@ -6,6 +6,7 @@ export function toScheduleDraftV1(adjusted: AdjustedSchedule): ScheduleDraftV1 {
     generationId: adjusted.generationId,
     version: adjusted.version,
     schedule: adjusted.schedule,
+    adjustments: [...adjusted.adjustments],
     violations: [...adjusted.violations],
     canUndo: adjusted.canUndo,
     canRedo: adjusted.canRedo,

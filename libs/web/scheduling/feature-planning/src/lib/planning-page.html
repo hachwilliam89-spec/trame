@@ -12,7 +12,7 @@
 <a class="planning-change-week" routerLink="/planning">Changer de site ou de semaine</a>
 @switch (planning.phase()) { @case ('ready') {
 <div class="planning-work">
-  <div class="planning-main">
+  <div class="planning-main" [attr.inert]="isCovered() ? '' : null">
     @if (heading(); as heading) {
     <header class="week-heading">
       <div class="week-number" aria-hidden="true">{{ heading.weekNumber }}</div>
@@ -40,7 +40,7 @@
         <h1>{{ heading.rangeLabel }}</h1>
         @if (view(); as view) {
         <p class="week-status">
-          @if (engine() ?? view.summary.engineLabel; as engineLabel) {
+          @if (engine() ?? view.adjustment?.label ?? view.summary.engineLabel; as engineLabel) {
           <span class="engine-pill">{{ engineLabel }}</span>
           } @else {
           <strong>Planning proposé</strong>
@@ -50,6 +50,7 @@
         </p>
         }
       </div>
+      @if (!adjusting.isOpen()) {
       <div class="heading-actions">
         <ng-content select="[data-heading-action]" />
         @if (view()) {
@@ -74,8 +75,9 @@
         </button>
         }
       </div>
+      }
     </header>
-    } @if (view(); as view) { @if (changes() && !panelOpen()) {
+    } @if (view(); as view) { @if (changes() && comparesCalculations() && !panelOpen()) {
     <div class="version-switch view-switch" role="group" aria-label="Version du planning">
       <button type="button" [attr.aria-pressed]="showBefore()" (click)="showBefore.set(true)">
         Avant
@@ -139,7 +141,7 @@
           }
         </dd>
       </div>
-      <div>
+      <div [class.has-gap]="view.summary.hasRuleToReview">
         <dt>Contraintes du moteur respectées</dt>
         <dd>{{ view.summary.checkedRulesLabel }}</dd>
       </div>
@@ -178,9 +180,20 @@
       </button>
       } @else {
       <p>{{ run().note }}</p>
+      } @if (run().cancelLabel; as cancelLabel) {
+      <button type="button" class="adjustment-opener" (click)="planning.keepAdjustments()">
+        {{ cancelLabel }}
+      </button>
       } }
     </div>
-    } @if (comparisonQuery(); as comparisonQuery) {
+    } @if (adjustments.phase() === 'unavailable' && !adjusting.isOpen()) {
+    <div class="attempt tone-warning" role="status">
+      <p>Vos ajustements à la main n’ont pas pu être lus. S’il y en a, ils ne sont pas affichés.</p>
+      <button type="button" class="adjustment-opener" (click)="adjustments.reload()">
+        Relire les ajustements
+      </button>
+    </div>
+    } @if (comparesCalculations() && comparisonQuery(); as comparisonQuery) {
     <a
       class="planning-comparison-link"
       routerLink="/planning/comparaison"
@@ -189,14 +202,31 @@
     >
     } @if (view(); as view) {
     <section class="team" aria-labelledby="planning-team-title">
-      <tr-team-grid [view]="view" [changes]="changes()" [before]="showBefore()" />
+      <tr-team-grid
+        [view]="view"
+        [changes]="changes()"
+        [before]="showBefore()"
+        [canAdjust]="canAdjust()"
+        [adjusting]="adjusting.isOpen()"
+        [target]="adjusting.target()"
+        (adjustRequested)="startAdjusting()"
+        (picked)="adjusting.pick($event.target, $event.trigger)"
+      />
       @for (excluded of view.excluded; track $index) {
       <p class="meta excluded">Hors du calcul : {{ excluded.name }}, {{ excluded.reason }}.</p>
       }
     </section>
     }
   </div>
-  @if (panelOpen() && planning.catalog(); as catalog) {
+  @if (adjusting.isOpen()) {
+  <tr-adjustment-panel
+    role="region"
+    aria-labelledby="adjustment-title"
+    [outdated]="modifications().length > 0"
+    (closed)="stopAdjusting()"
+    (remedyRequested)="solveAdjustment($event)"
+  />
+  } @if (panelOpen() && planning.catalog(); as catalog) {
   <tr-scenario-panel
     role="region"
     aria-labelledby="scenario-title"
@@ -209,6 +239,7 @@
     [locked]="isCalculating()"
     (closed)="closePanel()"
     (runRequested)="act()"
+    (runCancelled)="planning.keepAdjustments()"
     (reloadRequested)="reloadScenario()"
   />
   }

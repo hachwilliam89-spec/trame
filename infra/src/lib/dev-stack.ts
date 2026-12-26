@@ -156,7 +156,7 @@ export async function startApi(
     OIDC_ISSUER_URL: issuerUrl,
     OIDC_AUDIENCE: 'trame-api',
     OIDC_JWKS_URL: issuerUrl + '/protocol/openid-connect/certs',
-    // Aucun moteur ne tourne ici : l'API démarre et répond sans lui.
+    // Sans adresse donnée par le test, aucun moteur ne tourne : l'API démarre et répond sans lui.
     ENGINE_URL: 'http://127.0.0.1:8000',
     ...demoOptions,
   });
@@ -166,7 +166,8 @@ export async function startApi(
   return { baseUrl, stop: () => stopProcess(child) };
 }
 
-async function waitUntilResponding(url: string): Promise<void> {
+/** Attend qu'une adresse réponde avec succès. */
+export async function waitUntilResponding(url: string): Promise<void> {
   const deadline = performance.now() + 30_000;
   while (performance.now() < deadline) {
     if (await responds(url)) {

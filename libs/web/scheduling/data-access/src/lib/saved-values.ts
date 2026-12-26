@@ -1,6 +1,6 @@
 import { computed, signal } from '@angular/core';
 import { AuthenticationRequired } from '@trame/web/auth/data-access';
-import { PlanningHttpError } from './planning-api';
+import { PlanningHttpError } from './api-client';
 
 /** Les valeurs d'une table du scénario, par clé : un besoin, une règle. */
 export type ScenarioValues = ReadonlyMap<string, number>;

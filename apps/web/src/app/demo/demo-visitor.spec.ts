@@ -21,6 +21,7 @@ import {
 import { App } from '../app';
 import { appRoutes } from '../app.routes';
 import { PageLoader } from '../space/page-loader';
+import { unreadAdjustments } from '../unread-adjustments.fixture';
 
 const FIRST: DemoSessionV1 = {
   siteId: '0190f0a0-0000-7000-8000-0000000000d1',
@@ -161,6 +162,7 @@ describe('Parcours du visiteur (US-021)', () => {
         { provide: PageLoader, useValue: { open: loadPage } },
         { provide: ScenarioImport, useValue: scenarioImportFor(visit) },
         { provide: DiagnosticState, useValue: idleState() },
+        unreadAdjustments(),
         { provide: PlanningState, useValue: openedPlanning() },
         { provide: ComparisonState, useValue: idleState() },
         { provide: ScenarioState, useValue: idleState() },

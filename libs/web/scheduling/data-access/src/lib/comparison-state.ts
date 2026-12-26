@@ -2,14 +2,10 @@ import { signal } from '@angular/core';
 import type { ScheduleGenerationV1 } from '@trame/shared/contracts/scheduling';
 import { AuthenticationRequired, type WebIdentity } from '@trame/web/auth/data-access';
 import type { PlanningGateway } from './gateways';
-import { PlanningHttpError } from './planning-api';
+import { PlanningHttpError } from './api-client';
 import type { ComparisonAddress } from './planning-address';
-import {
-  canManagePlanning,
-  planningAccountScope,
-  readPlanningCatalog,
-  type PlanningCatalog,
-} from './planning-state';
+import { canManagePlanning, planningAccountScope } from './planning-access';
+import { readPlanningCatalog, type PlanningCatalog } from './planning-catalog';
 
 /** Lecture d'une comparaison. `refused` : deux générations d'un autre site ou d'une autre semaine. */
 export type ComparisonPhase =

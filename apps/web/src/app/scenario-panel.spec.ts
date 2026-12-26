@@ -15,6 +15,7 @@ import {
   type ScenarioGateway,
 } from '@trame/web/scheduling/data-access';
 import { PlanningPage } from '@trame/web/scheduling/feature-planning';
+import { unreadAdjustments } from './unread-adjustments.fixture';
 
 const SITE = '0190f0a0-0000-7000-8000-0000000000d1';
 const MONDAY = '2026-12-07';
@@ -215,6 +216,7 @@ describe('Panneau « Modifier le scénario » (US-094)', () => {
           { path: 'planning/comparaison', component: ComparisonStub },
         ]),
         { provide: WebSession, useValue: { identity: signal(undefined) } },
+        unreadAdjustments(),
         { provide: PlanningState, useValue: planning },
         { provide: ScenarioState, useValue: scenario },
       ],
