@@ -61,7 +61,13 @@
           {{ rulesOpen() ? 'Masquer les règles appliquées' : 'Voir les règles appliquées' }}
         </button>
         } @if (!panelOpen()) {
-        <button #panelOpener type="button" class="scenario-opener" (click)="openPanel()">
+        <button
+          #panelOpener
+          type="button"
+          class="scenario-opener"
+          data-guide="open-scenario"
+          (click)="openPanel()"
+        >
           Modifier le scénario
         </button>
         }
@@ -107,7 +113,7 @@
         <dt>Couverture</dt>
         <dd>{{ view.summary.coverageLabel }}</dd>
       </div>
-      <div [class.has-gap]="view.summary.missingPlaces > 0">
+      <div data-guide="missing-places" [class.has-gap]="view.summary.missingPlaces > 0">
         <dt>Manques</dt>
         <dd>
           {{ view.summary.missingPlaces }}@if (view.summary.missingDetail; as detail) {<small>
@@ -159,7 +165,13 @@
     <div [class]="'attempt tone-' + message().tone" [attr.role]="panelOpen() ? null : 'status'">
       <p>{{ message().text }}</p>
       @if (message().action && !panelOpen()) { @if (showsPageAction()) {
-      <button type="button" class="action" [disabled]="!run().canRun" (click)="act()">
+      <button
+        type="button"
+        class="action"
+        data-guide="calculate"
+        [disabled]="!run().canRun"
+        (click)="act()"
+      >
         {{ message().actionLabel }}
       </button>
       } @else {

@@ -1,0 +1,31 @@
+<span class="guide-arrow" aria-hidden="true"></span>
+<p class="guide-progress">
+  @if (content().stepNumber; as stepNumber) { @for (step of steps; track step) {
+  <span class="guide-thread" [class.done]="step <= stepNumber" aria-hidden="true"></span>
+  } Étape {{ stepNumber }} sur {{ steps.length }} } @else { Le guide }
+</p>
+<h2 #title tabindex="-1">{{ content().title }}</h2>
+@for (paragraph of content().paragraphs; track $index) {
+<p>
+  @for (part of paragraph; track $index) { @if (part.isStrong) {<strong>{{ part.text }}</strong>}
+  @else {<ng-container>{{ part.text }}</ng-container>} }
+</p>
+} @if (content().asksGuess) {
+<div class="guide-guess" role="group" aria-label="Votre pronostic">
+  <button type="button" [attr.aria-pressed]="guess() === 'yes'" (click)="guessed.emit('yes')">
+    Oui
+  </button>
+  <button type="button" [attr.aria-pressed]="guess() === 'no'" (click)="guessed.emit('no')">
+    Non
+  </button>
+</div>
+} @if (content().instruction; as instruction) {
+<p class="guide-instruction">{{ instruction.verb }} <strong>{{ instruction.control }}</strong>.</p>
+}
+<div class="guide-actions">
+  @for (action of content().actions; track action.label) {
+  <button type="button" [class.guide-primary]="$index === 1" (click)="acted.emit(action.kind)">
+    {{ action.label }}
+  </button>
+  }
+</div>

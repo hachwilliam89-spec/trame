@@ -1068,6 +1068,14 @@ Scénario: Quota de génération
 - Comparaison de deux générations stockées de la même organisation, lue dans leurs instantanés, sans recalcul : entrées modifiées, affectations retirées, ajoutées ou déplacées, couverture et postes non couverts, heures face au contrat, statut, durée et règles vérifiées.
 - Explications limitées aux faits des instantanés (absence, maximum du contrat, habilitation échue, besoin modifié). Une modification sans effet est dite telle quelle. Pourquoi aucun candidat ne comble un manque reste le diagnostic de la v0.3 (US-062).
 
+### US-097 — Guide à bulles de la démo (évolution)
+
+> Demandée par Kim le 26 décembre 2026 : [#180](https://github.com/hachwilliam89-spec/trame/issues/180). Maquette et scénarios validés le même jour, « la démo d'abord ».
+
+- Une mission en cinq étapes : un cariste absent mardi. Le visiteur fait lui-même chaque geste dans Trame ; le guide n'enregistre rien et lit le vrai résultat du moteur.
+- Le guide se propose à la première visite, se ferme à tout moment et se rouvre par le bouton « Guide » du planning.
+- Étape ultérieure, à proposer avec sa maquette : une visite sans modification pour les comptes.
+
 ### US-096 — Import au format Trame (évolution)
 
 > Proposée le 30 novembre 2026 : [#126](https://github.com/hachwilliam89-spec/trame/issues/126). Après la démo manipulable.

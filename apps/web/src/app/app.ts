@@ -33,6 +33,7 @@ import { demoPlanningQuery } from './demo/demo-address';
 import { demoEndLabel } from './demo/demo-end';
 import { DemoBar } from './demo/demo-bar';
 import { DEMO_ENDED, entryNotice } from './demo/demo-notice';
+import { DemoGuide, GuideButton } from '@trame/web/demo/feature-guide';
 import { LandingPage } from './landing/landing-page';
 import { ThemePreference } from './theme/theme-preference';
 import { ThemeSwitch } from './theme/theme-switch';
@@ -49,7 +50,16 @@ const PLANNING_SECTION: IsActiveMatchOptions = {
 
 @Component({
   selector: 'tr-root',
-  imports: [DemoBar, RouterLink, RouterLinkActive, RouterOutlet, LandingPage, ThemeSwitch],
+  imports: [
+    DemoBar,
+    DemoGuide,
+    GuideButton,
+    RouterLink,
+    RouterLinkActive,
+    RouterOutlet,
+    LandingPage,
+    ThemeSwitch,
+  ],
   templateUrl: './app.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -80,6 +90,7 @@ export class App {
       this.isLegalPage() || (this.session.status() === 'authenticated' && !this.isOpeningDemo()),
   );
   private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');
+  private readonly guideButton = viewChild(GuideButton);
   protected readonly isVisitor = computed(() => isDemoVisitor(this.session.identity()));
   protected readonly isAccount = computed(
     () => this.session.status() === 'authenticated' && !this.isVisitor(),
@@ -143,6 +154,10 @@ export class App {
     this.isOpeningDemo.set(false);
     // Le bouton pressé disparaît avec l'accueil : la lecture reprend au début du planning.
     if (session !== undefined) this.main().nativeElement.focus();
+  }
+  /** Le guide fermé, la lecture reprend au bouton qui le rouvre, sinon en haut de la page. */
+  protected resumeReading(): void {
+    if (this.guideButton()?.focus() !== true) this.main().nativeElement.focus();
   }
   protected async login(): Promise<void> {
     this.actionError.set('');
