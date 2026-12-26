@@ -28,4 +28,4 @@ La CSP n'autorise pas eval. L'import `browser-validation` doit précéder la con
 
 ## Accueil Tissage
 
-La direction visuelle validée le 15 novembre reprend les deux couleurs du logo dans un hero compact. Le lien « Voir le premier diagnostic » mène à la connexion OIDC existante. Aucun résultat simulé n’est publié : seul un calcul lancé après connexion produit des affectations. Les styles de l’accueil sont dans `src/landing.css` ; le logo illustré conserve la géométrie du logo original. Aucun service de police externe n’est chargé.
+La direction visuelle validée le 15 novembre reprend les deux couleurs du logo dans un hero compact. Quand la démonstration est ouverte, « Essayer la démo » donne au visiteur un entrepôt fictif et un planning calculé par le moteur, sans compte ; « Se connecter » mène à la connexion OIDC. La « semaine type » de l'accueil est une maquette, présentée comme telle. Les styles de l’accueil sont dans `src/landing.css` ; le logo illustré conserve la géométrie du logo original. Aucun service de police externe n’est chargé.

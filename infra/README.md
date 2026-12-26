@@ -1,6 +1,6 @@
 # `infra`
 
-Infrastructure du projet : stack de développement local PostgreSQL, RabbitMQ et Keycloak (US-004, US-020 A). Les fichiers de staging et de prod arrivent avec US-005.
+Infrastructure du projet : stack de développement local PostgreSQL, RabbitMQ et Keycloak (US-004, US-020 A). Le staging et la production ont leurs propres guides : [déploiement du staging](staging/README.md) et [runbook de la production](production/RUNBOOK.md).
 
 US-005 A ajoute les [images applicatives et leur preuve conteneurisée](docker/README.md) : `pnpm nx run infra:images-test`. La stack de preuve est isolée de la stack de développement ; ce n'est pas encore un déploiement sur le VPS.
 
