@@ -4,6 +4,7 @@ export interface DemoLimits {
   writesPerHour: number;
   resetsPerHour: number;
   assistantReadsPerHour: number;
+  assistantProposalsPerHour: number;
   activeSessions: number;
   pendingGenerations: number;
 }

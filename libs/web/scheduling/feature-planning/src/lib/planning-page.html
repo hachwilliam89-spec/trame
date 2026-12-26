@@ -210,6 +210,7 @@
         [adjusting]="adjusting.isOpen()"
         [target]="adjusting.target()"
         [dropZone]="drag.zone()"
+        [proposed]="proposedCells()"
         (adjustRequested)="startAdjusting()"
         (picked)="adjusting.pick($event.target, $event.trigger)"
       />
@@ -219,7 +220,16 @@
     </section>
     }
   </div>
-  @if (adjusting.isOpen()) {
+  <p class="visually-hidden" role="status">{{ showsProposal() ? proposals.announcement() : '' }}</p>
+  @if (showsProposal()) {
+  <tr-proposal-panel
+    role="region"
+    aria-labelledby="proposal-title"
+    [narrow]="hasSheet()"
+    (finished)="focusAdjustButton()"
+    (remedyRequested)="solveAdjustment($event)"
+  />
+  } @if (adjusting.isOpen()) {
   <tr-adjustment-panel
     role="region"
     aria-labelledby="adjustment-title"

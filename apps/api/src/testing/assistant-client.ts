@@ -63,7 +63,7 @@ export class AssistantClient {
       client_id: this.application.clientId,
       redirect_uri: this.application.returnUrl,
       response_type: 'code',
-      scope: 'demo:read',
+      scope: 'demo:read demo:propose',
       state: 'etat-du-client',
       resource: MCP_URL,
       code_challenge: createHash('sha256').update(codeVerifier).digest('base64url'),
@@ -117,8 +117,8 @@ export class AssistantClient {
   }
 
   /** Le parcours complet : demande, accord du visiteur, retour, puis échange du code. */
-  async connect(demoCookie: string): Promise<Tokens> {
-    const pending = await this.start();
+  async connect(demoCookie: string, changes: Record<string, string> = {}): Promise<Tokens> {
+    const pending = await this.start(changes);
     const decision = await this.decide(pending, 'approval', { demoCookie });
     const arrival = await this.returnTo(decision);
     const code = arrival.searchParams.get('code') ?? '';

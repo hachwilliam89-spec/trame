@@ -1,9 +1,10 @@
 /*
- * Panneau « Ajuster à la main » (US-072), d'après la maquette validée le 26 décembre 2026.
+ * Panneau « Ajuster à la main » (US-072), d'après la maquette validée le 26 décembre 2026. Le
+ * panneau des propositions d'un assistant (#168) en partage la forme.
  * Importée par la feuille de l'application (CSP `style-src 'self'`).
  */
 tr-planning-page .adjustment-opener,
-tr-adjustment-panel .adjustment-secondary {
+:is(tr-adjustment-panel, tr-proposal-panel) .adjustment-secondary {
   min-height: 44px;
   padding: 8px 14px;
   border: 1px solid var(--line-strong);
@@ -14,24 +15,24 @@ tr-adjustment-panel .adjustment-secondary {
   font-weight: 500;
 }
 tr-planning-page .adjustment-opener:hover,
-tr-adjustment-panel .adjustment-secondary:hover:not(:disabled) {
+:is(tr-adjustment-panel, tr-proposal-panel) .adjustment-secondary:hover:not(:disabled) {
   background: var(--soft);
 }
 
 /* Bureau : le panneau se place à côté du planning, qui garde sa grille lisible. */
-.main-content:has(tr-adjustment-panel) {
+.main-content:has(:is(tr-adjustment-panel, tr-proposal-panel)) {
   max-width: 1500px;
 }
-tr-planning-page .planning-work:has(tr-adjustment-panel) {
+tr-planning-page .planning-work:has(:is(tr-adjustment-panel, tr-proposal-panel)) {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 400px;
   align-items: start;
   gap: 24px;
 }
-tr-planning-page .planning-work:has(tr-adjustment-panel) .week-heading {
+tr-planning-page .planning-work:has(:is(tr-adjustment-panel, tr-proposal-panel)) .week-heading {
   flex-wrap: wrap;
 }
-tr-adjustment-panel {
+:is(tr-adjustment-panel, tr-proposal-panel) {
   position: sticky;
   top: 12px;
   display: flex;
@@ -42,10 +43,10 @@ tr-adjustment-panel {
   background: var(--surface);
   color: var(--ink);
 }
-tr-planning-page tr-adjustment-panel :is(h2, h3, h4, p, ul, ol) {
+tr-planning-page :is(tr-adjustment-panel, tr-proposal-panel) :is(h2, h3, h4, p, ul, ol) {
   margin: 0;
 }
-tr-adjustment-panel .adjustment-head {
+:is(tr-adjustment-panel, tr-proposal-panel) .adjustment-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -53,11 +54,11 @@ tr-adjustment-panel .adjustment-head {
   min-height: 60px;
   padding: 8px 18px;
 }
-tr-adjustment-panel .adjustment-head h2 {
+:is(tr-adjustment-panel, tr-proposal-panel) .adjustment-head h2 {
   font-size: 18px;
   line-height: 26px;
 }
-tr-adjustment-panel .adjustment-body {
+:is(tr-adjustment-panel, tr-proposal-panel) .adjustment-body {
   display: grid;
   align-content: start;
   gap: 14px;
@@ -67,46 +68,46 @@ tr-adjustment-panel .adjustment-body {
   border-top: 1px solid var(--line);
 }
 /* Les zones d'annonce existent toujours ; sans rien à montrer, elles ne prennent pas de place. */
-tr-adjustment-panel
+:is(tr-adjustment-panel, tr-proposal-panel)
   .adjustment-body
   > :is([role='alert'], [role='status']):not(:has(.adjustment-note, .meta)) {
   position: absolute;
 }
-tr-adjustment-panel .adjustment-target {
+:is(tr-adjustment-panel, tr-proposal-panel) .adjustment-target {
   display: grid;
   gap: 2px;
 }
-tr-adjustment-panel .adjustment-target h3 {
+:is(tr-adjustment-panel, tr-proposal-panel) .adjustment-target h3 {
   font-size: 17px;
   line-height: 24px;
 }
-tr-planning-page tr-adjustment-panel :is(h4, .adjustment-help h3) {
+tr-planning-page :is(tr-adjustment-panel, tr-proposal-panel) :is(h4, .adjustment-help h3) {
   margin-bottom: 6px;
   font-size: 13px;
   font-weight: 600;
   line-height: 20px;
 }
-tr-adjustment-panel .view-switch {
+:is(tr-adjustment-panel, tr-proposal-panel) .view-switch {
   display: flex;
 }
-tr-adjustment-panel .view-switch button {
+:is(tr-adjustment-panel, tr-proposal-panel) .view-switch button {
   flex: 1;
   min-height: 44px;
   padding-inline: 6px;
 }
 
-tr-adjustment-panel .adjustment-list {
+:is(tr-adjustment-panel, tr-proposal-panel) .adjustment-list {
   display: grid;
   padding: 0;
   list-style: none;
 }
-tr-adjustment-panel .adjustment-list li {
+:is(tr-adjustment-panel, tr-proposal-panel) .adjustment-list li {
   border-bottom: 1px solid var(--line);
 }
-tr-adjustment-panel .adjustment-list li:first-child {
+:is(tr-adjustment-panel, tr-proposal-panel) .adjustment-list li:first-child {
   border-top: 1px solid var(--line);
 }
-tr-adjustment-panel .adjustment-choice {
+:is(tr-adjustment-panel, tr-proposal-panel) .adjustment-choice {
   display: grid;
   grid-template-columns: 1fr auto;
   align-items: center;
@@ -120,19 +121,19 @@ tr-adjustment-panel .adjustment-choice {
   font: inherit;
   text-align: start;
 }
-tr-adjustment-panel .adjustment-choice:hover:not(:disabled) {
+:is(tr-adjustment-panel, tr-proposal-panel) .adjustment-choice:hover:not(:disabled) {
   background: var(--soft);
 }
-tr-adjustment-panel .adjustment-name {
+:is(tr-adjustment-panel, tr-proposal-panel) .adjustment-name {
   font-weight: 600;
 }
-tr-adjustment-panel .adjustment-list small {
+:is(tr-adjustment-panel, tr-proposal-panel) .adjustment-list small {
   display: block;
   color: var(--muted);
   font-size: 12px;
   line-height: 17px;
 }
-tr-adjustment-panel .adjustment-action {
+:is(tr-adjustment-panel, tr-proposal-panel) .adjustment-action {
   grid-row: 1 / 3;
   grid-column: 2;
   color: var(--brand-warp);
@@ -140,58 +141,58 @@ tr-adjustment-panel .adjustment-action {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-tr-adjustment-panel .adjustment-refused,
-tr-adjustment-panel .adjustment-help li {
+:is(tr-adjustment-panel, tr-proposal-panel) .adjustment-refused,
+:is(tr-adjustment-panel, tr-proposal-panel) .adjustment-help li {
   padding: 7px 8px;
 }
-tr-adjustment-panel .adjustment-refused .adjustment-name {
+:is(tr-adjustment-panel, tr-proposal-panel) .adjustment-refused .adjustment-name {
   font-weight: 500;
 }
 /* La croix double la couleur ; le titre de la liste dit déjà « Refusé ». */
-tr-adjustment-panel .adjustment-refused .adjustment-name::before {
+:is(tr-adjustment-panel, tr-proposal-panel) .adjustment-refused .adjustment-name::before {
   content: '✕ ' / '';
   color: var(--error);
 }
 
-tr-adjustment-panel .adjustment-note {
+:is(tr-adjustment-panel, tr-proposal-panel) .adjustment-note {
   padding: 10px 12px;
   border-inline-start: 2px solid var(--warning);
   background: var(--warning-soft);
   color: var(--warning);
 }
-tr-adjustment-panel .adjustment-note.is-error {
+:is(tr-adjustment-panel, tr-proposal-panel) .adjustment-note.is-error {
   border-color: var(--error);
   background: var(--error-soft);
   color: var(--error);
 }
-tr-adjustment-panel .adjustment-note.is-done {
+:is(tr-adjustment-panel, tr-proposal-panel) .adjustment-note.is-done {
   border-color: var(--brand-warp);
   background: var(--soft);
   color: var(--ink);
 }
-tr-adjustment-panel .adjustment-note strong {
+:is(tr-adjustment-panel, tr-proposal-panel) .adjustment-note strong {
   display: block;
 }
-tr-adjustment-panel .adjustment-note .adjustment-secondary {
+:is(tr-adjustment-panel, tr-proposal-panel) .adjustment-note .adjustment-secondary {
   margin-top: 10px;
 }
 
-tr-adjustment-panel .adjustment-foot {
+:is(tr-adjustment-panel, tr-proposal-panel) .adjustment-foot {
   display: grid;
   gap: 8px;
   padding: 12px 18px 14px;
   border-top: 2px solid var(--brand-warp);
   background: var(--soft);
 }
-tr-adjustment-panel .adjustment-actions {
+:is(tr-adjustment-panel, tr-proposal-panel) .adjustment-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
-tr-adjustment-panel .adjustment-actions > button {
+:is(tr-adjustment-panel, tr-proposal-panel) .adjustment-actions > button {
   flex: 1;
 }
-tr-adjustment-panel .adjustment-foot .quiet-button {
+:is(tr-adjustment-panel, tr-proposal-panel) .adjustment-foot .quiet-button {
   justify-self: start;
   min-height: 32px;
 }
@@ -283,11 +284,11 @@ tr-planning-page td:has(.shift, .absence, .change-count) .drop-label {
  * un créneau est choisi. Même largeur que `ADJUSTMENT_SHEET` (`planning-page.ts`).
  */
 @media (max-width: 1100px) {
-  tr-planning-page .planning-work:has(tr-adjustment-panel) {
+  tr-planning-page .planning-work:has(:is(tr-adjustment-panel, tr-proposal-panel)) {
     display: block;
     padding-bottom: 220px;
   }
-  tr-adjustment-panel {
+  :is(tr-adjustment-panel, tr-proposal-panel) {
     position: fixed;
     inset: auto 0 0;
     z-index: 3;
@@ -317,13 +318,13 @@ tr-planning-page td:has(.shift, .absence, .change-count) .drop-label {
   tr-adjustment-panel:not(.is-choosing) [role='status']:has(.adjustment-note) ~ p {
     display: none;
   }
-  tr-adjustment-panel .adjustment-foot {
+  :is(tr-adjustment-panel, tr-proposal-panel) .adjustment-foot {
     border-top-width: 1px;
   }
-  tr-adjustment-panel .adjustment-foot .quiet-button {
+  :is(tr-adjustment-panel, tr-proposal-panel) .adjustment-foot .quiet-button {
     min-height: 44px;
   }
-  tr-planning-page:has(tr-adjustment-panel.is-choosing)::before {
+  tr-planning-page:has(tr-adjustment-panel.is-choosing, tr-proposal-panel.is-reviewing)::before {
     position: fixed;
     inset: 0;
     z-index: 2;

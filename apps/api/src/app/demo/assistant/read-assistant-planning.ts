@@ -13,6 +13,7 @@ import {
   describeShift,
   shiftsMatching,
 } from './planning-description';
+import type { ReadAssistantProposals } from './read-assistant-proposals';
 
 type Planning = NonNullable<AssistantPlanningV1['planning']>;
 
@@ -21,6 +22,7 @@ export class ReadAssistantPlanning {
   constructor(
     private readonly getCurrentPlanning: GetCurrentPlanning,
     private readonly readCatalog: ReadAssistantCatalog,
+    private readonly readProposals: ReadAssistantProposals,
   ) {}
 
   async execute(
@@ -41,6 +43,7 @@ export class ReadAssistantPlanning {
               assignments: assignmentsOf(planning, filters, catalog),
               plannedHours: plannedHoursOf(planning, filters.employeeId, catalog),
             },
+      proposals: await this.readProposals.execute(session, catalog),
     };
   }
 }

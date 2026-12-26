@@ -29,19 +29,28 @@ const CLAUDE: AssistantAuthorizationV1 = {
   applicationName: 'Claude',
   returnHost: 'claude.ai',
   isLocalProgram: false,
+  canPropose: true,
 };
 const CLAUDE_CODE: AssistantAuthorizationV1 = {
   applicationName: 'Claude Code',
   returnHost: 'localhost',
   isLocalProgram: true,
+  canPropose: true,
 };
+const READINGS = [
+  'Lire la semaine, les postes, les créneaux et les compétences, avec leurs noms',
+  'Lire le planning affiché, les places manquantes et les règles appliquées',
+  'Lire les salariés sous un repère (S01, S02…), avec leurs compétences, leurs heures et la période de leurs absences',
+];
+const PROPOSAL =
+  'Vous proposer des changements du planning, que vous seul pouvez appliquer dans Trame';
 const RETURN_URL = 'https://trame.test/api/v1/oauth/auth/demande-1';
 
 function idleState() {
   return { phase: signal('idle'), identify: vi.fn(async () => undefined), disconnect: vi.fn() };
 }
 
-describe('Page « Autoriser Claude à lire ma démo ? » (#168)', () => {
+describe('Page « Autoriser Claude sur ma démo ? » (#168)', () => {
   let fixture: ComponentFixture<App>;
   let page: HTMLElement;
   const waiting = signal<DemoSessionV1 | undefined>(undefined);
@@ -106,6 +115,12 @@ describe('Page « Autoriser Claude à lire ma démo ? » (#168)', () => {
     return page.querySelector('h1')?.textContent?.trim();
   }
 
+  function itemsOf(list: string): (string | undefined)[] {
+    return Array.from(page.querySelectorAll(`${list} li`), (item) =>
+      item.textContent?.trim().replace(/\s+/g, ' '),
+    );
+  }
+
   function button(name: string): HTMLButtonElement {
     const buttons = Array.from(page.querySelectorAll('button'));
     const found = buttons.find((candidate) => candidate.textContent?.trim() === name);
@@ -121,7 +136,7 @@ describe('Page « Autoriser Claude à lire ma démo ? » (#168)', () => {
   it('Démo ouverte : dit qui demande, ce qui sera lu et jusqu’à quand, puis autorise', async () => {
     await openApp();
 
-    expect(title()).toBe('Autoriser Claude à lire ma démo ?');
+    expect(title()).toBe('Autoriser Claude sur ma démo ?');
     expect(document.activeElement).toBe(page.querySelector('h1'));
     expect(page.textContent).toContain('claude.ai');
     expect(page.textContent).toMatch(/avec votre démo, dimanche 27 décembre/);
@@ -142,14 +157,19 @@ describe('Page « Autoriser Claude à lire ma démo ? » (#168)', () => {
   it('annonce tout ce que les outils donnent, planning et absences compris', async () => {
     await openApp();
 
-    const granted = Array.from(page.querySelectorAll('.granted li'), (item) =>
-      item.textContent?.trim().replace(/\s+/g, ' '),
-    );
-    expect(granted).toEqual([
-      'La semaine, les postes, les créneaux et les compétences, avec leurs noms',
-      'Le planning affiché, les places manquantes et les règles appliquées',
-      'Les salariés sous un repère (S01, S02…), avec leurs compétences, leurs heures et la période de leurs absences',
+    expect(itemsOf('.granted')).toEqual([...READINGS, PROPOSAL]);
+    expect(itemsOf('.withheld')).toEqual([
+      'Les noms des salariés et les motifs d’absence',
+      'Le droit d’appliquer un changement ou de lancer un calcul',
     ]);
+  });
+
+  it('Demande de lecture seule : n’annonce aucun droit de proposer', async () => {
+    api.describe.mockResolvedValue({ ...CLAUDE, canPropose: false });
+
+    await openApp();
+
+    expect(itemsOf('.granted')).toEqual(READINGS);
   });
 
   it('Refuser : revient dans l’assistant sans rien autoriser', async () => {
@@ -166,7 +186,7 @@ describe('Page « Autoriser Claude à lire ma démo ? » (#168)', () => {
 
     await openApp();
 
-    expect(title()).toBe('Autoriser Claude Code à lire ma démo ?');
+    expect(title()).toBe('Autoriser Claude Code sur ma démo ?');
     expect(page.textContent).toContain('Cette demande vient d’un programme de cet ordinateur');
     expect(page.textContent).toContain('localhost, cet ordinateur');
   });
@@ -180,7 +200,7 @@ describe('Page « Autoriser Claude à lire ma démo ? » (#168)', () => {
 
     await press('Ouvrir une démo');
 
-    expect(title()).toBe('Autoriser Claude à lire ma démo ?');
+    expect(title()).toBe('Autoriser Claude sur ma démo ?');
     expect(document.activeElement).toBe(page.querySelector('h1'));
     expect(api.approve).not.toHaveBeenCalled();
   });
@@ -242,7 +262,7 @@ describe('Page « Autoriser Claude à lire ma démo ? » (#168)', () => {
 
     await press('Réessayer');
 
-    expect(title()).toBe('Autoriser Claude à lire ma démo ?');
+    expect(title()).toBe('Autoriser Claude sur ma démo ?');
   });
 
   it.each([

@@ -31,7 +31,6 @@ import { adjustmentChanges } from './adjustment/adjustment-changes';
 import type { AdjustmentRemedy } from './adjustment/adjustment-notice';
 import { AdjustmentPanel } from './adjustment/adjustment-panel';
 import { AdjustmentSession } from './adjustment/adjustment-session';
-import { isoWeekNumber, shiftedWeek, weekRangeLabel } from './calendar';
 import { FirstCalculation } from './first-calculation';
 import { followedMedia } from './followed-media';
 import { attemptMessage } from './planning-status';
@@ -46,7 +45,10 @@ import {
   pageMessage,
   type RunFacts,
 } from './scenario/scenario-run';
+import { ProposalPanel } from './proposal/proposal-panel';
+import { ProposalSession } from './proposal/proposal-session';
 import { TeamGrid } from './team-grid';
+import { weekHeading } from './week-heading';
 
 /** Sous cette largeur, le choix d'un ajustement recouvre la page (`adjustment-panel.css`). */
 const ADJUSTMENT_SHEET = '(max-width: 1100px)';
@@ -61,13 +63,14 @@ const ADJUSTMENT_SHEET = '(max-width: 1100px)';
     AdjustmentPanel,
     FirstCalculation,
     PlanningWeekPicker,
+    ProposalPanel,
     RouterLink,
     ScenarioPanel,
     TeamGrid,
   ],
   templateUrl: './planning-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  providers: [AdjustmentSession, AdjustmentDrag],
+  providers: [AdjustmentSession, AdjustmentDrag, ProposalSession],
 })
 export class PlanningPage {
   protected readonly planning = inject(PlanningState);
@@ -76,6 +79,7 @@ export class PlanningPage {
   protected readonly adjustments = inject(AdjustmentState);
   protected readonly adjusting = inject(AdjustmentSession);
   protected readonly drag = inject(AdjustmentDrag);
+  protected readonly proposals = inject(ProposalSession);
   private readonly session = inject(WebSession);
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
@@ -96,14 +100,7 @@ export class PlanningPage {
   protected readonly heading = computed(() => {
     const address = this.address();
     const catalog = this.planning.catalog();
-    if (address === undefined || catalog === undefined) return undefined;
-    return {
-      siteName: catalog.site.name,
-      weekNumber: isoWeekNumber(address.weekStartsOn),
-      rangeLabel: weekRangeLabel(address.weekStartsOn),
-      previousWeek: { site: address.siteId, semaine: shiftedWeek(address.weekStartsOn, -1) },
-      nextWeek: { site: address.siteId, semaine: shiftedWeek(address.weekStartsOn, 1) },
-    };
+    return address && catalog ? weekHeading(address, catalog) : undefined;
   });
   // L’échec de cette lecture facultative laisse le dernier planning utilisable.
   protected readonly reference = resource({
@@ -231,10 +228,18 @@ export class PlanningPage {
       !this.panelOpen() &&
       !this.isCalculating(),
   );
-  private readonly hasAdjustmentSheet = followedMedia(ADJUSTMENT_SHEET);
+  protected readonly hasSheet = followedMedia(ADJUSTMENT_SHEET);
+  /** La personne finit d'abord ce qu'elle fait : la proposition attend (#168). */
+  protected readonly showsProposal = computed(() => this.canAdjust() && this.proposals.isOffered());
+  protected readonly proposedCells = computed(() =>
+    this.showsProposal() && !this.showBefore() ? this.proposals.cells() : undefined,
+  );
   /** Le choix recouvre la page : ce qui est dessous sort du parcours au clavier. */
   protected readonly isCovered = computed(
-    () => this.hasAdjustmentSheet() && this.adjusting.target() !== undefined,
+    () =>
+      this.hasSheet() &&
+      (this.adjusting.target() !== undefined ||
+        (this.showsProposal() && this.proposals.isReviewing())),
   );
   protected readonly rulesOpen = signal(false);
 
@@ -297,6 +302,10 @@ export class PlanningPage {
   /** Le bouton d'ouverture reprend le focus, une fois revenu au-dessus de la grille. */
   protected stopAdjusting(): void {
     this.adjusting.close();
+    this.focusAdjustButton();
+  }
+
+  protected focusAdjustButton(): void {
     afterNextRender(() => this.grid()?.focusAdjustButton(), { injector: this.injector });
   }
 

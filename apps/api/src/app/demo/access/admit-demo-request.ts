@@ -59,6 +59,11 @@ export class AdmitDemoRequest {
     return this.consume(sessionId, 'ASSISTANT_READ', this.limits.assistantReadsPerHour);
   }
 
+  /** @throws DemoLimitReachedError */
+  admitAssistantProposal(sessionId: string): Promise<void> {
+    return this.consume(sessionId, 'PROPOSAL', this.limits.assistantProposalsPerHour);
+  }
+
   /**
    * Réserve un calcul, à confirmer ou à annuler ensuite. Une demande répétée retrouve sa
    * génération : elle ne réserve rien.

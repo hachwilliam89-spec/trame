@@ -8,7 +8,7 @@ import { PageLoader } from '../space/page-loader';
 import { AuthorizationTitle } from './authorization-title';
 import { ClosedAuthorization } from './closed-authorization';
 
-/** « Autoriser Claude à lire ma démo ? » : le visiteur voit qui demande et quoi, puis décide. */
+/** « Autoriser Claude sur ma démo ? » : le visiteur voit qui demande et quoi, puis décide. */
 @Component({
   selector: 'tr-authorization-page',
   imports: [AuthorizationTitle, ClosedAuthorization],

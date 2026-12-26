@@ -3,6 +3,8 @@ export * from './lib/adjustment-failure';
 export * from './lib/adjustment-state';
 export * from './lib/api-client';
 export * from './lib/progress-stream';
+export * from './lib/proposal-api';
+export * from './lib/proposal-state';
 export * from './lib/diagnostic-api';
 export * from './lib/diagnostic-state';
 export * from './lib/gateways';

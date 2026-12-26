@@ -318,8 +318,9 @@ model ScheduleGeneration {
   /// Numéro du dernier événement de progression (PR 6c) ; 0 en attente.
   lastSequence Int       @default(0) @map("last_sequence")
 
-  events ScheduleGenerationEvent[]
-  draft  ScheduleDraft?
+  events    ScheduleGenerationEvent[]
+  draft     ScheduleDraft?
+  proposals AdjustmentProposal[]
 
   @@unique([id, organizationId])
   @@unique([organizationId, idempotencyKey])
@@ -364,6 +365,29 @@ model ScheduleDraft {
 
   @@unique([generationId, organizationId])
   @@map("schedule_drafts")
+  @@schema("scheduling")
+}
+
+/// Changement proposé par un assistant, qui attend le choix d'une personne (#168). Supprimé avec la
+/// génération du planning sur lequel il a été fait.
+model AdjustmentProposal {
+  id                  String             @id @db.Uuid
+  organizationId      String             @map("organization_id") @db.Uuid
+  siteId              String             @map("site_id") @db.Uuid
+  weekStartsOn        DateTime           @map("week_starts_on") @db.Date
+  generationId        String             @map("generation_id") @db.Uuid
+  adjustment          Json               @db.JsonB
+  /// Qui tenait les créneaux touchés : un écart avec le planning affiché rend la proposition dépassée.
+  startingAssignments Json               @map("starting_assignments") @db.JsonB
+  status              String             @db.VarChar(16)
+  createdAt           DateTime           @map("created_at") @db.Timestamptz(3)
+  /// Vide tant que la personne la voit.
+  closedAt            DateTime?          @map("closed_at") @db.Timestamptz(3)
+  generation          ScheduleGeneration @relation(fields: [generationId, organizationId], references: [id, organizationId], onDelete: Cascade)
+
+  @@index([organizationId, siteId, weekStartsOn, createdAt], map: "adjustment_proposals_week_idx")
+  @@index([generationId, organizationId], map: "adjustment_proposals_generation_idx")
+  @@map("adjustment_proposals")
   @@schema("scheduling")
 }
 

@@ -87,6 +87,7 @@ function demoLimitsOf(config: ConfigService<Env, true>): DemoLimits {
     writesPerHour: config.get('DEMO_WRITES_PER_HOUR', { infer: true }),
     resetsPerHour: config.get('DEMO_RESETS_PER_HOUR', { infer: true }),
     assistantReadsPerHour: config.get('DEMO_ASSISTANT_READS_PER_HOUR', { infer: true }),
+    assistantProposalsPerHour: config.get('DEMO_ASSISTANT_PROPOSALS_PER_HOUR', { infer: true }),
     activeSessions: config.get('DEMO_MAX_ACTIVE_SESSIONS', { infer: true }),
     pendingGenerations: config.get('DEMO_MAX_PENDING_GENERATIONS', { infer: true }),
   };

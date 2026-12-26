@@ -1,7 +1,14 @@
 import type { AssistantAuthorizationV1 } from '@trame/shared/contracts';
 import type { Request, Response } from 'express';
 import { errors, type InteractionResults, type Provider } from 'oidc-provider';
-import { mcpUrlOf, OAUTH_PATH, READ_SCOPE } from '../assistant-addresses';
+import {
+  ASSISTANT_SCOPES,
+  asksToPropose,
+  mcpUrlOf,
+  OAUTH_PATH,
+  PROPOSE_SCOPE,
+  READ_SCOPE,
+} from '../assistant-addresses';
 import { applicationOf } from './assistant-applications';
 
 /** Demande inconnue, trop ancienne, ou commencée dans un autre navigateur. */
@@ -16,6 +23,12 @@ export interface AuthorizationExchange {
   authorizationId: string;
   request: Request;
   response: Response;
+}
+
+/** Ce qu'ouvre un jeton. */
+export interface AssistantAccess {
+  sessionId: string;
+  canPropose: boolean;
 }
 
 /** Demandes des assistants, décisions du visiteur, et accès qui en résultent. */
@@ -49,6 +62,7 @@ export class AssistantAuthorizations {
       applicationName: application.name,
       returnHost: new URL(String(params['redirect_uri'])).hostname,
       isLocalProgram: application.kind === 'native',
+      canPropose: asksToPropose(params['scope']),
     };
   }
 
@@ -62,7 +76,9 @@ export class AssistantAuthorizations {
       accountId: sessionId,
       clientId: String(params['client_id']),
     });
-    grant.addResourceScope(mcpUrlOf(this.origin), READ_SCOPE);
+    // Seulement ce que la page a montré au visiteur.
+    const scopes = asksToPropose(params['scope']) ? ASSISTANT_SCOPES : [READ_SCOPE];
+    grant.addResourceScope(mcpUrlOf(this.origin), scopes.join(' '));
     const grantId = await grant.save();
     return this.conclude(exchange, {
       login: { accountId: sessionId, remember: false },
@@ -82,10 +98,16 @@ export class AssistantAuthorizations {
     });
   }
 
-  /** La démonstration qu'ouvre un jeton d'accès encore valable, délivré pour ce serveur MCP. */
-  async findSessionId(token: string): Promise<string | undefined> {
+  /** L'accès que donne un jeton encore valable, délivré pour ce serveur MCP. */
+  async findAccess(token: string): Promise<AssistantAccess | undefined> {
     const accessToken = await this.server.AccessToken.find(token);
-    return accessToken?.aud === mcpUrlOf(this.origin) ? accessToken.accountId : undefined;
+    if (accessToken?.aud !== mcpUrlOf(this.origin)) {
+      return undefined;
+    }
+    return {
+      sessionId: accessToken.accountId,
+      canPropose: accessToken.scopes.has(PROPOSE_SCOPE),
+    };
   }
 
   private conclude(

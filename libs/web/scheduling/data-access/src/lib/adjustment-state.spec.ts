@@ -58,6 +58,7 @@ describe('État des ajustements à la main (US-072)', () => {
       ),
       adjust: vi.fn<AdjustmentGateway['adjust']>(async () => draftAt(1)),
       reviseDraft: vi.fn<AdjustmentGateway['reviseDraft']>(async () => draftAt(2)),
+      applyProposal: vi.fn<AdjustmentGateway['applyProposal']>(async () => draftAt(1)),
     };
   }
   let gateway: ReturnType<typeof fakeGateway>;
@@ -247,5 +248,26 @@ describe('État des ajustements à la main (US-072)', () => {
 
     expect(state.phase()).toBe('idle');
     expect(state.draft()).toBeUndefined();
+  });
+
+  it('Appliquer une proposition : envoie la version affichée, et montre le brouillon rendu', async () => {
+    await state.open(GENERATION);
+
+    await expect(state.applyProposal('proposition-1')).resolves.toBe(true);
+
+    const [generationId, proposalId, request] = gateway.applyProposal.mock.calls[0] ?? [];
+    expect([generationId, proposalId]).toEqual([GENERATION, 'proposition-1']);
+    expect(request).toEqual({ expectedVersion: 0 });
+    expect(state.draft()?.version).toBe(1);
+  });
+
+  it('Proposition dépassée : le planning a changé, rien n’est appliqué', async () => {
+    gateway.applyProposal.mockRejectedValue(problem(409, problemTypes.proposalOutdated));
+    await state.open(GENERATION);
+
+    await expect(state.applyProposal('proposition-1')).resolves.toBe(false);
+
+    expect(state.failure()).toEqual({ kind: 'changed' });
+    expect(state.draft()?.version).toBe(0);
   });
 });

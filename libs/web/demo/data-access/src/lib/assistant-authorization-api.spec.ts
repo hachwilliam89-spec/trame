@@ -1,7 +1,12 @@
 import { DemoHttpError } from '@trame/web/auth/data-access';
 import { AssistantAuthorizationApi } from './assistant-authorization-api';
 
-const REQUEST = { applicationName: 'Claude', returnHost: 'claude.ai', isLocalProgram: false };
+const REQUEST = {
+  applicationName: 'Claude',
+  returnHost: 'claude.ai',
+  isLocalProgram: false,
+  canPropose: true,
+};
 const RETURN_URL = 'https://trame.test/api/v1/oauth/auth/demande-1';
 
 function apiAnswering(status: number, body: unknown) {

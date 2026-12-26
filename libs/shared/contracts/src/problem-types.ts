@@ -33,6 +33,8 @@ export const problemTypes = {
   scheduleSuperseded: `${PROBLEM_TYPE_PREFIX}schedule-superseded`,
   /** Relancer le calcul abandonnerait des ajustements : confirmer avec `abandonAdjustments`. */
   adjustmentsWouldBeLost: `${PROBLEM_TYPE_PREFIX}adjustments-would-be-lost`,
+  /** Cette proposition d'un assistant est déjà décidée, ou ne correspond plus au planning. */
+  proposalOutdated: `${PROBLEM_TYPE_PREFIX}proposal-outdated`,
 } as const;
 
 export type ProblemType = (typeof problemTypes)[keyof typeof problemTypes];

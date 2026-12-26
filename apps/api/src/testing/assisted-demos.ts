@@ -18,16 +18,16 @@ export interface AssistedDemo {
 export class AssistedDemos {
   constructor(private readonly demo: DemoTestApp) {}
 
-  /** Un visiteur dont le premier calcul est encore en cours. */
-  async calculating(): Promise<AssistedDemo> {
+  /** Un visiteur dont le premier calcul est encore en cours. `request` change la demande d'accès. */
+  async calculating(request: Record<string, string> = {}): Promise<AssistedDemo> {
     const visitor = await this.demo.newVisitor();
-    const tokens = await new AssistantClient(this.demo.app).connect(visitor.cookie);
+    const tokens = await new AssistantClient(this.demo.app).connect(visitor.cookie, request);
     return { visitor, token: tokens.access_token };
   }
 
   /** Le contexte des scénarios : 50 places pourvues sur 51. */
-  async calculated(): Promise<AssistedDemo> {
-    const assisted = await this.calculating();
+  async calculated(request: Record<string, string> = {}): Promise<AssistedDemo> {
+    const assisted = await this.calculating(request);
     await this.finishFirstCalculation(assisted.visitor);
     return assisted;
   }

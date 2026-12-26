@@ -146,7 +146,7 @@ describe('assistant branché sur la démonstration, sur PostgreSQL (#168)', () =
     expect(await prisma.scheduleGeneration.count()).toBe(generations);
   });
 
-  it('Lecture seule : chaque outil est annoncé ainsi, et un appel ne change rien', async () => {
+  it('Outils annoncés : un seul écrit, sans rien détruire, et une lecture ne change rien', async () => {
     const { visitor, token } = await authorizedVisitor();
     const { siteId } = visitor.session;
     const before = await prisma.site.findUniqueOrThrow({ where: { id: siteId } });
@@ -161,9 +161,14 @@ describe('assistant branché sur la démonstration, sur PostgreSQL (#168)', () =
       'read_coverage',
       'read_constraints',
       'check_change',
+      'propose_change',
     ]);
-    for (const { annotations } of tools) {
-      expect(annotations).toMatchObject({ readOnlyHint: true, openWorldHint: false });
+    for (const { name, annotations } of tools) {
+      expect(annotations).toMatchObject({
+        readOnlyHint: name !== 'propose_change',
+        destructiveHint: false,
+        openWorldHint: false,
+      });
     }
     expect(await prisma.site.findUniqueOrThrow({ where: { id: siteId } })).toEqual(before);
     expect(await prisma.scheduleGeneration.count({ where: { siteId } })).toBe(1);

@@ -31,3 +31,7 @@ Les données métier sont conservées par l'API ; les signaux et le marque-page 
 - `check()` fait juger des ajustements sans rien enregistrer. `adjust()` et `revise()` envoient la version du brouillon affiché : une version dépassée est refusée, et l'écran propose de le relire.
 - `AdjustmentFailure` distingue une règle qui refuse d'un moteur qui ne répond pas : dans ce second cas, aucune règle n'est citée.
 - `PlanningState.generate()` n'abandonne des ajustements que si le manager l'a confirmé (`unconfirmed`).
+
+# Propositions d'un assistant (#168)
+
+`ProposalState` relit les propositions du planning affiché : toutes les 5 secondes, ou toutes les 15 quand il y en a une, car le moteur la vérifie alors à chaque lecture. `pause()` garde ce qui est affiché, `leave()` l'oublie. `AdjustmentState.applyProposal()` les applique, avec la version du brouillon affiché ; `ProposalState.dismiss()` les écarte.

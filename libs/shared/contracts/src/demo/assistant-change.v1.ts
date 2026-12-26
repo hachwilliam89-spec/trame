@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { schedulingRuleIdV1 } from '../scheduling/scheduling-problem.v1';
 import { assistantEmployeeReferenceV1 } from './assistant-context.v1';
-import { assistantShift, planningOrigin } from './assistant-planning-fields';
+import { planningOrigin, touchedShift } from './assistant-planning-fields';
 
 /*
  * Outil MCP `check_change` (ADR-0046) : un changement du planning, jugé par le moteur sans être
@@ -29,12 +29,6 @@ export const checkAssistantChangeRequestV1 = z.strictObject({
     .max(MAX_ASSIGNMENTS)
     .describe('Affectations à ajouter. Vide pour un simple retrait.'),
 });
-
-const touchedShift = {
-  date: assistantShift.date,
-  shiftTemplate: assistantShift.shiftTemplate,
-  position: assistantShift.position,
-};
 
 /** Réponse de `check_change`. */
 export const assistantChangeCheckV1 = z.object({
@@ -78,5 +72,15 @@ export const assistantChangeCheckV1 = z.object({
     .describe('Places des créneaux touchés, une fois le changement fait.'),
 });
 
+/** Réponse de `propose_change` : le verdict, et si la proposition attend le choix du visiteur. */
+export const assistantChangeProposalV1 = assistantChangeCheckV1.extend({
+  isProposed: z
+    .boolean()
+    .describe(
+      'Vrai : la proposition est affichée dans TRame. Le planning ne change que si le visiteur l’applique. Faux : une règle refuse le changement, rien n’est affiché.',
+    ),
+});
+
 export type CheckAssistantChangeRequestV1 = z.infer<typeof checkAssistantChangeRequestV1>;
 export type AssistantChangeCheckV1 = z.infer<typeof assistantChangeCheckV1>;
+export type AssistantChangeProposalV1 = z.infer<typeof assistantChangeProposalV1>;

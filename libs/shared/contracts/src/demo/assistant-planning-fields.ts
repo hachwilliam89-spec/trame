@@ -29,3 +29,10 @@ export const assistantShift = {
   startsAt: siteInstant,
   endsAt: siteInstant,
 };
+
+/** Un créneau désigné par ses noms, comme dans les demandes de changement. */
+export const touchedShift = {
+  date: assistantShift.date,
+  shiftTemplate: assistantShift.shiftTemplate,
+  position: assistantShift.position,
+};

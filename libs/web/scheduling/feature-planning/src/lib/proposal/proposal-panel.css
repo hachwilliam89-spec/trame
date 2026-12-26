@@ -1,0 +1,65 @@
+/*
+ * Panneau « Claude propose un changement » (#168), d'après la maquette validée le 26 décembre 2026.
+ * Sa forme vient de `adjustment-panel.css` ; seul ce qui lui est propre est ici.
+ */
+tr-planning-page tr-proposal-panel h3 {
+  font-size: 17px;
+  line-height: 24px;
+}
+tr-proposal-panel .proposal-position {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+tr-planning-page tr-proposal-panel .proposal-moves {
+  padding: 0;
+  list-style: none;
+}
+tr-proposal-panel .proposal-moves li {
+  display: grid;
+  gap: 2px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+tr-proposal-panel .proposal-moves li:last-child {
+  border-bottom: 1px solid var(--line);
+}
+tr-proposal-panel .proposal-moves small {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 17px;
+}
+
+/* La grille montre où le changement tomberait, sans le confondre avec un ajustement enregistré. */
+tr-planning-page .week-grid td.proposed-cell {
+  outline: 2px dashed var(--brand-warp);
+  outline-offset: -3px;
+}
+tr-planning-page .week-grid .proposed-label {
+  display: block;
+  margin-top: 2px;
+  color: var(--brand-warp);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 14px;
+  text-align: center;
+}
+
+/* Écran étroit : une barre en bas de la page, puis la proposition complète. */
+@media (max-width: 1100px) {
+  tr-proposal-panel:not(.is-reviewing) .adjustment-head {
+    min-height: 0;
+    padding: 12px 18px 0;
+  }
+  tr-planning-page tr-proposal-panel:not(.is-reviewing) .adjustment-head h2 {
+    font-size: 16px;
+    line-height: 24px;
+  }
+  tr-proposal-panel:not(.is-reviewing) .adjustment-body {
+    gap: 6px;
+    max-height: 32vh;
+    padding: 0 18px 12px;
+    border-top: 0;
+  }
+}

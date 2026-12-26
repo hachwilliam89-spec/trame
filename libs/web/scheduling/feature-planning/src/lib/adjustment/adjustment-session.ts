@@ -115,6 +115,7 @@ export class AdjustmentSession {
   open(): void {
     this.openState.set(true);
     this.noticeState.set(undefined);
+    this.adjustments.forgetFailure();
   }
 
   close(): void {

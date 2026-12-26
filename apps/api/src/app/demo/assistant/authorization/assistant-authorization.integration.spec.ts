@@ -50,13 +50,13 @@ describe('autorisation d’un assistant par le visiteur, sur PostgreSQL (#168)',
 
     const refused = await request(server).post('/api/v1/mcp').expect(401);
     expect(refused.headers['www-authenticate']).toBe(
-      `Bearer resource_metadata="${ORIGIN}${RESOURCE_METADATA}", scope="demo:read"`,
+      `Bearer resource_metadata="${ORIGIN}${RESOURCE_METADATA}", scope="demo:read demo:propose"`,
     );
     const resource = await request(server).get('/api/v1/mcp-resource-metadata').expect(200);
     expect(resource.body).toMatchObject({
       resource: MCP_URL,
       authorization_servers: [ISSUER],
-      scopes_supported: ['demo:read'],
+      scopes_supported: ['demo:read', 'demo:propose'],
     });
     const metadata = await request(server)
       .get('/api/v1/oauth/.well-known/oauth-authorization-server')
@@ -93,12 +93,24 @@ describe('autorisation d’un assistant par le visiteur, sur PostgreSQL (#168)',
     expect(assistantAuthorizationV1.parse(described)).toEqual({
       applicationName: name,
       ...destination,
+      canPropose: true,
     });
     expect(arrival.origin + arrival.pathname).toBe(application.returnUrl);
     expect(arrival.searchParams.get('state')).toBe('etat-du-client');
     expect(arrival.searchParams.get('iss')).toBe(ISSUER);
-    expect(tokens).toMatchObject({ token_type: 'Bearer', scope: 'demo:read' });
+    expect(tokens).toMatchObject({ token_type: 'Bearer', scope: 'demo:read demo:propose' });
     await callMcp(tokens).expect(200);
+  });
+
+  it('Demander la lecture seule : la page ne promet rien de plus, et l’accès non plus', async () => {
+    const visitor = await demo.newVisitor();
+    const client = new AssistantClient(app);
+
+    const described = await client.describe(await client.start({ scope: 'demo:read' }));
+    const tokens = await new AssistantClient(app).connect(visitor.cookie, { scope: 'demo:read' });
+
+    expect(assistantAuthorizationV1.parse(described.body).canPropose).toBe(false);
+    expect(tokens.scope).toBe('demo:read');
   });
 
   it('Refuser : le visiteur revient dans l’assistant, sans code ni accès', async () => {

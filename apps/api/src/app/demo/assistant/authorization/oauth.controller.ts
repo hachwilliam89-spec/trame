@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { Public } from '@trame/platform/auth';
 import type { Request, Response } from 'express';
 import type { Env } from '../../../../config/env.schema';
-import { issuerOf, mcpUrlOf, READ_SCOPE } from '../assistant-addresses';
+import { ASSISTANT_SCOPES, issuerOf, mcpUrlOf } from '../assistant-addresses';
 import { AssistantAuthorizations } from './assistant-authorizations';
 
 /** Adresses d'OAuth, publiques par nature : le protocole vérifie lui-même chaque demande. */
@@ -23,7 +23,7 @@ export class OAuthController {
       resource: mcpUrlOf(origin),
       resource_name: 'Trame, démonstration',
       authorization_servers: [issuerOf(origin)],
-      scopes_supported: [READ_SCOPE],
+      scopes_supported: ASSISTANT_SCOPES,
       bearer_methods_supported: ['header'],
     };
   }
