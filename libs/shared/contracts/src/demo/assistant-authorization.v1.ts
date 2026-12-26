@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 /**
- * Demande d'un assistant qui veut lire la démonstration du visiteur, telle que la page
+ * Demande d'un assistant qui veut accéder à la démonstration du visiteur, telle que la page
  * d'autorisation la présente : `GET /api/v1/assistant-authorizations/:id/request`.
  */
 export const assistantAuthorizationV1 = z.object({
@@ -11,6 +11,8 @@ export const assistantAuthorizationV1 = z.object({
   returnHost: z.string().min(1),
   /** Vrai si la demande vient d'un programme de l'ordinateur, et non d'un site. */
   isLocalProgram: z.boolean(),
+  /** Vrai si elle demande aussi à proposer des changements, que seul le visiteur applique. */
+  canPropose: z.boolean(),
 });
 
 export type AssistantAuthorizationV1 = z.infer<typeof assistantAuthorizationV1>;

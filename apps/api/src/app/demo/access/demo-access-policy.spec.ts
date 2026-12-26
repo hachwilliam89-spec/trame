@@ -54,6 +54,17 @@ describe('droits d’un visiteur de la démonstration', () => {
     },
   );
 
+  it.each(['apply', 'dismiss'])(
+    'laisse le visiteur, et lui seul, décider d’une proposition : %s (#168)',
+    (decision) => {
+      const route = `/api/v1/adjustment-proposals/:proposalId/${decision}`;
+
+      expect(authorize(visitor, requestTo('POST', route, ORIGIN))).toBe(true);
+      expect(authorize(visitor, requestTo('POST', route))).toBe(false);
+      expect(authorize(assistant, requestTo('POST', route, ORIGIN))).toBe(false);
+    },
+  );
+
   it.each([
     ['POST', '/api/v1/mcp', undefined, true],
     ['POST', '/api/v1/mcp', ORIGIN, true],

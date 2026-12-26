@@ -12,7 +12,7 @@ import {
   Provider,
 } from 'oidc-provider';
 import { type DemoSessions, isActive } from '../../access/demo-sessions';
-import { AUTHORIZATIONS_PATH, issuerOf, mcpUrlOf, READ_SCOPE } from '../assistant-addresses';
+import { ASSISTANT_SCOPES, AUTHORIZATIONS_PATH, issuerOf, mcpUrlOf } from '../assistant-addresses';
 import { ASSISTANT_APPLICATIONS, type AssistantApplication } from './assistant-applications';
 import { ForgottenSessions } from './forgotten-sessions';
 import { PrismaAuthorizationRecords } from './prisma-authorization-records';
@@ -92,7 +92,8 @@ function protocolOf(origin: string): Configuration {
           if (requested !== resource) {
             throw new errors.InvalidTarget();
           }
-          return { scope: READ_SCOPE, audience: resource, accessTokenFormat: 'opaque' };
+          const scope = ASSISTANT_SCOPES.join(' ');
+          return { scope, audience: resource, accessTokenFormat: 'opaque' };
         },
       },
     },

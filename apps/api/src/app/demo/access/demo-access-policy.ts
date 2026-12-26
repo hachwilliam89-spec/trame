@@ -47,6 +47,10 @@ export const DEMO_ROUTES: ReadonlySet<string> = new Set([
   'POST /api/v1/schedule-generations/:generationId/draft/undo',
   'POST /api/v1/schedule-generations/:generationId/draft/redo',
   'POST /api/v1/schedule-generations/:generationId/draft/abandon',
+  // Changements proposés par un assistant, que le visiteur applique ou refuse (#168).
+  'GET /api/v1/schedule-generations/:generationId/proposals',
+  'POST /api/v1/adjustment-proposals/:proposalId/apply',
+  'POST /api/v1/adjustment-proposals/:proposalId/dismiss',
 ]);
 
 /** Serveur MCP : la seule route d'un assistant, et fermée à tout autre utilisateur. */

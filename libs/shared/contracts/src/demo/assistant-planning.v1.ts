@@ -1,7 +1,12 @@
 import { z } from 'zod';
 import { schedulingRuleIdV1 } from '../scheduling/scheduling-problem.v1';
 import { assistantEmployeeReferenceV1 } from './assistant-context.v1';
-import { assistantShift, planningOrigin, siteInstant } from './assistant-planning-fields';
+import {
+  assistantShift,
+  planningOrigin,
+  siteInstant,
+  touchedShift,
+} from './assistant-planning-fields';
 
 /*
  * Outils MCP `read_planning`, `read_coverage` et `read_constraints` (ADR-0046). Comme pour
@@ -54,6 +59,8 @@ const latestCalculation = assistantCalculation
   .nullable()
   .describe('Dernier calcul lancé, quel que soit son résultat ; null si aucun.');
 
+const proposedAssignment = z.object({ employee: assistantEmployeeReferenceV1, ...touchedShift });
+
 /** Réponse de `read_planning`. */
 export const assistantPlanningV1 = z.object({
   latestCalculation,
@@ -78,6 +85,17 @@ export const assistantPlanningV1 = z.object({
     })
     .nullable()
     .describe('Le planning affiché au visiteur ; null si aucun calcul n’en a donné.'),
+  proposals: z
+    .array(
+      z.object({
+        state: z.enum(['PENDING', 'APPLIED', 'REFUSED', 'OUTDATED']),
+        message: z.string().describe('Ce qu’il en est, en une phrase.'),
+        proposedAt: siteInstant.describe('À l’heure du site.'),
+        removed: z.array(proposedAssignment),
+        added: z.array(proposedAssignment),
+      }),
+    )
+    .describe('Dernières propositions faites par propose_change, la plus récente d’abord.'),
 });
 
 /** Réponse de `read_coverage`. */

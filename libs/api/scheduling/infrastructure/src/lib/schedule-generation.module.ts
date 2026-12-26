@@ -159,7 +159,13 @@ export class ScheduleGenerationModule {
             new GetWeekScheduleGenerations(generations, planning),
         },
       ],
-      exports: [CheckAdjustments, GetCurrentPlanning, ProposeAdjustment, ReviewProposals],
+      exports: [
+        CheckAdjustments,
+        GetCurrentPlanning,
+        GetScheduleGeneration,
+        ProposeAdjustment,
+        ReviewProposals,
+      ],
     };
   }
 }
