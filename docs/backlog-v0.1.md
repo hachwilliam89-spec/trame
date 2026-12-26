@@ -10,6 +10,22 @@ Certaines stories indiquent des **patterns envisagés** (règle « Design patter
 
 Priorité MoSCoW : **M** indispensable à la démo · **S** important, peut suivre la démo · **C** si le temps le permet.
 
+### État au 26 décembre 2026
+
+La démonstration publique est ouverte depuis le 25 décembre 2026 sur `https://trame.wkhach.dev` (jalon 3). ✅ marque une story terminée. Les stories suivantes sont livrées en partie :
+
+- **US-005** : staging et production en service, promotion et retour arrière par GitHub. Les tags de semantic-release viendront plus tard (ADR-0041).
+- **US-007** : surveillance extérieure et contrôle du parcours visiteur actifs. OpenTelemetry et Grafana restent à faire.
+- **US-021, US-090 et US-092** : entrée en manager, jeu de 12 salariés, quotas et purge livrés. Restent l'entrée en employé, le jeu de 40 salariés et le scan ZAP.
+- **US-030, US-031, US-032 et US-050** : modèle, persistance et une partie de l'API livrés. Les écrans de gestion restent à faire.
+- **US-040, US-060, US-061, US-062 et US-071** : le calcul, les sept règles de la démonstration, le manque chiffré et la grille sont en service. L'équipe de nuit, les autres règles et l'annulation d'un calcul restent à faire.
+- **US-065, US-094 et US-095**, ajoutées le 30 novembre : relance au plus près, scénario modifiable et comparaison en service.
+- **US-096** : import des données de génération en production. L'import d'un planning déjà affecté attend US-070.
+
+Fusionné, mais pas encore en production : le guide à bulles (US-097), le bouton « Importer un fichier Excel » dans l'en-tête du planning (US-096), « Se connecter » depuis la démonstration et la reconnexion du compte au chargement (US-021). Côté assistant, le banc de mesure est prêt ; aucun modèle n'a encore été mesuré (#24).
+
+US-008 (sauvegardes hors du serveur), US-070, US-072, US-073, US-074 et US-080 restent à faire.
+
 ### Phase 1 — d'ici janvier 2027 (sessions longues : socle et infrastructure)
 
 | Ordre | US  | Titre                                                              | Priorité |
@@ -26,7 +42,7 @@ Priorité MoSCoW : **M** indispensable à la démo · **S** important, peut suiv
 | 10    | 012 | Maquettes des écrans clés                                          | M        |
 | 11    | 010 | Tokens de marque                                                   | M        |
 | 12    | 011 | Composants de base                                                 | M        |
-| 13    | 020 | Connexion OIDC et rôles, PR B : connexion dans le front            | M        |
+| 13    | 020 | Connexion OIDC et rôles, PR B : connexion dans le front            | ✅       |
 | 14    | 009 | Front minimal : bouton, progression et résultat (B, partie locale) | M        |
 | 15    | 005 | Déploiement staging et prod (prod fermée au public)                | M        |
 | 16    | 008 | Sauvegardes, avec test de restauration                             | M        |
@@ -87,7 +103,7 @@ Les étapes 2 à 4 ne dépendent pas de #120 : elles se testent avec le compte m
 | ----- | --- | -------------------------------------------- | -------- |
 | 20    | 031 | Employés                                     | M        |
 | 21    | 032 | Contrats                                     | M        |
-| 22    | 033 | Indisponibilités et absences                 | M        |
+| 22    | 033 | Indisponibilités et absences                 | ✅       |
 | 23    | 040 | Catalogue des règles légales                 | M        |
 | 24    | 050 | Besoins de couverture                        | M        |
 | 25    | 064 | Spike CP-SAT                                 | M        |
@@ -104,7 +120,7 @@ Les étapes 2 à 4 ne dépendent pas de #120 : elles se testent avec le compte m
 | 36    | 090 | Données de démo                              | M        |
 | 37    | 007 | Observabilité de base et alertes             | S        |
 | 38    | 092 | Protection et ouverture de la démo publique  | M        |
-| 39    | 093 | Licence, sécurité et mentions légales        | M        |
+| 39    | 093 | Licence, sécurité et mentions légales        | ✅       |
 | 40    | 091 | README vitrine et vidéo                      | M        |
 | 41    | 014 | Quality gate et tests de mutation            | S        |
 | 42    | 041 | Pondération des règles souples               | S        |
@@ -508,7 +524,7 @@ Scénario: Habilitation expirée
 
 ### US-033 — Indisponibilités et absences
 
-> **Livré au jalon 2** ([#105](https://github.com/hachwilliam89-spec/trame/issues/105)) : la saisie des absences par le manager (modèle, persistance, déclaration, modification et suppression par l'API, lecture des absences d'un site sur une semaine), puis leur valorisation figée : la référence de chaque semaine se fige à la déclaration, la durée d'un jour couvert en partie se donne par `PUT /api/v1/employees/:employeeId/absence-days/:date`, et `GET /api/v1/absence-valuations` rend les minutes valorisées de chaque employé avec leur référence. Enfin, la prise en compte par le moteur et la génération : la règle `INDISPONIBILITE` interdit tout créneau qu'une absence chevauche, le volume contractuel part du minimum restant, et chaque génération garde les valorisations utilisées. Reste à faire : la saisie dans l'écran du planning, après sa maquette.
+> **Livré au jalon 2** ([#105](https://github.com/hachwilliam89-spec/trame/issues/105)) : la saisie des absences par le manager (modèle, persistance, déclaration, modification et suppression par l'API, lecture des absences d'un site sur une semaine), puis leur valorisation figée : la référence de chaque semaine se fige à la déclaration, la durée d'un jour couvert en partie se donne par `PUT /api/v1/employees/:employeeId/absence-days/:date`, et `GET /api/v1/absence-valuations` rend les minutes valorisées de chaque employé avec leur référence. Enfin, la prise en compte par le moteur et la génération : la règle `INDISPONIBILITE` interdit tout créneau qu'une absence chevauche, le volume contractuel part du minimum restant, et chaque génération garde les valorisations utilisées. La saisie se fait dans le panneau « Modifier le scénario » ([#149](https://github.com/hachwilliam89-spec/trame/pull/149)).
 
 - Saisie par le manager en v0.1 (par l'employé en v0.2) : une période, et un motif par catégorie (congé, arrêt de travail, formation, autre), sans champ libre ni détail médical.
 - Indispensable avant la génération : les absences sont une entrée du moteur, et l'absence de dernière minute est au cœur du produit. Première capacité du jalon 2.
@@ -1083,7 +1099,7 @@ Scénario: Quota de génération
 - Deux imports distincts : les données de génération (salariés, contrats, postes, créneaux, besoins, absences), puis, plus tard, un planning déjà affecté, évalué par la PE (US-070) au lieu d'être généré.
 - Modèle Trame strict, validé par un schéma partagé, tout ou rien, sans formule. Données fictives ou anonymisées tant que l'usage de données personnelles réelles dans la démo n'est pas décidé (US-093).
 - Données de génération : plan, six choix et scénarios validés par Kim le 25 décembre 2026 (voir l'issue). Modèle `.xlsx` fixe lu dans le navigateur, repères au lieu des noms, absences par jour entier sans motif, 40 salariés au plus, visiteurs de la démo seulement.
-- État au 26 décembre 2026 : les quatre PR sont écrites ; l’ouverture en ligne suit le staging, puis la production.
+- État au 26 décembre 2026 : import des données de génération en production, version `1469d4b`. L'import d'un planning déjà affecté reste à faire, après US-070.
 - Découpage : contrôle par l'API sans enregistrement (PR 1), import par l'API (PR 2), lecture du fichier (PR 3), écran d'après la maquette validée par Kim le 26 décembre 2026 (PR 4).
 - Un nom de poste est libre. Quand un besoin cite un poste absent de la feuille Postes, le message propose le nom proche s'il existe, sinon l'ajout du poste (demande de Kim du 26 décembre 2026).
 - Étape ultérieure (décision de Kim du 26 décembre 2026), avec l'intégration de l'IA : convertir un fichier Excel libre. L'IA proposerait la correspondance des colonnes, le visiteur la vérifierait, puis le contrôle de l'import s'appliquerait. Aucun nom ne serait envoyé à l'IA (AGENTS.md, « Ne jamais »).

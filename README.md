@@ -26,6 +26,7 @@ Trame est en développement. La [v0.1](docs/backlog-v0.1.md) n'est pas terminée
 - Lire le planning par semaine, par jour ou par poste, avec la couverture de chaque créneau et les règles vérifiées.
 - Modifier le scénario : déclarer une absence, changer les besoins, les horaires d'un créneau ou les paramètres d'une règle.
 - Relancer le calcul sans tout refaire : il pourvoit le plus de places possible, puis déplace le moins de monde possible.
+- Importer sa propre équipe dans la démonstration, depuis un modèle Excel à remplir : 40 salariés au plus, désignés par des repères au lieu de leurs noms. Le fichier est lu dans le navigateur, qui n'envoie que ses données à l'API ; les erreurs sont signalées avec leur feuille, leur ligne et leur colonne.
 - Comparer les deux plannings : ce qui a été modifié, les salariés concernés et ce que devient la couverture.
 
 **Disponible dans l'API ; écrans à venir**
