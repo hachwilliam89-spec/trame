@@ -92,8 +92,23 @@ tr-planning-page .week-status {
   color: var(--muted);
   font-size: 12px;
 }
-tr-planning-page .rules-button {
+tr-planning-page .heading-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px 18px;
   margin-inline-start: auto;
+}
+/* L'action ajoutée par l'application passe au-dessus de « Modifier le scénario ». */
+tr-planning-page .heading-actions:has(> [data-heading-action]) {
+  display: grid;
+  grid-template-columns: 1fr auto;
+}
+tr-planning-page [data-heading-action] {
+  grid-column: 2;
+}
+tr-planning-page .heading-actions:has(> [data-heading-action]) > .rules-button {
+  grid-row: 1 / 3;
+  grid-column: 1;
 }
 tr-planning-page .rules {
   padding: 12px 0;
@@ -357,9 +372,17 @@ tr-planning-page .day-abbr {
   tr-planning-page .week-heading {
     flex-wrap: wrap;
     gap: 4px 12px;
+    padding-bottom: 12px;
   }
-  tr-planning-page .rules-button {
-    margin-inline-start: 0;
+  /* L'action ajoutée prend sa propre ligne ; les deux autres restent côte à côte. */
+  tr-planning-page .heading-actions {
+    flex: 1 1 100%;
+  }
+  tr-planning-page [data-heading-action] {
+    grid-column: 1 / 3;
+  }
+  tr-planning-page .heading-actions:has(> [data-heading-action]) > .rules-button {
+    grid-row: 2;
   }
   tr-planning-page .week-grid .employee-column {
     width: 44%;
@@ -740,6 +763,10 @@ tr-planning-page .week-facts.degraded .version-delta {
 }
 
 @media (max-width: 560px) {
+  /* Le premier chiffre reste visible sans défiler, même sur un iPhone 13 (US-071). */
+  tr-planning-page .week-facts {
+    margin-top: 12px;
+  }
   /* Les jours sur une seule ligne. */
   tr-planning-page .day-switch {
     display: flex;

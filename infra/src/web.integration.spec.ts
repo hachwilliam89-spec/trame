@@ -401,7 +401,7 @@ describe('Front Guidé construit et chaîne réelle', () => {
         await page.getByRole('button', { name: 'Essayer la démo' }).click();
         await page.locator('.week-grid').waitFor({ timeout: 60_000 });
         const firstAddress = page.url();
-        const opener = page.getByRole('button', { name: 'Importer mon équipe' });
+        const opener = page.getByRole('button', { name: 'Importer un fichier Excel' });
 
         // Au clavier : la fenêtre s'ouvre, Échap la ferme et rend la main au bouton.
         await opener.focus();

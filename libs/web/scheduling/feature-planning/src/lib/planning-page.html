@@ -48,21 +48,24 @@
         </p>
         }
       </div>
-      @if (view()) {
-      <button
-        type="button"
-        class="quiet-button rules-button"
-        aria-controls="planning-rules"
-        [attr.aria-expanded]="rulesOpen()"
-        (click)="rulesOpen.set(!rulesOpen())"
-      >
-        {{ rulesOpen() ? 'Masquer les règles appliquées' : 'Voir les règles appliquées' }}
-      </button>
-      } @if (!panelOpen()) {
-      <button #panelOpener type="button" class="scenario-opener" (click)="openPanel()">
-        Modifier le scénario
-      </button>
-      }
+      <div class="heading-actions">
+        <ng-content select="[data-heading-action]" />
+        @if (view()) {
+        <button
+          type="button"
+          class="quiet-button rules-button"
+          aria-controls="planning-rules"
+          [attr.aria-expanded]="rulesOpen()"
+          (click)="rulesOpen.set(!rulesOpen())"
+        >
+          {{ rulesOpen() ? 'Masquer les règles appliquées' : 'Voir les règles appliquées' }}
+        </button>
+        } @if (!panelOpen()) {
+        <button #panelOpener type="button" class="scenario-opener" (click)="openPanel()">
+          Modifier le scénario
+        </button>
+        }
+      </div>
     </header>
     } @if (view(); as view) { @if (changes() && !panelOpen()) {
     <div class="version-switch view-switch" role="group" aria-label="Version du planning">

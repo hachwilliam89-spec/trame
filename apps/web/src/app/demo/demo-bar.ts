@@ -11,25 +11,16 @@ import {
 import { Router } from '@angular/router';
 import type { DemoSessionV1 } from '@trame/shared/contracts/demo';
 import { DemoVisit } from '@trame/web/auth/data-access';
-import { ScenarioImportDialog } from '@trame/web/demo/feature-import';
 import { demoPlanningQuery } from './demo-address';
+import { demoEndLabel } from './demo-end';
 import { resetNotice } from './demo-notice';
 
-const END_FORMAT = new Intl.DateTimeFormat('fr-FR', {
-  weekday: 'long',
-  day: 'numeric',
-  month: 'long',
-  hour: '2-digit',
-  minute: '2-digit',
-});
-
 /**
- * Bandeau du visiteur : données fictives, fin de la démonstration, import, retour au scénario
- * initial et connexion à un compte.
+ * Bandeau du visiteur : données fictives, fin de la démonstration, retour au scénario initial et
+ * connexion à un compte.
  */
 @Component({
   selector: 'tr-demo-bar',
-  imports: [ScenarioImportDialog],
   templateUrl: './demo-bar.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -43,10 +34,7 @@ export class DemoBar {
   private readonly router = inject(Router);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
 
-  /** `vendredi 25 décembre à 13:31`, dans le fuseau du visiteur. */
-  protected readonly endLabel = computed(() =>
-    END_FORMAT.format(new Date(this.session().expiresAt)),
-  );
+  protected readonly endLabel = computed(() => demoEndLabel(this.session()));
   protected readonly isResetting = computed(() => this.visit.busy() === 'resetting');
   protected readonly notice = computed(() => {
     const failure = this.visit.failure();

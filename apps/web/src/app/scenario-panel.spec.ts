@@ -1,4 +1,4 @@
-import { Component, signal, type Type } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -14,6 +14,7 @@ import {
   type PlanningGateway,
   type ScenarioGateway,
 } from '@trame/web/scheduling/data-access';
+import { PlanningPage } from '@trame/web/scheduling/feature-planning';
 
 const SITE = '0190f0a0-0000-7000-8000-0000000000d1';
 const MONDAY = '2026-12-07';
@@ -203,9 +204,6 @@ describe('Panneau « Modifier le scénario » (US-094)', () => {
 
   beforeEach(async () => {
     api = fakeApi();
-    const { PlanningPage } = (await import('@trame/web/scheduling/feature-planning')) as {
-      PlanningPage: Type<unknown>;
-    };
     const planning = new PlanningState(api as unknown as PlanningGateway, () => 'clé');
     const scenario = new ScenarioState(api);
     await planning.identify(manager);
