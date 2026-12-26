@@ -46,6 +46,15 @@ class UnavailablePeriod:
 
 
 @dataclass(frozen=True, slots=True)
+class MissingSkill:
+    """Une compétence exigée que le salarié ne détient pas, ou plus, le jour du shift."""
+
+    skill_id: UUID
+    # Dernier jour où elle était valide ; `None` : jamais détenue.
+    expired_on: date | None
+
+
+@dataclass(frozen=True, slots=True)
 class Employee:
     """Un salarié, désigné par son identifiant seulement."""
 
@@ -69,13 +78,19 @@ class Employee:
 
     def is_qualified_for(self, shift: Shift) -> bool:
         """Toutes les compétences exigées, chacune encore valide le jour du shift."""
-        for skill_id in shift.required_skill_ids:
+        return not self.missing_skills_for(shift)
+
+    def missing_skills_for(self, shift: Shift) -> tuple[MissingSkill, ...]:
+        """Les compétences exigées non détenues, ou expirées avant le jour du shift."""
+        missing: list[MissingSkill] = []
+        for skill_id in sorted(shift.required_skill_ids):
             if skill_id not in self.qualification_expiry:
-                return False
+                missing.append(MissingSkill(skill_id, expired_on=None))
+                continue
             expiry = self.qualification_expiry[skill_id]
             if expiry is not None and expiry < shift.day:
-                return False
-        return True
+                missing.append(MissingSkill(skill_id, expired_on=expiry))
+        return tuple(missing)
 
 
 @dataclass(frozen=True, slots=True)

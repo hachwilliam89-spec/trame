@@ -21,6 +21,8 @@ export const problemTypes = {
   demoGenerationInProgress: `${PROBLEM_TYPE_PREFIX}demo-generation-in-progress`,
   /** Trop de démonstrations ouvertes ou de calculs en attente, tous visiteurs confondus. */
   demoCapacityReached: `${PROBLEM_TYPE_PREFIX}demo-capacity-reached`,
+  /** Le moteur n'a pas répondu : l'ajustement n'est ni accepté ni refusé, et rien n'est modifié. */
+  adjustmentCheckUnavailable: `${PROBLEM_TYPE_PREFIX}adjustment-check-unavailable`,
 } as const;
 
 export type ProblemType = (typeof problemTypes)[keyof typeof problemTypes];

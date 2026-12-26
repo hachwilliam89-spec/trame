@@ -1,0 +1,27 @@
+{
+  "checks": [
+    {
+      "verdict": "INFEASIBLE",
+      "accepted": false,
+      "violations": [
+        {
+          "ruleId": "REPOS_QUOTIDIEN_MIN",
+          "employeeId": "0190f0a0-0000-7000-8000-000000000041",
+          "shiftIds": ["2026-11-23/matin/cariste"],
+          "blocking": true,
+          "measure": {
+            "measuredMinutes": 550
+          },
+          "missingSkills": []
+        }
+      ],
+      "coverage": [
+        {
+          "shiftId": "2026-11-23/matin/cariste",
+          "requiredCount": 2,
+          "assignedCount": 1
+        }
+      ]
+    }
+  ]
+}

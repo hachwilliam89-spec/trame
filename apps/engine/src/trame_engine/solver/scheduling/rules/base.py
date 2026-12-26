@@ -10,16 +10,23 @@ from typing import Protocol
 from uuid import UUID
 
 from trame_engine.solver.scheduling.model import WeekModel
-from trame_engine.solver.scheduling.week import Schedule, Shift, Week, shifts_of
+from trame_engine.solver.scheduling.week import MissingSkill, Schedule, Shift, Week, shifts_of
 
 
 @dataclass(frozen=True, slots=True)
 class Violation:
-    """Une règle enfreinte : par qui, et sur quels shifts."""
+    """Une règle enfreinte : par qui, sur quels shifts, et de combien."""
 
     rule_id: str
     employee_id: UUID
     shift_ids: tuple[str, ...]
+    # Faux pour un écart qu'un planning en cours d'ajustement peut garder, le temps de le compléter.
+    blocking: bool = True
+    # Pour une règle de durée ou de repos : la valeur constatée et la limite franchie.
+    measured_minutes: int | None = None
+    limit_minutes: int | None = None
+    # Pour une règle de compétence.
+    missing_skills: tuple[MissingSkill, ...] = ()
 
 
 class SchedulingRule(Protocol):
@@ -42,6 +49,9 @@ class PairwiseRule(ABC):
     def conflicts(self, earlier: Shift, later: Shift) -> bool:
         """`earlier` commence au plus tard quand `later` commence."""
 
+    def violation(self, employee_id: UUID, earlier: Shift, later: Shift) -> Violation:
+        return Violation(self.rule_id, employee_id, (earlier.id, later.id))
+
     def add_to_model(self, week_model: WeekModel) -> None:
         for earlier, later in self._conflicting_pairs(week_model.week.shifts):
             for employee in week_model.week.employees:
@@ -56,7 +66,7 @@ class PairwiseRule(ABC):
         for employee in week.employees:
             held = shifts_of(week, schedule, employee.id)
             for earlier, later in self._conflicting_pairs(held):
-                violations.append(Violation(self.rule_id, employee.id, (earlier.id, later.id)))
+                violations.append(self.violation(employee.id, earlier, later))
         return violations
 
     def _conflicting_pairs(

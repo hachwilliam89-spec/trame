@@ -11,6 +11,66 @@ class TrameEngineContracts(RootModel[Any]):
     root: Annotated[Any, Field(title="TrameEngineContracts")]
 
 
+class CoverageItem(BaseModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+    )
+    shift_id: Annotated[str, Field(alias="shiftId", max_length=100, min_length=1)]
+    required_count: Annotated[int, Field(alias="requiredCount", ge=1, le=999)]
+    assigned_count: Annotated[int, Field(alias="assignedCount", ge=0, le=999)]
+
+
+class ShiftId(RootModel[str]):
+    root: Annotated[str, Field(max_length=100, min_length=1)]
+
+
+class Measure(BaseModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+    )
+    measured_minutes: Annotated[int, Field(alias="measuredMinutes", ge=0, le=9007199254740991)]
+    limit_minutes: Annotated[int, Field(alias="limitMinutes", ge=0, le=9007199254740991)]
+
+
+class ExpiredOn(RootModel[date_aliased]):
+    root: date_aliased
+
+
+class MissingSkill(BaseModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+    )
+    skill_id: Annotated[UUID, Field(alias="skillId")]
+    expired_on: Annotated[ExpiredOn | None, Field(alias="expiredOn")]
+
+
+class AdjustmentViolationV1(BaseModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+    )
+    rule_id: Annotated[
+        Literal[
+            "HABILITATION_REQUISE",
+            "UN_SEUL_SHIFT",
+            "REPOS_QUOTIDIEN_MIN",
+            "DUREE_QUOTIDIENNE_MAX",
+            "DUREE_HEBDOMADAIRE_MAX",
+            "VOLUME_CONTRACTUEL",
+            "INDISPONIBILITE",
+        ],
+        Field(alias="ruleId"),
+    ]
+    employee_id: Annotated[UUID, Field(alias="employeeId")]
+    shift_ids: Annotated[list[ShiftId], Field(alias="shiftIds")]
+    blocking: bool
+    measure: Measure | None
+    missing_skills: Annotated[list[MissingSkill], Field(alias="missingSkills")]
+
+
 class ContractualVolumeRuleV1(BaseModel):
     model_config = ConfigDict(
         extra="ignore",
@@ -262,6 +322,15 @@ class RequiredQualificationRuleV1(BaseModel):
         populate_by_name=True,
     )
     id: Literal["HABILITATION_REQUISE"]
+
+
+class ScheduleAssignmentV1(BaseModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+    )
+    shift_id: Annotated[str, Field(alias="shiftId", max_length=100, min_length=1)]
+    employee_id: Annotated[UUID, Field(alias="employeeId")]
 
 
 class Report3(BaseModel):
@@ -569,6 +638,17 @@ class UnavailabilityRuleV1(BaseModel):
     id: Literal["INDISPONIBILITE"]
 
 
+class AdjustmentCheckV1(BaseModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+    )
+    verdict: Literal["FEASIBLE", "INFEASIBLE"]
+    accepted: bool
+    violations: list[AdjustmentViolationV1]
+    coverage: list[CoverageItem]
+
+
 class DiagnosticTopologyV1(BaseModel):
     model_config = ConfigDict(
         extra="ignore",
@@ -579,6 +659,15 @@ class DiagnosticTopologyV1(BaseModel):
     reports: QueueDeclarationV1
     dead_letters: Annotated[QueueDeclarationV1, Field(alias="deadLetters")]
     parking: QueueDeclarationV1
+
+
+class ScheduleAdjustmentV1(BaseModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+    )
+    removed: Annotated[list[ScheduleAssignmentV1], Field(max_length=10)]
+    added: Annotated[list[ScheduleAssignmentV1], Field(max_length=10)]
 
 
 class SchedulingProblemV1(BaseModel):
@@ -603,6 +692,24 @@ class SchedulingProblemV1(BaseModel):
         Field(max_length=20, min_length=1),
     ]
     objective: StandardObjectiveV1 | StableObjectiveV1
+
+
+class AdjustmentChecksV1(BaseModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+    )
+    checks: Annotated[list[AdjustmentCheckV1], Field(min_length=1)]
+
+
+class EngineAdjustmentCheckRequestV1(BaseModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+    )
+    problem: SchedulingProblemV1
+    assignments: Annotated[list[ScheduleAssignmentV1], Field(max_length=10000)]
+    adjustments: Annotated[list[ScheduleAdjustmentV1], Field(max_length=100, min_length=1)]
 
 
 class Payload3(BaseModel):

@@ -36,7 +36,15 @@ class MaximumDailyDuration:
         violations: list[Violation] = []
         for employee in week.employees:
             for day_shifts in shifts_by_day(shifts_of(week, schedule, employee.id)).values():
-                if total_minutes(day_shifts) > self.maximum_minutes:
-                    shift_ids = tuple(shift.id for shift in day_shifts)
-                    violations.append(Violation(self.rule_id, employee.id, shift_ids))
+                worked = total_minutes(day_shifts)
+                if worked > self.maximum_minutes:
+                    violations.append(
+                        Violation(
+                            self.rule_id,
+                            employee.id,
+                            tuple(shift.id for shift in day_shifts),
+                            measured_minutes=worked,
+                            limit_minutes=self.maximum_minutes,
+                        )
+                    )
         return violations

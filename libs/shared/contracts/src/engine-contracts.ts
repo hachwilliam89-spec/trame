@@ -1,3 +1,11 @@
+import {
+  adjustmentChecksV1,
+  adjustmentCheckV1,
+  adjustmentViolationV1,
+  engineAdjustmentCheckRequestV1,
+  scheduleAdjustmentV1,
+  scheduleAssignmentV1,
+} from './scheduling/adjustment-check.v1';
 import { diagnosticReportedV1 } from './scheduling/diagnostic-report.v1';
 import { diagnosticTopologyV1 } from './scheduling/diagnostic-topology.v1';
 import { z } from 'zod';
@@ -35,6 +43,8 @@ export const engineContracts = {
   ScheduleRequestedV1: scheduleRequestedV1,
   ScheduleReportedV1: scheduleReportedV1,
   ScheduleTopologyV1: scheduleTopologyV1,
+  EngineAdjustmentCheckRequestV1: engineAdjustmentCheckRequestV1,
+  AdjustmentChecksV1: adjustmentChecksV1,
 } as const satisfies Record<string, z.ZodType>;
 
 /**
@@ -54,6 +64,10 @@ export const engineContractParts = {
   StandardObjectiveV1: standardObjectiveV1,
   StableObjectiveV1: stableObjectiveV1,
   QueueDeclarationV1: queueDeclarationV1,
+  ScheduleAssignmentV1: scheduleAssignmentV1,
+  ScheduleAdjustmentV1: scheduleAdjustmentV1,
+  AdjustmentCheckV1: adjustmentCheckV1,
+  AdjustmentViolationV1: adjustmentViolationV1,
 } as const satisfies Record<string, z.ZodType>;
 
 const registry = z.registry<{ id: string }>();
