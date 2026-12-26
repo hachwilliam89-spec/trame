@@ -56,7 +56,8 @@ const TABS: { table: ScenarioTable; label: string }[] = [
   imports: [AbsenceTab, SlotTab, ValueStepper],
   templateUrl: './scenario-panel.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '(keydown.escape)': 'closed.emit()' },
+  // Échap ne ferme que le panneau, même quand un guide l'écoute aussi.
+  host: { '(keydown.escape)': '$event.stopPropagation(); closed.emit()' },
 })
 export class ScenarioPanel {
   readonly catalog = input.required<PlanningCatalog>();

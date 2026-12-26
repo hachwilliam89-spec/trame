@@ -10,6 +10,7 @@ import {
   type ChangeRefusal,
   type AbsenceChange,
   type PlanningCatalog,
+  type SuggestedAbsence,
 } from '@trame/web/scheduling/data-access';
 import { localDateOf, previousDay, shortDateLabel, shortDayLabel, weekDays } from '../calendar';
 import { limitNotice, type RefusalNotice } from './scenario-view';
@@ -58,6 +59,18 @@ export function emptyAbsenceForm(catalog: PlanningCatalog, weekStartsOn: string)
     endTime: '10:00',
     reason: 'LEAVE',
   };
+}
+
+/** La fiche telle qu'elle s'ouvre : vide, ou remplie avec l'absence qu'un guide propose. */
+export function initialAbsenceForm(
+  catalog: PlanningCatalog,
+  weekStartsOn: string,
+  suggestion: SuggestedAbsence | undefined,
+): AbsenceForm {
+  const empty = emptyAbsenceForm(catalog, weekStartsOn);
+  if (suggestion === undefined) return empty;
+  const { employeeId, day, reason } = suggestion;
+  return { ...empty, employeeId, firstDay: day, lastDay: day, reason };
 }
 
 export function absenceRows(

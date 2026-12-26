@@ -9,6 +9,8 @@ export * from './lib/comparison-state';
 export * from './lib/absence-modifications';
 export * from './lib/saved-list';
 export * from './lib/saved-values';
+export * from './lib/current-modifications';
+export * from './lib/scenario-editing';
 export * from './lib/scenario-modifications';
 export * from './lib/scenario-state';
 export * from './lib/scenario-stores';

@@ -143,6 +143,7 @@
   <button
     type="button"
     class="action"
+    data-guide="calculate"
     aria-describedby="scenario-run-note"
     [disabled]="!run().canRun"
     (click)="runRequested.emit()"
