@@ -1,0 +1,26 @@
+# ADR-0042 — Import Excel : le fichier est lu dans le navigateur, l'API ne reçoit que les données
+
+- **Statut** : Proposé (2026-12-26). Plan d'US-096 validé par Kim le 25 décembre 2026. Précise ADR-0018 et ADR-0024.
+- **Contexte** :
+  - Un visiteur de la démonstration importe son équipe depuis un modèle Excel fixe (US-096, #126). Les données doivent rester fictives ou anonymisées : des repères comme `S01`, aucun nom.
+  - Un fichier `.xlsx` est une archive. Elle peut contenir des formules, et une archive piégée de moins de 1 Mo peut occuper des centaines de mégaoctets une fois ouverte.
+  - La CSP n'autorise que les scripts servis par Trame, sans `blob:` ni `unsafe-eval`.
+- **Décision** :
+  - Le navigateur lit le fichier. L'API reçoit seulement les données du contrat `demoScenarioImportV1`, et refait tous les contrôles : elle ne fait jamais confiance au navigateur.
+  - La lecture se fait dans un Web Worker, arrêté après 5 secondes. C'est une protection, pas une optimisation : seul un processus séparé peut être arrêté pendant qu'il travaille. L'extension et la taille (1 Mo) sont vérifiées avant de le lancer.
+  - Le contrat zod juge les valeurs des deux côtés. Le navigateur ajoute seulement la conversion des cellules et la place de chaque erreur : feuille, ligne et colonne. Un nom écrit à la place d'un repère est donc refusé avant tout envoi.
+  - Les colonnes et les feuilles que le modèle ne connaît pas sont ignorées, et jamais envoyées. Une feuille ou une colonne du modèle qui manque fait refuser le fichier.
+  - La bibliothèque est `read-excel-file`, version exacte, dans sa variante `universal-single-thread` : les autres créent des processus depuis `blob:`, que la CSP refuse. Un seul fichier l'importe (`workbook.ts`).
+  - Le modèle à télécharger est versionné avec le code qui le lit. Un test lit ce même fichier.
+- **Conséquences** :
+  - (+) Le fichier n'est ni envoyé, ni stocké, ni journalisé. Un fichier piégé n'atteint que l'onglet de celui qui l'a choisi.
+  - (+) Aucun changement de la CSP, ni de l'infrastructure.
+  - (−) Le processus arrêté a pu occuper beaucoup de mémoire pendant 5 secondes, dans ce même onglet.
+  - (−) Une formule est refusée seulement si Excel a enregistré son texte et son résultat. Une formule en erreur ou jamais calculée se lit comme une cellule vide, et une formule recopiée peut se lire comme sa dernière valeur.
+  - (−) La bibliothèque a un seul mainteneur et publie souvent : chaque montée de version repasse par les tests de lecture.
+- **Alternatives écartées** :
+  - envoyer le fichier à l'API : utile pour de gros fichiers, mais il faudrait protéger le serveur contre les archives piégées et décider du sort des noms reçus ;
+  - `xlsx` (SheetJS) 0.18.5, dernière version publiée sur npm : deux avis de sécurité de gravité haute ;
+  - `exceljs` 4.4.0 : aucune version stable depuis 2023 ;
+  - CSV : un fichier par feuille, moins pratique pour un responsable d'entrepôt.
+- **Références** : [OWASP, File Upload](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html) ; [read-excel-file](https://www.npmjs.com/package/read-excel-file) ; `libs/web/demo/data-access/README.md`.

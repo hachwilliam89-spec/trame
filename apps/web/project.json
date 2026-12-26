@@ -19,6 +19,10 @@
           {
             "glob": "**/*",
             "input": "apps/web/public"
+          },
+          {
+            "glob": "modele-trame-v1.xlsx",
+            "input": "libs/web/demo/data-access/assets"
           }
         ],
         "styles": ["apps/web/src/styles.css"]

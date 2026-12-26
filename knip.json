@@ -6,6 +6,7 @@
     "apps/api/src/load-demo.ts",
     "apps/web/src/main.ts",
     "apps/web/src/app/browser-validation.ts",
+    "libs/web/demo/data-access/src/index.ts",
     "apps/docs/src/content.config.ts",
     "libs/platform/*/src/index.ts",
     "libs/shared/*/src/index.ts",
