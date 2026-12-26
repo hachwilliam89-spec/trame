@@ -1,0 +1,35 @@
+# ADR-0046 — Serveur MCP de la démonstration : lecture seule, après une page d'autorisation
+
+- **Statut** : Proposé (2026-12-26). Complète l'ADR-0039 (session de démonstration) et l'ADR-0040 (quotas). Plan, scénarios et maquette validés par Kim (issue #168).
+- **Contexte** : un visiteur doit pouvoir brancher son propre assistant (Claude, par exemple) sur sa démonstration et lui poser des questions. Trame n'appelle et ne paie aucun modèle. L'assistant n'est pas un navigateur : il n'a pas le cookie du visiteur, et ce qu'il lit part vers un service extérieur. Les comptes réels auront plus tard le même besoin : un seul mécanisme doit servir aux deux.
+- **Décision proposée** :
+  - **Serveur MCP** : une route de l'API, `POST /api/v1/mcp`, servie par le SDK officiel (`@modelcontextprotocol/server`). Il est sans état : ni session MCP, ni connexion gardée ouverte. Il sert la version 2026-07-28 du protocole et celles de 2025.
+  - **Connexion** : OAuth 2.1, tel que MCP le prévoit. Sans accès, la route répond 401 et indique où se connecter. Le navigateur du visiteur s'ouvre sur « Autoriser Claude à lire ma démo ? », qui dit qui demande, ce qui sera lu, ce qui ne le sera pas et jusqu'à quand.
+  - **Serveur d'autorisation** : dans l'API, sous `/api/v1/oauth`, avec la bibliothèque certifiée `oidc-provider`. Trame n'écrit pas le protocole.
+  - **Liste fermée** : seules Claude et Claude Code sont reconnues, avec leurs adresses de retour. L'identifiant d'une application est l'adresse de son document public, mais Trame ne va jamais le lire. Le nom affiché est celui de Trame, pas celui que l'application déclare.
+  - **Identité** : le cookie de la démonstration. Chaque demande passe par la page : aucun accord n'est réutilisé, même dans le même navigateur. Accepter ou refuser exige l'origine de Trame.
+  - **Durées** : 15 minutes pour décider, 1 minute pour échanger le code, 1 heure pour un jeton d'accès, renouvelé ensuite. La démonstration est relue à chaque appel et à chaque renouvellement : à sa fin, l'accès cesse aussitôt. L'accès suit la session après un retour au scénario initial ou un import.
+  - **Enregistrements** : `demo.assistant_authorizations` ne garde que l'empreinte SHA-256 des codes et des jetons. Tout s'efface avec la démonstration ; les demandes échues, à la purge.
+  - **Cloisonnement** : le jeton n'est lu que par le serveur MCP, qui ne reconnaît ni cookie ni compte. L'assistant porte un rôle à lui, qu'aucune autre route n'accepte.
+  - **Lecture seule** : les outils appellent les use cases publics des contextes et construisent leur réponse champ par champ.
+  - **Aucun nom de salarié ni motif d'absence ne sort** : Trame donne un repère, `S01`, selon l'ordre de création. Le code d'un fichier importé ne sort pas non plus, car il peut identifier une personne. Les noms de poste, de créneau et de compétence sortent, annoncés comme des données et non comme des consignes.
+  - **Quota** : 120 lectures par heure et par démonstration. Atteint, l'outil répond par une erreur lisible avec le délai ; l'écran du visiteur continue de fonctionner. Les journaux retiennent l'outil, la durée et l'issue, jamais un jeton.
+  - **Limite par adresse** : Traefik donne à la lecture et au renouvellement leur propre limite, 300 appels par minute. Les applications en ligne appellent depuis les adresses de leur éditeur, communes à tous leurs utilisateurs.
+- **Conséquences** :
+  - (+) Rien à recopier : le visiteur donne une adresse à son assistant, puis clique sur « Autoriser ».
+  - (+) Pour les comptes, seule l'identité changera : Keycloak au lieu du cookie. La page, les jetons et les outils restent.
+  - (+) Un jeton volé ne permet que de lire des données fictives, un jour au plus.
+  - (+) Une consigne cachée dans un nom importé ne peut rien modifier : aucun outil n'écrit.
+  - (−) Un autre assistant que Claude demande d'ajouter son application à la liste.
+  - (−) Un programme de l'ordinateur peut se faire passer pour Claude Code : son retour est `localhost`, que personne ne possède. La page le dit, et demande de n'accepter que si l'on vient de lancer la connexion.
+  - (−) L'identifiant de l'application Claude en ligne n'est pas dans la documentation de Claude. Il est à confirmer sur le staging ; une application refusée est écrite dans les journaux.
+  - (−) Trois dépendances de plus dans l'API.
+- **Alternatives écartées** :
+  - une clé temporaire à recopier : première version, abandonnée le 26 décembre. Elle demandait un second mécanisme pour les comptes, et les applications Claude en ligne la prennent mal en charge ;
+  - Keycloak seul : un visiteur n'a pas de compte, et l'identification par document y est expérimentale. Il servira à identifier les comptes ;
+  - `@better-auth/oauth-provider` : lié à sa propre gestion des comptes et des sessions, que Trame a déjà ;
+  - ouvrir l'inscription à toute application : une page qui afficherait un nom choisi par l'inconnu qui demande ;
+  - une adresse publique sans accord : chaque assistant lirait la même démonstration, et pas celle du visiteur ;
+  - un service séparé : un déploiement de plus, sans besoin mesuré.
+- **Essayer** : `claude mcp add --transport http trame https://staging.trame.wkhach.dev/api/v1/mcp`, puis `/mcp` dans Claude Code pour se connecter.
+- **Sources** : [autorisation dans MCP](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization) ; [transport HTTP de MCP](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports) ; [ressource protégée, RFC 9728](https://www.rfc-editor.org/rfc/rfc9728) ; [SDK TypeScript](https://github.com/modelcontextprotocol/typescript-sdk) ; [oidc-provider](https://github.com/panva/node-oidc-provider) ; [MCP dans Claude Code](https://code.claude.com/docs/en/mcp).
