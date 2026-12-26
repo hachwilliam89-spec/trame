@@ -122,6 +122,15 @@ describe('État des ajustements à la main (US-072)', () => {
     expect(gateway.adjust).not.toHaveBeenCalled();
   });
 
+  it('n’appelle pas le moteur quand il n’y a rien à vérifier', async () => {
+    await state.open(GENERATION);
+
+    await state.check([]);
+
+    expect(state.checks()).toEqual([]);
+    expect(gateway.checkAdjustments).not.toHaveBeenCalled();
+  });
+
   it('ne garde que la dernière vérification demandée', async () => {
     await state.open(GENERATION);
     const first = pending<AdjustmentCheckV1[]>();

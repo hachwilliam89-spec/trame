@@ -28,6 +28,7 @@ import {
   SITE,
   YANIS,
 } from './demo-guide.fixture';
+import { unreadAdjustments } from '../unread-adjustments.fixture';
 
 const SESSION: DemoSessionV1 = {
   siteId: SITE,
@@ -110,6 +111,7 @@ describe('Guide de la démonstration (US-097)', () => {
           useValue: new ScenarioImport(noReader, noImport, visit, () => 'cle'),
         },
         { provide: DiagnosticState, useValue: diagnostic },
+        unreadAdjustments(),
         { provide: PlanningState, useValue: new PlanningState(api.gateway, () => 'cle') },
         { provide: ComparisonState, useValue: new ComparisonState(api.gateway) },
         { provide: ScenarioState, useValue: new ScenarioState(api.gateway) },

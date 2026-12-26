@@ -10,6 +10,7 @@ import {
 } from '@trame/web/scheduling/data-access';
 import { App } from './app';
 import { appRoutes } from './app.routes';
+import { unreadAdjustments } from './unread-adjustments.fixture';
 
 describe('Premier parcours Guidé', () => {
   const identity = { subject: 'manager-A', organizationId: 'organization-A', roles: ['manager'] };
@@ -95,6 +96,7 @@ describe('Premier parcours Guidé', () => {
         { provide: LastSpace, useValue: { read: vi.fn(), remember: vi.fn() } },
         { provide: DiagnosticState, useValue: diagnostic },
         { provide: ComparisonState, useValue: comparison },
+        unreadAdjustments(),
         {
           provide: PlanningState,
           useValue: {

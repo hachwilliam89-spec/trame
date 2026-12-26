@@ -19,6 +19,7 @@
     <button type="button" [attr.aria-pressed]="shownMode() === 'day'" (click)="chooseMode('day')">
       Jour
     </button>
+    @if (!adjusting()) {
     <button
       type="button"
       [attr.aria-pressed]="shownMode() === 'position'"
@@ -26,6 +27,7 @@
     >
       Par poste
     </button>
+    }
   </div>
   @if (shownMode() !== 'position') {
   <label class="search">
@@ -41,6 +43,10 @@
     />
     <kbd aria-hidden="true">/</kbd>
   </label>
+  } @if (canAdjust()) {
+  <button #adjustButton type="button" class="adjustment-opener" (click)="adjustRequested.emit()">
+    Ajuster à la main
+  </button>
   }
   <p class="visually-hidden search-status" role="status">{{ searchStatus() }}</p>
 </div>
@@ -61,7 +67,7 @@
 } @if (shownMode() === 'position') {
 <tr-week-coverage [view]="view()" [changes]="changes()" />
 } @else {
-<div class="assignment-detail" role="status">{{ cellDetail() }}</div>
+<div class="assignment-detail" role="status">{{ adjusting() ? '' : cellDetail() }}</div>
 <table class="week-grid">
   <caption class="visually-hidden">
     Affectations de l’équipe, semaine {{ view().weekNumber }}
@@ -100,7 +106,35 @@
       <th scope="col" class="weekly-hours">Heures semaine</th>
     </tr>
   </thead>
-  @for (group of groups(); track group.key) {
+  @if (adjusting()) {
+  <tbody>
+    <tr class="open-places">
+      <th scope="row">
+        Places à pourvoir <span class="count">{{ view().summary.missingPlaces }}</span>
+      </th>
+      @for (day of openPlaces(); track day.date) {
+      <td>
+        @for (place of day.places; track place.shiftId) {
+        <button
+          type="button"
+          class="shift"
+          [attr.aria-pressed]="!target()?.employeeId && target()?.shiftId === place.shiftId"
+          [attr.aria-label]="place.ariaLabel"
+          (click)="pick({ shiftId: place.shiftId, employeeId: undefined }, $event.currentTarget)"
+        >
+          {{ place.compactHours }}<br />{{ place.positionName }}@if (place.count > 1) { × {{
+          place.count }} }
+        </button>
+        } @empty {
+        <span class="rest meta" aria-hidden="true">—</span>
+        <span class="visually-hidden">{{ day.hasNeeds ? 'Aucune' : 'Sans besoin' }}</span>
+        }
+      </td>
+      }
+      <td class="weekly-hours"></td>
+    </tr>
+  </tbody>
+  } @for (group of groups(); track group.key) {
   <tbody>
     <tr class="group-row">
       <th scope="rowgroup" [attr.colspan]="columnCount()">
@@ -146,7 +180,7 @@
           [class]="'shift tone-' + cell.tone"
           [attr.aria-pressed]="isInspected(row, cell)"
           [attr.aria-label]="cellLabel(row, entry.day, cell)"
-          (click)="inspect(row, entry.day.date, cell)"
+          (click)="inspect(row, entry.day.date, cell, $event.currentTarget)"
         >
           {{ cell.compactHours }} @if (cell.roleTag) {
           <span class="role-tag">{{ cell.roleTag }}</span>
@@ -168,6 +202,9 @@
         <span class="absence-hours">&#32;· {{ absenceLabel }}</span>
         }
         <span class="meta">&#32;{{ row.contractLabel }}</span>
+        @if (row.toCompleteLabel; as toCompleteLabel) {
+        <span class="hours-to-complete">&#32;{{ toCompleteLabel }}</span>
+        }
         <span class="hours-band" aria-hidden="true" [attr.title]="row.band.scaleLabel"
           ><span
             class="band"

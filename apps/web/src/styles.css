@@ -19,6 +19,7 @@
 @import '../../../libs/web/scheduling/feature-planning/src/lib/first-calculation.css';
 @import '../../../libs/web/scheduling/feature-planning/src/lib/scenario/scenario-panel.css';
 @import '../../../libs/web/scheduling/feature-planning/src/lib/scenario/scenario-forms.css';
+@import '../../../libs/web/scheduling/feature-planning/src/lib/adjustment/adjustment-panel.css';
 @import '../../../libs/web/scheduling/feature-planning/src/lib/comparison/comparison-page.css';
 * {
   box-sizing: border-box;

@@ -1,3 +1,4 @@
+import type { AdjustmentSummary } from '../adjustment/adjustment-summary';
 import type { AttemptMessage } from '../planning-status';
 
 /** Ce qui décide du bouton de calcul et de ce qui l'accompagne. */
@@ -9,6 +10,8 @@ export interface RunFacts {
   isSaving: boolean;
   /** Vrai tant que le quota de calculs de la démonstration est épuisé (US-021). */
   isOverQuota: boolean;
+  /** Vrai si relancer abandonnerait des ajustements à la main : le manager doit confirmer. */
+  needsConfirmation: boolean;
   /** Vrai si la semaine a au moins un besoin enregistré. */
   hasNeeds: boolean;
   modificationCount: number;
@@ -22,6 +25,8 @@ export interface ScenarioRun {
   note: string;
   /** L'issue d'un calcul sans planning ; vide sinon. */
   outcome: string;
+  /** Le bouton qui renonce au calcul pour garder les ajustements ; absent sinon. */
+  cancelLabel?: string;
 }
 
 const NO_NEEDS =
@@ -30,6 +35,7 @@ const NO_NEEDS =
 export function scenarioRun(facts: RunFacts): ScenarioRun {
   if (facts.isCalculating) return ongoingRun(facts.message);
   const blocker = runBlocker(facts);
+  if (facts.needsConfirmation) return confirmation(facts.message, blocker);
   return {
     label: facts.hasSchedule ? 'Optimiser' : 'Générer le planning',
     canRun: blocker === undefined,
@@ -43,6 +49,25 @@ export function modificationCountLabel(count: number, calculatedAt: string | und
   const since = `depuis le calcul de ${calculatedAt}`;
   if (count === 0) return `Aucune modification ${since}`;
   return count === 1 ? `1 modification ${since}` : `${count} modifications ${since}`;
+}
+
+/** Un calcul en cours ou sans planning a sa propre phrase ; sinon, le planning peut dater ou être ajusté. */
+export function pageMessage(
+  facts: RunFacts,
+  calculatedAt: string | undefined,
+  adjustment: AdjustmentSummary | undefined,
+): AttemptMessage {
+  if (facts.isCalculating || facts.message.tone !== 'neutral') return facts.message;
+  if (calculatedAt !== undefined && facts.modificationCount > 0) {
+    return staleMessage(facts, calculatedAt);
+  }
+  if (adjustment === undefined) return facts.message;
+  return {
+    tone: adjustment.isIncomplete ? 'warning' : 'neutral',
+    text: adjustment.message,
+    action: undefined,
+    actionLabel: undefined,
+  };
 }
 
 /** Le planning affiché ne tient pas encore compte des modifications enregistrées. */
@@ -71,6 +96,17 @@ function ongoingRun(message: AttemptMessage): ScenarioRun {
     canRun: false,
     note: 'Les réglages reprennent dès la fin du calcul.',
     outcome: '',
+  };
+}
+
+/** Un calcul relancé repart du scénario : les ajustements à la main seraient perdus (US-073). */
+function confirmation(message: AttemptMessage, blocker: string | undefined): ScenarioRun {
+  return {
+    label: message.actionLabel ?? '',
+    canRun: blocker === undefined,
+    note: blocker ?? message.text,
+    outcome: '',
+    cancelLabel: 'Garder mes ajustements',
   };
 }
 

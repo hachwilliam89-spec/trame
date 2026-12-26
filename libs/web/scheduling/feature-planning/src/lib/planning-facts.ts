@@ -4,6 +4,7 @@ import type {
   SchedulingProblemV1,
 } from '@trame/shared/contracts/scheduling';
 import type { PlanningCatalog } from '@trame/web/scheduling/data-access';
+import type { SnapshotContract } from './absence-view';
 import {
   compactTimeLabel,
   localMinutesOfDay,
@@ -62,6 +63,7 @@ export interface PlanningFacts {
   /** Échelle commune des bandes d'heures : le maximum hebdomadaire des règles du calcul. */
   weeklyScaleMinutes: number;
   nameOf(employeeId: string): string;
+  contractOf(employeeId: string): SnapshotContract | undefined;
   /** Le nom complet de la compétence au catalogue. */
   skillNameOf(skillId: string): string;
 }
@@ -99,6 +101,8 @@ export function planningFacts(
     positionOrder,
     skillOrder: new Map(catalog.skills.map((skill, index) => [skill.id, index])),
     weeklyScaleMinutes: weeklyMaximumOf(problem),
+    contractOf: (employeeId) =>
+      problem.employees.find((employee) => employee.id === employeeId)?.contract,
     nameOf: (employeeId) => names.get(employeeId) ?? UNKNOWN_EMPLOYEE,
     skillNameOf: (skillId) => skillNames.get(skillId) ?? UNKNOWN_SKILL,
   };

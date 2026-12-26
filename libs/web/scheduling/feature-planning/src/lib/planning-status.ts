@@ -42,6 +42,13 @@ export function attemptMessage(
         'resume',
         'Reprendre le suivi',
       );
+    case 'unconfirmed':
+      return message(
+        'warning',
+        'Relancer le calcul abandonne vos ajustements à la main. Ils ne pourront pas être retrouvés.',
+        'generate',
+        'Abandonner et relancer',
+      );
     case 'limited':
       return limitMessage(limit);
     case 'rejected':

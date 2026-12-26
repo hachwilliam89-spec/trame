@@ -71,7 +71,11 @@ export class AdjustmentState {
     this.forgetChecks();
     this.failureState.set(undefined);
     const generationId = this.generationId;
-    if (generationId === undefined || adjustments.length === 0) return;
+    if (generationId === undefined) return;
+    if (adjustments.length === 0) {
+      this.checksState.set([]);
+      return;
+    }
     const operation = this.verification;
     this.checkingState.set(true);
     try {

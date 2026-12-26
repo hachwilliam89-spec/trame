@@ -157,7 +157,7 @@ function moves(
   }));
 }
 
-function plannedMinutesOf(employeeId: string, facts: PlanningFacts): number {
+export function plannedMinutesOf(employeeId: string, facts: PlanningFacts): number {
   let minutes = 0;
   for (const planned of facts.shifts) {
     if (planned.employeeIds.includes(employeeId)) minutes += planned.shift.effectiveMinutes;

@@ -1,0 +1,173 @@
+<div class="adjustment-head">
+  <h2 #title id="adjustment-title" tabindex="-1">Ajuster à la main</h2>
+  @if (choosing()) {
+  <button type="button" class="adjustment-secondary" (click)="back()">Retour</button>
+  }
+</div>
+<div class="adjustment-body">
+  <div role="alert">
+    @if (failure(); as failure) {
+    <div class="adjustment-note is-error">
+      <strong>{{ failure.title }}</strong>
+      <p>&#32;{{ failure.text }}</p>
+      @if (failure.remedy; as remedy) {
+      <button type="button" class="adjustment-secondary" (click)="solve(remedy.action)">
+        {{ remedy.label }}
+      </button>
+      }
+    </div>
+    }
+  </div>
+  <div role="status">
+    @if (session.notice(); as notice) {
+    <div class="adjustment-note is-done">
+      <strong>{{ notice.title }}</strong>
+      <p>&#32;{{ notice.text }}</p>
+    </div>
+    } @else if (adjustments.checking()) {
+    <p class="meta">Vérification par le moteur…</p>
+    } @else if (adjustments.saving()) {
+    <p class="meta">Enregistrement…</p>
+    } @else if (session.verdicts(); as verdicts) {
+    <p class="visually-hidden">
+      {{ verdicts.possible.length }} possible{{ verdicts.possible.length > 1 ? 's' : '' }}, {{
+      verdicts.refusedCount }} refusé{{ verdicts.refusedCount > 1 ? 's' : '' }} par une règle
+    </p>
+    }
+  </div>
+  @if (!isBlocked()) { @if (choosing(); as chosen) {
+  <div class="adjustment-target">
+    <p class="meta">{{ chosen.context }}</p>
+
+    <h3>&#32;{{ chosen.heading }}</h3>
+
+    <p>&#32;{{ chosen.detail }}</p>
+  </div>
+  @if (chosen.isHeld) {
+  <div class="view-switch" role="group" aria-label="Type d’ajustement">
+    @for (tab of tabs; track tab.kind) {
+    <button
+      type="button"
+      [attr.aria-pressed]="session.kind() === tab.kind"
+      (click)="session.choose(tab.kind)"
+    >
+      {{ tab.label }}
+    </button>
+    }
+  </div>
+  } @if (hoursWarning(); as warning) {
+  <div class="adjustment-note">
+    <strong>À compléter ensuite</strong>
+    <p>&#32;{{ warning }}</p>
+  </div>
+  } @if (session.verdicts(); as verdicts) { @if (verdicts.possible.length > 0) {
+  <section aria-labelledby="adjustment-possible">
+    <h4 id="adjustment-possible">Possible ({{ verdicts.possible.length }})</h4>
+    <ul class="adjustment-list">
+      @for (choice of verdicts.possible; track $index) {
+      <li>
+        <button
+          type="button"
+          class="adjustment-choice"
+          [disabled]="adjustments.saving()"
+          (click)="apply(choice)"
+        >
+          <span class="adjustment-name">{{ choice.name }}</span>
+          <small>&#32;{{ choice.detail }}</small>
+          <span class="adjustment-action">&#32;{{ actionLabel() }}</span>
+        </button>
+      </li>
+      }
+    </ul>
+  </section>
+  } @else if (verdicts.refusedCount > 0) {
+  <div class="adjustment-note">
+    <strong>Aucun choix possible</strong>
+    <p>&#32;Chaque proposition est refusée par une règle.</p>
+  </div>
+  } @else {
+  <p class="meta">
+    {{ session.kind() === 'move' ? 'Aucune autre place à pourvoir cette semaine.' : 'Personne
+    d’autre à proposer.' }}
+  </p>
+  } @if (session.kind() === 'swap' && verdicts.refusedCount > 0) {
+  <p class="meta">
+    {{ verdicts.refusedCount }} autre{{ verdicts.refusedCount > 1 ? 's' : '' }} échange{{
+    verdicts.refusedCount > 1 ? 's' : '' }} refusé{{ verdicts.refusedCount > 1 ? 's' : '' }} par une
+    règle.
+  </p>
+  } } @if (chosen.isHeld) {
+  <button
+    type="button"
+    class="adjustment-secondary"
+    [disabled]="adjustments.saving() || adjustments.checking()"
+    (click)="remove()"
+  >
+    Retirer du planning, sans remplaçant
+  </button>
+  } @if (session.verdicts(); as verdicts) { @if (session.kind() !== 'swap' && verdicts.refusedCount
+  > 0) {
+  <section aria-labelledby="adjustment-refused">
+    <h4 id="adjustment-refused">Refusé par une règle ({{ verdicts.refusedCount }})</h4>
+    <ul class="adjustment-list">
+      @for (line of verdicts.refused; track $index) {
+      <li class="adjustment-refused">
+        <span class="adjustment-name">{{ line.name }}</span>
+        <small>&#32;{{ line.reason }}</small>
+      </li>
+      }
+    </ul>
+  </section>
+  } } } @else {
+  <p>Choisissez une affectation ou une place à pourvoir dans la grille.</p>
+  <p class="meta adjustment-help">
+    Le moteur vérifie chaque ajustement. Il ne recalcule pas le planning.
+  </p>
+  @if (history(); as history) { @if (history.toComplete.length > 0) {
+  <div class="adjustment-note adjustment-help">
+    <strong>Contrat à compléter</strong> @for (line of history.toComplete; track line) {
+    <p>&#32;{{ line }}.</p>
+    }
+  </div>
+  } @if (history.lines.length > 0) {
+  <section class="adjustment-help" aria-labelledby="adjustment-history">
+    <h3 id="adjustment-history">{{ history.title }}</h3>
+    <ol class="adjustment-list">
+      @for (line of history.lines; track $index) {
+      <li>{{ line }}</li>
+      }
+    </ol>
+  </section>
+  } } } }
+</div>
+<div class="adjustment-foot">
+  <div class="adjustment-actions">
+    <button
+      type="button"
+      class="adjustment-secondary"
+      [disabled]="!history()?.canUndo || adjustments.saving() || isBlocked()"
+      (click)="revise('undo')"
+    >
+      Annuler
+    </button>
+    <button
+      type="button"
+      class="adjustment-secondary"
+      [disabled]="!history()?.canRedo || adjustments.saving() || isBlocked()"
+      (click)="revise('redo')"
+    >
+      Rétablir
+    </button>
+    <button type="button" class="action" (click)="closed.emit()">Terminer</button>
+  </div>
+  @if (history()?.canUndo) {
+  <button
+    type="button"
+    class="quiet-button"
+    [disabled]="adjustments.saving() || isBlocked()"
+    (click)="revise('abandon')"
+  >
+    Revenir au planning calculé
+  </button>
+  }
+</div>

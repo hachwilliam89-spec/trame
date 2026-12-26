@@ -150,5 +150,10 @@
   >
     {{ run().label }}
   </button>
+  @if (run().cancelLabel; as cancelLabel) {
+  <button type="button" class="scenario-secondary" (click)="runCancelled.emit()">
+    {{ cancelLabel }}
+  </button>
+  }
   <p id="scenario-run-note" class="meta">{{ run().note }}</p>
 </div>

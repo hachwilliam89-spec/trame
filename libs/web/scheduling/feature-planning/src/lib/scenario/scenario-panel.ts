@@ -72,6 +72,7 @@ export class ScenarioPanel {
   readonly locked = input.required<boolean>();
   readonly closed = output<void>();
   readonly runRequested = output<void>();
+  readonly runCancelled = output<void>();
   readonly reloadRequested = output<void>();
 
   protected readonly scenario = inject(ScenarioState);
