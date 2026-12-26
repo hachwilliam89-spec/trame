@@ -1,0 +1,259 @@
+/*
+ * Guide à bulles (US-097), d'après la maquette validée le 26 décembre 2026.
+ * Importée par la feuille de l'application (CSP `style-src 'self'`).
+ */
+
+/* Le bouton « Guide » partage la ligne de « Changer de site ou de semaine ». */
+tr-guide-button {
+  float: right;
+}
+tr-planning-page .planning-work {
+  clear: both;
+}
+tr-guide-button button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin: 0 0 var(--space-3);
+  padding: 0 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: 22px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 500;
+}
+tr-guide-button button:hover {
+  background: var(--soft);
+}
+tr-guide-button .guide-mark {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--brand-warp);
+  color: var(--action-ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* L'anneau suit l'élément montré, dans sa page. */
+[data-guide-active] {
+  outline: 3px solid var(--brand-warp);
+  outline-offset: 4px;
+  /* L'anneau reste entier quand l'élément est amené au bord de sa zone de défilement. */
+  scroll-margin: 24px;
+}
+.week-facts [data-guide-active] {
+  outline-offset: -3px;
+}
+
+tr-guide-bubble {
+  position: fixed;
+  right: 34px;
+  bottom: 34px;
+  z-index: 3;
+  width: 352px;
+  max-height: calc(100vh - 24px);
+  padding: 18px 20px 14px;
+  border: 1px solid var(--weave-ground);
+  border-top: 5px solid var(--weave-thread);
+  border-radius: 5px;
+  background: var(--weave-ground);
+  box-shadow: 0 10px 30px rgb(17 21 36 / 36%);
+  color: var(--weave-paper);
+  font-size: 16px;
+  line-height: 24px;
+}
+tr-guide-bubble[data-arrow] {
+  right: auto;
+  bottom: auto;
+}
+:root[data-theme='dark'] tr-guide-bubble {
+  border-color: var(--line);
+  border-top-color: var(--weave-thread);
+}
+tr-guide-bubble h2 {
+  margin: 8px 0 6px;
+  color: inherit;
+  font-size: 20px;
+  line-height: 26px;
+}
+tr-guide-bubble h2:focus {
+  outline: none;
+}
+tr-guide-bubble p {
+  margin: 0 0 10px;
+}
+tr-guide-bubble strong {
+  font-weight: 600;
+}
+tr-guide-bubble .guide-progress {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  color: var(--weave-paper-muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+tr-guide-bubble .guide-thread {
+  width: 18px;
+  height: 7px;
+  border: 1px solid var(--weave-thread);
+}
+tr-guide-bubble .guide-thread.done {
+  background: var(--weave-thread);
+}
+tr-guide-bubble .guide-instruction {
+  padding: 8px 12px;
+  border-inline-start: 3px solid var(--weave-thread);
+  background: rgb(255 255 255 / 7%);
+}
+tr-guide-bubble button {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 15px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+tr-guide-bubble button:focus-visible {
+  outline-color: var(--weave-paper);
+}
+tr-guide-bubble .guide-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+tr-guide-bubble .guide-actions .guide-primary {
+  padding-inline: 18px;
+  border-radius: 3px;
+  background: var(--weave-thread);
+  color: var(--weave-ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+tr-guide-bubble .guide-guess {
+  display: flex;
+  gap: 8px;
+  margin: 4px 0 10px;
+}
+tr-guide-bubble .guide-guess button {
+  flex: 1;
+  border: 1px solid var(--weave-paper-muted);
+  border-radius: 3px;
+  text-decoration: none;
+}
+tr-guide-bubble .guide-guess button[aria-pressed='true'] {
+  background: var(--weave-paper);
+  color: var(--weave-ink);
+  font-weight: 600;
+}
+
+/* La flèche : un carré tourné, à moitié caché par la bulle. */
+tr-guide-bubble .guide-arrow {
+  position: absolute;
+  display: none;
+  width: 16px;
+  height: 16px;
+  background: var(--weave-ground);
+  transform: rotate(45deg);
+}
+tr-guide-bubble[data-arrow] .guide-arrow {
+  display: block;
+}
+tr-guide-bubble[data-arrow='top'] .guide-arrow {
+  top: -12px;
+  left: calc(var(--guide-arrow-offset) - 8px);
+  background: var(--weave-thread);
+  clip-path: polygon(0 0, 100% 0, 0 100%);
+}
+tr-guide-bubble[data-arrow='bottom'] .guide-arrow {
+  bottom: -8px;
+  left: calc(var(--guide-arrow-offset) - 8px);
+}
+tr-guide-bubble[data-arrow='right'] .guide-arrow {
+  top: calc(var(--guide-arrow-offset) - 13px);
+  right: -8px;
+}
+
+.guide-away {
+  position: fixed;
+  right: 34px;
+  bottom: 24px;
+  z-index: 3;
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  padding: 4px 16px;
+  border-top: 5px solid var(--weave-thread);
+  border-radius: 5px;
+  background: var(--weave-ground);
+  color: var(--weave-paper);
+  /* La page des changements s'ouvre juste après le calcul : pas d'apparition fugace entre-temps. */
+  animation: guide-away-appears 0.01s 0.6s both;
+}
+@keyframes guide-away-appears {
+  from {
+    visibility: hidden;
+  }
+}
+.guide-away button {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.guide-away button:focus-visible {
+  outline-color: var(--weave-paper);
+}
+.guide-away .guide-away-quit {
+  color: var(--weave-paper-muted);
+  font-weight: 400;
+}
+
+/* Téléphone : la bulle occupe un bord de l'écran, et la page garde la place de défiler dessous. */
+@media (max-width: 650px) {
+  tr-guide-bubble,
+  tr-guide-bubble[data-arrow] {
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: auto;
+    padding: 12px 18px 8px;
+    border-radius: 0;
+    font-size: 15px;
+    line-height: 22px;
+  }
+  tr-guide-bubble[data-dock='top'] {
+    top: 0;
+    bottom: auto;
+  }
+  /* Le détail d'un créneau touché occupe le bas de l'écran : la bulle le laisse lire. */
+  .app-window:has(.assignment-detail:not(:empty)) tr-guide-bubble {
+    top: 0;
+    bottom: auto;
+  }
+  .app-window:has(tr-guide-bubble) .main-content {
+    padding-bottom: 340px;
+  }
+  .guide-away {
+    right: 0;
+    bottom: 0;
+    left: 0;
+    justify-content: space-between;
+    border-radius: 0;
+  }
+}

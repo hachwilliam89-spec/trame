@@ -40,15 +40,19 @@
   </header>
   @if (!isOpeningDemo() && isVisitor() && demo.session(); as demoSession) {
   <tr-demo-bar
+    #demoBar
     role="region"
     aria-label="Votre démonstration"
     [session]="demoSession"
     [loginError]="actionError()"
     (loginRequested)="login()"
+    (resetAnswered)="demoGuide.answerReset($event)"
   />
+  <tr-demo-guide #demoGuide (resetRequested)="demoBar.ask()" (closed)="resumeReading()" />
   }
   <main #main id="main" class="main-content" tabindex="-1">
-    @if (isPageShown()) {<router-outlet /> @if (session.status() === 'authenticated') {
+    @if (isPageShown()) { @if (isVisitor()) {<tr-guide-button />} <router-outlet /> @if
+    (session.status() === 'authenticated') {
     <footer class="app-footer">
       <a routerLink="/mentions-legales">Mentions légales</a>
       @if (!isVisitor()) {
