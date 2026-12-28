@@ -13,7 +13,7 @@ RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack 
 
 # La construction et la CLI de migration ont besoin de Git/OpenSSL déjà figés dans cette base.
 # Les processus API/relais gardent la variante slim, sans les outils de compilation.
-FROM node:26.13.0-bookworm@sha256:6cbd8d89163e7f30fd577138079aaa29aeea5d05cd2894ac5dd4e24bea360f26 AS toolchain
+FROM node:26.13.0-bookworm@sha256:a546d3f8acd2af4382668a7e6acd3bc4418e6a27478373e3246f8162f5181509 AS toolchain
 WORKDIR /app
 ENV NODE_ENV=production
 
